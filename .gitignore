@@ -1,0 +1,17 @@
+/*build*/
+!/build-aux/
+/_*/
+/.flatpak/
+/.flatpak-builder/
+/repo/
+__pycache__/
+*.pyc
+.*/
+*~
+# binary blob examples generated during test
+test/examples/*
+!test/examples/generate.py
+# pytest --cov
+.coverage
+# translation
+po/*.pot

@@ -1,0 +1,515 @@
+using Gtk 4.0;
+
+template $ExquiGridView: Widget {
+  focusable: true;
+  has-tooltip: true;
+  query-tooltip => $on_query_tooltip();
+  overflow: hidden;
+
+  styles [
+    "view",
+    "exqui-grid",
+  ]
+
+  // in-cell editor over the active cell
+  Text editor {
+    visible: false;
+    activate => $on_editor_activate();
+    changed => $on_editor_changed();
+
+    styles [
+      "exqui-cell-editor",
+    ]
+
+    EventControllerKey {
+      propagation-phase: capture;
+      key-pressed => $on_editor_key();
+    }
+  }
+
+  $ExquiFilterPopover filter_popover {}
+
+  // list validation items
+  Popover list_popover {
+    has-arrow: false;
+    position: bottom;
+    halign: start;
+    closed => $on_list_closed();
+
+    ScrolledWindow list_scroll {
+      hscrollbar-policy: never;
+      propagate-natural-height: true;
+      max-content-height: 320;
+
+      ListBox list_box {
+        activate-on-single-click: true;
+        row-activated => $on_list_activated();
+
+        styles [
+          "navigation-sidebar",
+        ]
+      }
+    }
+  }
+
+  PopoverMenu context_menu {
+    menu-model: grid_menu;
+
+    styles [
+      "exqui-flat-buttons",
+    ]
+
+    has-arrow: false;
+    halign: start;
+  }
+
+  GestureClick {
+    button: 1;
+    pressed => $on_pressed();
+  }
+
+  GestureDrag {
+    button: 1;
+    drag-update => $on_drag_update();
+    drag-end => $on_drag_end();
+  }
+
+  GestureClick {
+    button: 3;
+    pressed => $on_context_menu();
+  }
+
+  EventControllerMotion {
+    motion => $on_motion();
+  }
+
+  // Ctrl+wheel zoom (before the scrolled window scrolls)
+  EventControllerScroll {
+    flags: vertical;
+    scroll => $on_scroll();
+  }
+
+  EventControllerKey {
+    key-pressed => $on_key_pressed();
+  }
+
+  // grid-local so text fields keep their own clipboard/undo shortcuts
+  ShortcutController {
+    Shortcut {
+      trigger: "<Control><Shift>l";
+      action: "action(win.filter)";
+    }
+
+    Shortcut {
+      trigger: "<Control>t";
+      action: "action(win.create-table)";
+    }
+
+    Shortcut {
+      trigger: "<Control>k";
+      action: "action(win.edit-link)";
+    }
+
+    Shortcut {
+      trigger: "<Shift>F2";
+      action: "action(win.edit-note)";
+    }
+
+    Shortcut {
+      trigger: "<Alt>Down";
+      action: "action(win.choose-from-list)";
+    }
+
+    Shortcut {
+      trigger: "<Control>c";
+      action: "action(win.copy)";
+    }
+
+    Shortcut {
+      trigger: "<Control>x";
+      action: "action(win.cut)";
+    }
+
+    Shortcut {
+      trigger: "<Control>v";
+      action: "action(win.paste)";
+    }
+
+    Shortcut {
+      trigger: "<Control>z";
+      action: "action(win.undo)";
+    }
+
+    Shortcut {
+      trigger: "<Control><Shift>z|<Control>y";
+      action: "action(win.redo)";
+    }
+
+    // step numbers by one unit (day, hour, 1 %, 1)
+    Shortcut {
+      trigger: "<Alt>plus|<Alt>KP_Add";
+      action: "action(win.increase-value)";
+    }
+
+    Shortcut {
+      trigger: "<Alt>minus|<Alt>KP_Subtract";
+      action: "action(win.decrease-value)";
+    }
+
+    Shortcut {
+      trigger: "<Control>b";
+      action: "action(win.bold)";
+    }
+
+    Shortcut {
+      trigger: "<Control>i";
+      action: "action(win.italic)";
+    }
+
+    Shortcut {
+      trigger: "<Control>u";
+      action: "action(win.underline)";
+    }
+
+    Shortcut {
+      trigger: "<Control>5";
+      action: "action(win.strikethrough)";
+    }
+
+    Shortcut {
+      trigger: "<Control>a";
+      action: "action(win.select-all)";
+    }
+
+    Shortcut {
+      trigger: "<Control>space";
+      action: "action(win.select-cols)";
+    }
+
+    Shortcut {
+      trigger: "<Shift>space";
+      action: "action(win.select-rows)";
+    }
+
+    // Excel's Ctrl+Shift+<key> shortcuts (cell types, borders, Ctrl+Shift+8 = data region)
+    // are handled by key position in GridView._on_key_pressed (SHIFTED_SHORTCUTS);
+    // this adds the keys typing "*" (German: Shift+plus)
+    Shortcut {
+      trigger: "<Control>asterisk|<Control>KP_Multiply";
+      action: "action(win.select-region)";
+    }
+
+    Shortcut {
+      trigger: "<Control>plus";
+      action: "action(win.insert-cells)";
+    }
+
+    Shortcut {
+      trigger: "<Control>minus";
+      action: "action(win.delete-cells)";
+    }
+
+    Shortcut {
+      trigger: "<Shift><Control>g";
+      action: "action(win.find-previous)";
+    }
+
+    Shortcut {
+      trigger: "<Control>d";
+      action: "action(win.fill-down)";
+    }
+
+    Shortcut {
+      trigger: "<Control>r";
+      action: "action(win.fill-right)";
+    }
+  }
+}
+
+menu grid_menu {
+  section {
+    display-hint: "horizontal-buttons";
+
+    item {
+      label: _("Cut");
+      action: "win.cut";
+      verb-icon: "edit-cut-symbolic";
+    }
+
+    item {
+      label: _("Copy");
+      action: "win.copy";
+      verb-icon: "edit-copy-symbolic";
+    }
+
+    item {
+      label: _("Paste");
+      action: "win.paste";
+      verb-icon: "edit-paste-symbolic";
+    }
+
+    item {
+      label: _("Clear Contents");
+      action: "win.clear";
+      verb-icon: "edit-clear-symbolic";
+    }
+  }
+
+  // labels double as tooltips
+  section {
+    display-hint: "horizontal-buttons";
+
+    item {
+      label: _("Insert Rows Above");
+      action: "win.insert-rows-above";
+      verb-icon: "exqui-insert-rows-above-symbolic";
+    }
+
+    item {
+      label: _("Insert Rows Below");
+      action: "win.insert-rows-below";
+      verb-icon: "exqui-insert-rows-below-symbolic";
+    }
+
+    item {
+      label: _("Insert Columns Left");
+      action: "win.insert-cols-left";
+      verb-icon: "exqui-insert-cols-left-symbolic";
+    }
+
+    item {
+      label: _("Insert Columns Right");
+      action: "win.insert-cols-right";
+      verb-icon: "exqui-insert-cols-right-symbolic";
+    }
+  }
+
+  section {
+    item {
+      label: _("_Delete Rows");
+      action: "win.delete-rows";
+    }
+
+    item {
+      label: _("D_elete Columns");
+      action: "win.delete-cols";
+    }
+  }
+
+  // hide/show rows or columns; filled in Python
+  section lines_section {}
+
+  // labels follow the state (set in Python); plain items keep text left-aligned
+  section state_section {
+    item {
+      label: _("_Merge Cells");
+      action: "win.toggle-merge";
+    }
+
+    item {
+      label: _("Cond_itional Formatting…");
+      action: "win.conditional";
+    }
+
+    item {
+      label: _("Data _Validation…");
+      action: "win.validation";
+    }
+
+    // filled like state_section
+    submenu sort_menu {
+      label: _("Sort and _Filter");
+
+      item {
+        label: _("Sort _A–Z");
+        action: "win.sort-ascending";
+      }
+    }
+
+    // filled like state_section
+    submenu more_menu {
+      label: _("_More");
+
+      item {
+        label: _("Add _Link…");
+        action: "win.edit-link";
+      }
+
+      item {
+        label: _("Add N_ote…");
+        action: "win.edit-note";
+      }
+
+      item {
+        label: _("Define _Name…");
+        action: "win.names";
+      }
+
+      item {
+        label: _("_Freeze Panes");
+        action: "win.toggle-freeze";
+      }
+    }
+  }
+}
+
+// selected picture context menu
+menu drawing_menu {
+  section {
+    display-hint: "horizontal-buttons";
+
+    item {
+      label: _("Cut");
+      action: "win.cut";
+      verb-icon: "edit-cut-symbolic";
+    }
+
+    item {
+      label: _("Copy");
+      action: "win.copy";
+      verb-icon: "edit-copy-symbolic";
+    }
+
+    item {
+      label: _("Delete");
+      action: "win.delete-drawing";
+      verb-icon: "user-trash-symbolic";
+    }
+  }
+
+  section {
+    item {
+      label: _("_Alt Text…");
+      action: "win.drawing-alt-text";
+    }
+
+    item {
+      label: _("_Reset Size");
+      action: "win.drawing-reset-size";
+    }
+  }
+
+  section {
+    item {
+      label: _("_Crop");
+      action: "win.drawing-crop-mode";
+    }
+
+    item {
+      label: _("Crop _Exactly…");
+      action: "win.drawing-crop";
+    }
+
+    item {
+      label: _("Rotate _Left");
+      action: "win.drawing-rotate";
+      target: "left";
+    }
+
+    item {
+      label: _("Rotate _Right");
+      action: "win.drawing-rotate";
+      target: "right";
+    }
+
+    item {
+      label: _("Flip _Horizontally");
+      action: "win.drawing-flip";
+      target: "h";
+    }
+
+    item {
+      label: _("Flip _Vertically");
+      action: "win.drawing-flip";
+      target: "v";
+    }
+
+    item {
+      label: _("_Border…");
+      action: "win.drawing-border";
+    }
+  }
+
+  section {
+    item {
+      label: _("_Link…");
+      action: "win.drawing-link";
+    }
+
+    item {
+      label: _("_Open Link");
+      action: "win.drawing-open-link";
+    }
+
+    item {
+      label: _("Re_move Link");
+      action: "win.drawing-remove-link";
+    }
+  }
+
+  section {
+    item {
+      label: _("Bring to _Front");
+      action: "win.drawing-front";
+    }
+
+    item {
+      label: _("Send to _Back");
+      action: "win.drawing-back";
+    }
+  }
+}
+
+// selected chart context menu
+menu chart_menu {
+  section {
+    display-hint: "horizontal-buttons";
+
+    item {
+      label: _("Cut");
+      action: "win.cut";
+      verb-icon: "edit-cut-symbolic";
+    }
+
+    item {
+      label: _("Copy");
+      action: "win.copy";
+      verb-icon: "edit-copy-symbolic";
+    }
+
+    item {
+      label: _("Delete");
+      action: "win.delete-drawing";
+      verb-icon: "user-trash-symbolic";
+    }
+  }
+
+  section {
+    item {
+      label: _("_Edit Chart…");
+      action: "win.edit-chart";
+    }
+
+    item {
+      label: _("_Move to Own Sheet");
+      action: "win.chart-to-sheet";
+    }
+
+    item {
+      label: _("_Alt Text…");
+      action: "win.drawing-alt-text";
+    }
+  }
+
+  section {
+    item {
+      label: _("Bring to _Front");
+      action: "win.drawing-front";
+    }
+
+    item {
+      label: _("Send to _Back");
+      action: "win.drawing-back";
+    }
+  }
+}

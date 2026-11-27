@@ -1,0 +1,18 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $ExquiRenameDialog: Adw.AlertDialog {
+  focus-widget: entry;
+  heading: _("Rename Sheet");
+  default-response: "rename";
+  close-response: "cancel";
+
+  responses [
+    cancel: _("_Cancel"),
+    rename: _("_Rename") suggested,
+  ]
+
+  extra-child: Entry entry {
+    activates-default: true;
+  };
+}

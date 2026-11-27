@@ -1,0 +1,95 @@
+using Gtk 4.0;
+using Adw 1;
+// picture crop: percent cut away per side
+template $ExquiCropDialog: Adw.Dialog {
+  title: _("Crop Picture");
+  content-width: 360;
+  // fits inside the smallest window (360x294)
+  width-request: 320;
+  default-widget: apply_button;
+  focus-widget: left_row;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup group {
+        description: _("Percent of the picture cut away at each side");
+
+        Adw.SpinRow left_row {
+          title: _("_Left");
+          use-underline: true;
+          digits: 0;
+          notify::value => $on_changed();
+
+          adjustment: Adjustment {
+            lower: 0;
+            upper: 95;
+            step-increment: 1;
+          };
+        }
+
+        Adw.SpinRow top_row {
+          title: _("_Top");
+          use-underline: true;
+          digits: 0;
+          notify::value => $on_changed();
+
+          adjustment: Adjustment {
+            lower: 0;
+            upper: 95;
+            step-increment: 1;
+          };
+        }
+
+        Adw.SpinRow right_row {
+          title: _("_Right");
+          use-underline: true;
+          digits: 0;
+          notify::value => $on_changed();
+
+          adjustment: Adjustment {
+            lower: 0;
+            upper: 95;
+            step-increment: 1;
+          };
+        }
+
+        Adw.SpinRow bottom_row {
+          title: _("_Bottom");
+          use-underline: true;
+          digits: 0;
+          notify::value => $on_changed();
+
+          adjustment: Adjustment {
+            lower: 0;
+            upper: 95;
+            step-increment: 1;
+          };
+        }
+      }
+
+      Adw.PreferencesGroup {
+        Adw.ButtonRow {
+          title: _("Remove Cropping");
+          activated => $on_reset();
+        }
+      }
+
+      Adw.PreferencesGroup {
+        Button apply_button {
+          label: _("_Apply");
+          use-underline: true;
+          halign: center;
+          clicked => $on_apply();
+
+          styles [
+            "pill",
+            "suggested-action",
+          ]
+        }
+      }
+    };
+  };
+}

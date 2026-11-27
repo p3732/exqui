@@ -1,0 +1,31 @@
+using Gtk 4.0;
+using Adw 1;
+// password prompt for a protected sheet/workbook (from Excel); "Skip"
+// removes the protection without it
+template $ExquiUnprotectDialog: Adw.AlertDialog {
+  default-response: "unprotect";
+  close-response: "cancel";
+  focus-widget: password_row;
+  body: _(
+    "The protection has a password. It only guards against accidental changes, so it can also be removed without the password."
+  );
+
+  extra-child: ListBox {
+    selection-mode: none;
+
+    styles [
+      "boxed-list",
+    ]
+
+    Adw.PasswordEntryRow password_row {
+      title: _("Password");
+      activates-default: true;
+    }
+  };
+
+  responses [
+    cancel: _("_Cancel"),
+    skip: _("_Skip"),
+    unprotect: _("_Unprotect") suggested,
+  ]
+}

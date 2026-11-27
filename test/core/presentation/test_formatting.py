@@ -1,0 +1,75 @@
+"""Cell types of number formats (core.formatting)."""
+
+from exqui.core.presentation.formatting import (
+    CELL_TYPE_SAMPLES,
+    CELL_TYPES,
+    cell_type,
+    cell_type_format,
+    format_value,
+)
+from exqui.core.presentation.localization import NumberLocale
+
+GERMAN = NumberLocale(
+    decimal=",",
+    group=".",
+    date_order="dmy",
+    date_sep=".",
+    currency_symbol="€",
+    currency_before=False,
+)
+US = NumberLocale()
+
+
+def test_examples_like_google_sheets():
+    shown = {
+        k: format_value(CELL_TYPE_SAMPLES[k], cell_type_format(k, GERMAN), GERMAN).strip()
+        for k in CELL_TYPES
+        if CELL_TYPE_SAMPLES[k] is not None
+    }
+    assert shown == {
+        "number": "1.000,12", "percent": "10,12%", "scientific": "1,00E+03",
+        "accounting": "- 1.000,12 €", "financial": "(1.000,12)", "currency": "1.000,12 €",
+        "date": "26.09.2008", "time": "15:59:00",
+        "datetime": "26.09.2008 15:59:00", "duration": "24:01:00",
+    }  # fmt: skip
+    assert format_value(1000.12, cell_type_format("currency", US), US) == "$1,000.12"
+
+
+def test_every_type_is_found_and_formats_by_kind():
+    for loc in (GERMAN, US):
+        for kind in CELL_TYPES:
+            assert cell_type(cell_type_format(kind, loc), loc) == kind, (kind, loc)
+    kinds = {
+        "0": "number", "0.0": "number", "#,##0.0": "number", "0%": "percent",
+        "0.0E+00": "scientific", "dd.mm.yy": "date", "yyyy-mm-dd": "date", "mmm yyyy": "date",
+        "hh:mm": "time", "[h]:mm": "duration", "yyyy-mm-dd hh:mm": "datetime", "@": "text",
+        '#,##0.00 "€"': "currency", '"$"#,##0': "currency",
+        '#,##0.00 [$€-407]': "currency", "#,##0;(#,##0)": "financial",
+        '_-* #,##0.00 [$€-407]_-;-* #,##0.00 [$€-407]_-;_-* "-"?? [$€-407]_-;_-@_-': "accounting",
+        "General": "automatic", '"x"': None,
+    }  # fmt: skip
+    for fmt, expected in kinds.items():
+        assert cell_type(fmt, GERMAN) == expected, fmt
+
+
+def test_change_decimals():
+    from exqui.core.presentation.formatting import change_decimals
+
+    more = {
+        "0": "0.0", "0.00": "0.000", "#,##0.00": "#,##0.000", "0%": "0.0%", "0.0%": "0.00%",
+        "0.00E+00": "0.000E+00", "#,##0.00;(#,##0.00)": "#,##0.000;(#,##0.000)",
+        '#,##0.00 "€"': '#,##0.000 "€"', '"$"#,##0': '"$"#,##0.0', "#,##0,": "#,##0.0,",
+        '_-* #,##0.00 [$€-407]_-;-* #,##0.00 [$€-407]_-;_-* "-"?? [$€-407]_-;_-@_-':
+            '_-* #,##0.000 [$€-407]_-;-* #,##0.000 [$€-407]_-;_-* "-"??? [$€-407]_-;_-@_-',
+        "@": "@", "dd.mm.yyyy": "dd.mm.yyyy", "[h]:mm:ss": "[h]:mm:ss",
+    }  # fmt: skip
+    for fmt, expected in more.items():
+        assert change_decimals(fmt, 1) == expected, fmt
+    fewer = {"0.00": "0.0", "0.0": "0", "0": "0", "0.0%": "0%", "#,##0.0,": "#,##0,"}
+    for fmt, expected in fewer.items():
+        assert change_decimals(fmt, -1) == expected, fmt
+    assert change_decimals("General", 1, 1.25) == "0.000"
+    assert change_decimals("General", -1, 1.25) == "0.0"
+    assert change_decimals("General", 1, 7) == "0.0"
+    assert change_decimals("General", -1, "text") == "0"
+    assert change_decimals("0." + "0" * 15, 1).count("0") == 16

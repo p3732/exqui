@@ -1,0 +1,11 @@
+# Used by build-aux/format-python.sh (ruff check --select I, ruff format),
+# which runs ruff from the repository root: relative paths below are
+# resolved against the working directory, not against this file.
+
+line-length = 100
+target-version = "py314"
+# src/exqui.in is the Python launcher template
+extension = { in = "python" }
+# for translations
+builtins = ["_", "ngettext"]
+

@@ -1,0 +1,150 @@
+using Gtk 4.0;
+// cell type (number format) menu: check at the current type, localized
+// example per type (set in Python)
+template $ExquiCellTypeButton: MenuButton {
+  always-show-arrow: true;
+  tooltip-text: _("Cell Type");
+  // the current type; shortened with "…" when the window is very narrow (long translations)
+  child: Label type_label {
+    ellipsize: end;
+    width-chars: 4;
+  };
+
+  popover: Popover popover {
+    styles [
+      "menu",
+      "exqui-cell-type-menu",
+    ]
+
+    child: ScrolledWindow {
+      hscrollbar-policy: never;
+      propagate-natural-height: true;
+      propagate-natural-width: true;
+      max-content-height: 640;
+      // padding above/below the entries only (see style.css)
+      child: Box {
+        orientation: vertical;
+        margin-top: 6;
+        margin-bottom: 6;
+
+        ListBox {
+          selection-mode: none;
+          row-activated => $on_row_activated();
+
+          styles [
+            "navigation-sidebar",
+          ]
+
+          $ExquiCellTypeRow {
+            kind: "automatic";
+            title: _("Automatic");
+          }
+
+          $ExquiCellTypeRow {
+            kind: "text";
+            title: _("Plain Text");
+          }
+        }
+
+        Separator {}
+
+        ListBox {
+          selection-mode: none;
+          row-activated => $on_row_activated();
+
+          styles [
+            "navigation-sidebar",
+          ]
+
+          $ExquiCellTypeRow {
+            kind: "number";
+            title: _("Number");
+          }
+
+          $ExquiCellTypeRow {
+            kind: "percent";
+            title: _("Percent");
+          }
+
+          $ExquiCellTypeRow {
+            kind: "scientific";
+            title: _("Scientific");
+          }
+        }
+
+        Separator {}
+
+        ListBox {
+          selection-mode: none;
+          row-activated => $on_row_activated();
+
+          styles [
+            "navigation-sidebar",
+          ]
+
+          $ExquiCellTypeRow {
+            kind: "accounting";
+            title: _("Accounting");
+          }
+
+          $ExquiCellTypeRow {
+            kind: "financial";
+            title: _("Financial");
+          }
+
+          $ExquiCellTypeRow {
+            kind: "currency";
+            title: _("Currency");
+          }
+        }
+
+        Separator {}
+
+        ListBox {
+          selection-mode: none;
+          row-activated => $on_row_activated();
+
+          styles [
+            "navigation-sidebar",
+          ]
+
+          $ExquiCellTypeRow {
+            kind: "date";
+            title: _("Date");
+          }
+
+          $ExquiCellTypeRow {
+            kind: "time";
+            title: _("Time");
+          }
+
+          $ExquiCellTypeRow {
+            kind: "datetime";
+            title: _("Date Time");
+          }
+
+          $ExquiCellTypeRow {
+            kind: "duration";
+            title: _("Duration");
+          }
+        }
+
+        Separator {}
+
+        ListBox {
+          selection-mode: none;
+          row-activated => $on_row_activated();
+
+          styles [
+            "navigation-sidebar",
+          ]
+
+          $ExquiCellTypeRow {
+            kind: "custom";
+            title: _("Custom…");
+          }
+        }
+      };
+    };
+  };
+}

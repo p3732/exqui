@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=Exqui
+Comment=Edit spreadsheets
+Exec=exqui %F
+Icon=@APP_ID@
+Terminal=false
+Type=Application
+Categories=Office;Spreadsheet;GTK;
+Keywords=spreadsheet;table;calc;csv;formula;
+MimeType=text/csv;text/tab-separated-values;application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;
+StartupNotify=true
+DBusActivatable=false

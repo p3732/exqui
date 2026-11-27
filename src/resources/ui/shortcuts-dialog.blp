@@ -1,0 +1,359 @@
+using Gtk 4.0;
+using Adw 1;
+// auto-loaded by Adw.Application (app.shortcuts); keep in sync with the
+// accelerators in main.py and ui/grid_view.blp
+Adw.ShortcutsDialog shortcuts_dialog {
+  Adw.ShortcutsSection {
+    title: _("General");
+
+    Adw.ShortcutsItem {
+      title: _("New Window");
+      accelerator: "<Control>n";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Switch to Next Window");
+      accelerator: "<Control>Tab";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Open");
+      accelerator: "<Control>o";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Save");
+      accelerator: "<Control>s";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Save As");
+      accelerator: "<Shift><Control>s";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Print");
+      accelerator: "<Control>p";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Main Menu");
+      accelerator: "F10";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Keyboard Shortcuts");
+      accelerator: "<Control>question";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Close Window");
+      accelerator: "<Control>w";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Quit");
+      accelerator: "<Control>q";
+    }
+  }
+
+  Adw.ShortcutsSection {
+    title: _("Editing");
+
+    Adw.ShortcutsItem {
+      title: _("Edit Cell");
+      accelerator: "F2";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Confirm and Move Down / Up");
+      accelerator: "Return <Shift>Return";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Confirm and Stay");
+      accelerator: "<Control>Return";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Confirm and Move Right / Left");
+      accelerator: "Tab <Shift>Tab";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Cancel Editing");
+      accelerator: "Escape";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Clear Contents");
+      accelerator: "Delete";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Increase / Decrease Number");
+      subtitle: _("By a day, an hour, 1 % or 1, as the cell shows");
+      accelerator: "<Alt>plus <Alt>minus";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Add or Remove Filter Buttons");
+      accelerator: "<Control><Shift>l";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Create Table");
+      accelerator: "<Control>t";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Add or Edit Link");
+      accelerator: "<Control>k";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Add or Edit Note");
+      accelerator: "<Shift>F2";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Choose from List");
+      accelerator: "<Alt>Down";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Undo");
+      accelerator: "<Control>z";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Redo");
+      accelerator: "<Shift><Control>z <Control>y";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Cut");
+      accelerator: "<Control>x";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Copy");
+      accelerator: "<Control>c";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Paste");
+      accelerator: "<Control>v";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Fill Down");
+      accelerator: "<Control>d";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Fill Right");
+      accelerator: "<Control>r";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Insert Selected Rows or Columns");
+      accelerator: "<Control>plus";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Delete Selected Rows or Columns");
+      accelerator: "<Control>minus";
+    }
+  }
+
+  Adw.ShortcutsSection {
+    title: _("Find and Replace");
+
+    Adw.ShortcutsItem {
+      title: _("Find");
+      accelerator: "<Control>f";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Find and Replace");
+      accelerator: "<Control>h";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Next Match");
+      subtitle: _("In the search field or the cell reference");
+      accelerator: "<Control>g Return";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Previous Match");
+      accelerator: "<Shift><Control>g <Shift>Return";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Toggle Match Case");
+      accelerator: "<Alt>c";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Toggle Match Whole Word");
+      accelerator: "<Alt>w";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Close Search");
+      accelerator: "Escape";
+    }
+  }
+
+  Adw.ShortcutsSection {
+    title: _("Navigation");
+
+    Adw.ShortcutsItem {
+      title: _("Move");
+      accelerator: "Up Down Left Right";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Extend Selection");
+      accelerator: "<Shift>Up <Shift>Down <Shift>Left <Shift>Right";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Jump to Edge of Data");
+      accelerator: "<Control>Up <Control>Down <Control>Left <Control>Right";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Go to Start of Row");
+      accelerator: "Home";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Go to First Cell");
+      accelerator: "<Control>Home";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Go to Last Used Cell");
+      accelerator: "<Control>End";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Go to Cell or Range");
+      subtitle: _("Focuses the cell reference");
+      accelerator: "<Control>g";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Page Up / Down");
+      accelerator: "Page_Up Page_Down";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Select All");
+      accelerator: "<Control>a";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Select Columns");
+      accelerator: "<Control>space";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Select Rows");
+      accelerator: "<Shift>space";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Select Data Region");
+      accelerator: "<Control><Shift>8";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Previous / Next Sheet");
+      accelerator: "<Control>Page_Up <Control>Page_Down";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Go to Sheet 1–10");
+      accelerator: "<Alt>1...<Alt>0";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Next / Previous Pane");
+      subtitle: _("Sheet, sheet tabs, toolbar and formula bar");
+      accelerator: "F6 <Shift>F6";
+    }
+  }
+
+  Adw.ShortcutsSection {
+    title: _("Formatting");
+
+    Adw.ShortcutsItem {
+      title: _("Bold");
+      accelerator: "<Control>b";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Italic");
+      accelerator: "<Control>i";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Underline");
+      accelerator: "<Control>u";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Strikethrough");
+      accelerator: "<Control>5";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Outside Borders");
+      accelerator: "<Control><Shift>7";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("No Borders");
+      accelerator: "<Control><Shift>minus";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Automatic Cell Type");
+      accelerator: "<Control>asciitilde";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Number Cell Type");
+      accelerator: "<Control><Shift>1";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Time Cell Type");
+      accelerator: "<Control><Shift>2";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Date Cell Type");
+      accelerator: "<Control><Shift>3";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Currency Cell Type");
+      accelerator: "<Control><Shift>4";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Percent Cell Type");
+      accelerator: "<Control><Shift>5";
+    }
+
+    Adw.ShortcutsItem {
+      title: _("Scientific Cell Type");
+      accelerator: "<Control><Shift>6";
+    }
+  }
+}

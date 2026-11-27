@@ -1,0 +1,616 @@
+"""Smoke steps. Data tools: scenarios, pivot tables, validation, tables, sort and filter."""
+
+from exqui.core.model.address import MAX_COLS, MAX_ROWS, Range
+from gi.repository import Adw, Gdk, Gtk
+
+from .util import (
+    FakeGesture,
+    check,
+    check_eq,
+    context_labels,
+    direct_children,
+    find_buttons_in,
+    frames,
+    iter_controllers,
+    key,
+    shot,
+    type_text,
+    undo,
+    undo_mark,
+    undo_to,
+    until,
+)
+
+
+def scenarios(ctx):
+    """Scenarios: add one for Z1:Z2, show it, summary sheet; all undone afterwards."""
+    win, wb, grid, sheet = ctx.win, ctx.wb, ctx.grid, ctx.sheet
+    from exqui.core.editing.commands import SetCells as _SetCells
+    from exqui.core.model.sheet import DEFAULT_STYLE as _STYLE
+    from exqui.ui.dialog.scenario_dialog import ScenarioDialog
+
+    sheets_before = len(wb.sheets)
+    wb.execute(
+        _SetCells(
+            sheet, {(0, 25): ("10", _STYLE), (1, 25): ("3", _STYLE), (2, 25): ("=Z1*Z2", _STYLE)}
+        )
+    )
+    grid.select_range(Range.parse("Z1:Z2"))
+    dialog = ScenarioDialog(win)
+    dialog.present(win)
+    yield
+    rows = dialog._value_rows
+    check(
+        dialog.empty_group.get_visible()
+        and list(rows) == [(0, 25), (1, 25)]
+        and [r.get_text() for r in rows.values()] == ["10", "3"],
+        "scenario dialog: the selection's cells with their current values",
+    )
+    dialog.name_row.set_text("Best")
+    rows[(0, 25)].set_text("12")
+    check(dialog.save_button.get_sensitive(), "a named scenario with constants can be added")
+    dialog.on_save()
+    check(
+        len(sheet.scenarios) == 1
+        and sheet.scenarios[0].cells == (((0, 25), "12"), ((1, 25), "3"))
+        and dialog.list_group.get_visible(),
+        f"scenario added ({sheet.scenarios})",
+    )
+    dialog._on_show(None, sheet.scenarios[0])
+    check_eq(sheet.value(2, 25), 36, "Show writes the scenario's values")
+    undo(win)
+    check_eq(sheet.value(2, 25), 30, "showing a scenario is undoable")
+    dialog.result_row.set_text("Z3")
+    check(dialog.summary_button.get_sensitive(), "summary needs result cells")
+    yield from shot(dialog, "07c-scenarios")
+    dialog.on_summary()
+    yield
+    report = wb.sheets[wb.sheets.index(sheet) + 1]
+    check(
+        report.name.startswith("Scenario Summary")
+        and win.current_sheet() is report
+        and [report.value(6, c) for c in (1, 2, 3)] == ["Z3", 30, 36],
+        f"summary sheet compares the result cells ({[report.value(6, c) for c in range(4)]})",
+    )
+    undo(win, 3)  # summary, scenario, cells
+    yield
+    check(
+        len(wb.sheets) == sheets_before and sheet.scenarios == [] and not sheet.cells.get((0, 25)),
+        "scenario steps undone",
+    )
+    win.select_sheet(sheet)
+    yield
+
+
+def pivot_tables(ctx):
+    """Pivot tables: create from the selection, output protected, throttled refresh."""
+    win, wb, grid, sheet = ctx.win, ctx.wb, ctx.grid, ctx.sheet
+    from exqui.core.editing.commands import SetCells as _SetCells
+    from exqui.core.model.sheet import DEFAULT_STYLE as _STYLE
+    from exqui.ui.dialog.pivot_dialog import PivotDialog
+
+    sheets_before = len(wb.sheets)
+    from exqui.core.features import pivot_refresh
+
+    data = {
+        (0, 26): "Region",
+        (0, 27): "Sales",
+        (1, 26): "North",
+        (1, 27): "10",
+        (2, 26): "South",
+        (2, 27): "20",
+        (3, 26): "North",
+        (3, 27): "5",
+    }
+    wb.execute(_SetCells(sheet, {p: (v, _STYLE) for p, v in data.items()}))
+    grid.select_range(Range.parse("AA1:AB4"))
+    win.activate_action("win.pivot-table", None)
+    yield
+    dialog = win.get_visible_dialog()
+    check(
+        isinstance(dialog, PivotDialog)
+        and dialog.source_row.get_text() == "AA1:AB4"
+        and [f.role for f in dialog._fields] == ["rows", "values"]
+        and dialog.apply_button.get_sensitive(),
+        "pivot dialog proposes rows of the text column and the sum of the number column",
+    )
+    yield from shot(dialog, "07d-pivot-dialog")
+    dialog.on_apply()
+    yield
+    pivot_sheet = win.current_sheet()
+    pgrid = win.grid()
+    check(
+        pivot_sheet is not sheet
+        and pivot_sheet.pivots
+        and [[pivot_sheet.value(r, c) for c in (0, 1)] for r in range(4)]
+        == [["Region", "Sum of Sales"], ["North", 15], ["South", 20], ["Grand Total", 35]],
+        "the pivot table appears on a new sheet",
+    )
+    pgrid.select_range(Range.parse("B2"))
+    type_text(pgrid, "99")
+    check_eq(pivot_sheet.value(1, 1), 15, "pivot output cannot be typed over")
+    pivot_refresh.MIN_INTERVAL = 0.3  # the rule, faster
+    wb.execute(_SetCells(sheet, {(1, 27): ("100", _STYLE)}))
+    check(
+        pivot_sheet.value(1, 1) == 15 and win._pivot_refresher._source.added,
+        "a data change right after a refresh waits for the minimum interval",
+    )
+    yield from until(lambda: pivot_sheet.value(1, 1) == 105, 200)
+    check_eq(pivot_sheet.value(1, 1), 105, "the pivot table follows its data by itself")
+    check(not win._pivot_refresher._source.added, "no refresh pending without changes")
+    pivot_refresh.MIN_INTERVAL = 5.0
+    win.activate_action("win.pivot-table", None)  # active cell B2 is in the output
+    yield
+    dialog = win.get_visible_dialog()
+    check(
+        isinstance(dialog, PivotDialog)
+        and dialog.editing is pivot_sheet.pivots[0]
+        and dialog.delete_button.get_visible(),
+        "the action edits the pivot at the active cell",
+    )
+    dialog.close()
+    yield
+    undo(win, 3)  # data change, pivot, data
+    yield
+    check(len(wb.sheets) == sheets_before and not sheet.cells.get((0, 26)), "pivot steps undone")
+    win.select_sheet(sheet)
+    yield
+
+
+def data_validation(ctx):
+    """Data validation: whole numbers with alerts, a list with a drop-down."""
+    win, loc = ctx.win, ctx.loc
+    grid, sheet = ctx.current()
+    from exqui.ui.dialog.validation_dialog import ValidationDialog
+
+    grid.select_range(Range.parse("G2:G5"))
+    dialog = ValidationDialog(win)
+    check(
+        not dialog.remove_group.get_visible() and not dialog.value_row.get_visible(),
+        "validation dialog starts with 'any value'",
+    )
+    dialog.kind_row.set_selected(1)  # whole number, between
+    dialog.value_row.set_text("1")
+    check(
+        not dialog.apply_button.get_sensitive() and dialog.value2_row.get_visible(),
+        "between needs a maximum",
+    )
+    dialog.value2_row.set_text("abc")
+    check(
+        not dialog.apply_button.get_sensitive() and dialog.value2_row.has_css_class("error"),
+        "invalid bound is marked",
+    )
+    dialog.value2_row.set_text("10")
+    dialog.prompt_title_row.set_text("Quantity")
+    dialog.prompt_row.set_text("A whole number from 1 to 10")
+    dialog.style_row.set_selected(1)  # warning
+    dialog.present(win)
+    yield from frames(2)
+    yield from shot(dialog, "18-validation-dialog")
+    dialog.on_apply()
+    yield
+    rule = sheet.validation[0] if sheet.validation else None
+    check(
+        rule is not None
+        and rule.kind == "whole"
+        and rule.values == ("1", "10")
+        and rule.style == "warning"
+        and rule.ranges == (Range.parse("G2:G5"),),
+        f"validation rule applied ({rule})",
+    )
+    grid.select_range(Range.parse("G3"))
+    yield from frames(2)
+    yield from shot(win, "18b-validation-prompt")
+    type_text(grid, "42")
+    yield
+    alert = win.get_visible_dialog()
+    check(
+        alert is not None and alert.__class__.__name__ == "ValidationAlert" and grid.editing,
+        "invalid value: warning alert, still editing",
+    )
+    if alert is not None:
+        yield from shot(alert, "18c-validation-alert")
+        alert.emit("response", "no")  # back to editing
+        alert.force_close()
+    yield
+    check(grid.editing and sheet.raw(2, 6) == "", "'No' returns to the editor")
+    check(
+        win.get_focus() is grid.editor and grid._edit_mode == "correct",
+        "'No': focus in the editor, arrow keys stay in the text",
+    )
+    key(grid, Gdk.KEY_Return)
+    yield
+    alert = win.get_visible_dialog()
+    if alert is not None:
+        alert.emit("response", "yes")  # keep it anyway
+        alert.force_close()
+    yield
+    check(
+        not grid.editing and sheet.raw(2, 6) == "42" and grid.selection.active == (3, 6),
+        "'Yes' keeps the value and moves on",
+    )
+    type_text(grid, "7")
+    yield
+    check(win.get_visible_dialog() is None and sheet.raw(3, 6) == "7", "valid value accepted")
+
+    # list with a drop-down
+    grid.select_range(Range.parse("H2"))
+    dialog = ValidationDialog(win)
+    dialog.kind_row.set_selected(3)  # list
+    dialog.value_row.set_text(f"Red{loc.arg_sep} Green{loc.arg_sep}Blue")
+    check(dialog.apply_button.get_sensitive(), "list rule can be applied")
+    dialog.present(win)
+    yield
+    dialog.on_apply()
+    yield
+    check_eq(sheet.validation[-1].values, ('"Red,Green,Blue"',), "list items stored canonically")
+    grid.select_range(Range.parse("H2"))
+    yield from frames(2)
+    button = grid.dropdown_rect()
+    check(button is not None, "drop-down button next to a list cell")
+    if button is not None:
+        bx, by, bw, bh = button
+        check_eq(grid.hit(bx + bw / 2, by + bh / 2)[0], "dropdown", "drop-down button is hit")
+        grid._on_pressed(FakeGesture(bx + bw / 2, by + bh / 2), 1, bx + bw / 2, by + bh / 2)
+    yield from frames(2)
+    check(grid.list_popover.get_visible() and len(grid._list_items) == 3, "drop-down list opens")
+    yield from shot(win, "18d-validation-list")
+    grid._on_list_activated(grid.list_box, grid.list_box.get_row_at_index(1))
+    yield
+    check(
+        sheet.raw(1, 7) == "Green" and not grid.list_popover.get_visible(), "item chosen from list"
+    )
+    check(
+        win.lookup_action("choose-from-list") is not None
+        and "<Alt>Down"
+        in [
+            s.get_trigger().to_string()
+            for c in iter_controllers(grid)
+            if isinstance(c, Gtk.ShortcutController)
+            for s in (c.get_item(i) for i in range(c.get_n_items()))
+        ],
+        "Alt+Down opens the list",
+    )
+    win.activate_action("win.choose-from-list", None)
+    yield
+    check(
+        grid.list_popover.get_visible() and grid.list_box.get_selected_row().get_index() == 1,
+        "list opens at the current value",
+    )
+    grid.list_popover.popdown()
+    yield
+    type_text(grid, "Purple")
+    yield
+    alert = win.get_visible_dialog()
+    check(alert is not None and grid.editing, "value outside the list: stop alert")
+    if alert is not None:
+        alert.emit("response", "retry")  # correct the value
+        alert.force_close()
+    yield from frames(2)
+    check(
+        grid.editing and win.get_focus() is grid.editor and grid.editor.get_text() == "Purple",
+        "'Retry': the editor has the focus again",
+    )
+    active = grid.selection.active
+    for keyval in (Gdk.KEY_Right, Gdk.KEY_Left, Gdk.KEY_Up, Gdk.KEY_Down):
+        handled = key(grid, keyval)
+        check(
+            grid.editing
+            and grid.selection.active == active
+            and (handled or keyval in (Gdk.KEY_Left, Gdk.KEY_Right)),
+            f"after 'Retry' arrow key {Gdk.keyval_name(keyval)} stays in the text",
+        )
+    check_eq(grid.editor.get_position(), len("Purple"), "Down moves to the end of the text")
+    key(grid, Gdk.KEY_Return)  # still invalid: alert again
+    yield
+    alert = win.get_visible_dialog()
+    check(
+        alert is not None and grid.editing and grid.selection.active == active,
+        "still invalid after 'Retry': alert again, cell unchanged",
+    )
+    if alert is not None:
+        alert.emit("response", "cancel")  # discard
+        alert.force_close()
+    yield
+    check(not grid.editing and sheet.raw(1, 7) == "Green", "'Cancel' discards the input")
+    dialog = ValidationDialog(win)
+    check(
+        dialog.remove_group.get_visible() and dialog.value_row.get_text().startswith("Red"),
+        "dialog shows the existing rule",
+    )
+    dialog.present(win)
+    yield
+    dialog.on_remove()
+    yield
+    check_eq(len(sheet.validation), 1, "remove validation from the selection")
+    undo(win, 6)  # remove, pick, list rule, 7, 42, whole-number rule
+    check(sheet.validation == [] and sheet.raw(2, 6) == "", "undo data validation")
+    yield
+
+
+def tables(ctx):
+    """Tables: create, grow, calculated columns, totals; Ctrl+A; Alt+Plus/Alt+Minus."""
+    win, wb = ctx.win, ctx.wb
+    grid, sheet = ctx.current()
+    from exqui.ui.dialog.table_dialog import TableDialog
+
+    history_before = undo_mark(win)
+    for cell, text in (
+        ("M2", "Item"),
+        ("N2", "Price"),
+        ("O2", "Qty"),
+        ("M3", "Apple"),
+        ("N3", "3"),
+        ("O3", "4"),
+        ("M4", "Pear"),
+        ("N4", "2"),
+        ("O4", "5"),
+    ):
+        grid.select_range(Range.parse(cell))
+        type_text(grid, text)
+    grid.select_range(Range.parse("N3"))
+    check(
+        "<Control>t"
+        in [
+            s.get_trigger().to_string()
+            for c in iter_controllers(grid)
+            if isinstance(c, Gtk.ShortcutController)
+            for s in (c.get_item(i) for i in range(c.get_n_items()))
+        ],
+        "Ctrl+T creates a table",
+    )
+    win.activate_action("win.create-table", None)
+    yield
+    dialog = win.get_visible_dialog()
+    check(
+        isinstance(dialog, TableDialog) and dialog.range_row.get_text() == "M2:O4",
+        f"create table dialog proposes the data around the cell ({dialog and dialog.range_row.get_text()})",
+    )
+    if dialog is not None:
+        check_eq(dialog.name_row.get_text(), "Table1", "create table dialog proposes a free name")
+        focus = dialog.get_focus()
+        check(
+            focus is not None and (focus is dialog.name_row or focus.is_ancestor(dialog.name_row)),
+            "the name entry has the focus",
+        )
+        dialog.name_row.set_text("Bad Name")
+        check(not dialog.create_button.get_sensitive(), "an invalid table name blocks Create")
+        dialog.name_row.set_text("Table1")
+        yield from shot(dialog, "21-table-dialog")
+        dialog.on_create()
+    yield
+    table = sheet.tables[0] if sheet.tables else None
+    check(
+        table is not None
+        and table.name == "Table1"
+        and [c.name for c in table.columns] == ["Item", "Price", "Qty"],
+        f"table created ({table})",
+    )
+    # typing next to the table grows it; a formula in the new column fills it
+    grid.select_range(Range.parse("P2"))
+    type_text(grid, "Total")
+    grid.select_range(Range.parse("P3"))
+    type_text(grid, "=[@Price]*[@Qty]")
+    check(
+        sheet.tables[0].range == Range.parse("M2:P4") and sheet.value(3, 15) == 10,
+        f"grown table with a calculated column ({sheet.tables[0].range}, {sheet.value(3, 15)})",
+    )
+    grid.select_range(Range.parse("M5"))
+    type_text(grid, "Plum")
+    check(
+        sheet.tables[0].range == Range.parse("M2:P5") and sheet.raw(4, 15) == "=[@Price]*[@Qty]",
+        "a row typed below joins the table with its calculated column",
+    )
+    grid.select_range(Range.parse("P3"))
+    yield
+    check_eq(
+        win.formula_bar.formula_entry.get_text(),
+        "=[@Price]*[@Qty]",
+        "formula bar shows Excel's notation",
+    )
+    grid.select_range(Range.parse("N2"))
+    type_text(grid, "Unit Price")
+    check_eq(sheet.raw(2, 15), "=[@[Unit Price]]*[@Qty]", "renaming a header rewrites formulas")
+    grid.select_range(Range.parse("N3"))
+    labels = context_labels(grid)
+    check(_("_Table Options…") in labels, "context menu offers the table options")
+    win.activate_action("win.table-options", None)
+    yield
+    dialog = win.get_visible_dialog()
+    if dialog is not None:
+        dialog.name_row.set_text("Fruit")
+        dialog.totals_switch.set_active(True)
+        yield from shot(dialog, "21b-table-options")
+        dialog.on_apply()
+    yield
+    table = sheet.tables[0]
+    check(
+        table.name == "Fruit"
+        and table.totals
+        and sheet.raw(5, 15) == "=SUBTOTAL(109,Fruit[Total])"
+        and sheet.value(5, 15) == 22,
+        f"totals row added ({sheet.raw(5, 15)}, {sheet.value(5, 15)})",
+    )
+    win.formula_bar.name_box.set_text("Fruit")
+    win.formula_bar.name_box.emit("activate")
+    check_eq(grid.selection.range, Range.parse("M3:P5"), "name box selects the table data")
+    grid.select_range(Range.parse("N4"))
+    win.activate_action("win.select-all", None)
+    check(
+        grid.selection.range == table.range and grid.selection.active == (3, 13),
+        f"Ctrl+A selects the table first ({grid.selection.range})",
+    )
+    win.activate_action("win.select-all", None)
+    check_eq(
+        grid.selection.range, Range(0, 0, MAX_ROWS - 1, MAX_COLS - 1), "Ctrl+A again selects all"
+    )
+    # outside tables: the block of data around the cell, unless that is no more than the selection
+    from exqui.core.editing.commands import SetCells as _SetCells
+    from exqui.core.model.sheet import DEFAULT_STYLE as _PLAIN
+
+    wb.execute(_SetCells(sheet, {(199, 25): ("1", _PLAIN), (200, 26): ("2", _PLAIN)}))
+    grid.select_range(Range.parse("Z200"))
+    win.activate_action("win.select-all", None)
+    check(
+        grid.selection.range == Range.parse("Z200:AA201") and grid.selection.active == (199, 25),
+        f"Ctrl+A selects the data around the cell ({grid.selection.range})",
+    )
+    win.activate_action("win.select-all", None)
+    check_eq(
+        grid.selection.range, Range(0, 0, MAX_ROWS - 1, MAX_COLS - 1), "Ctrl+A again selects all"
+    )
+    grid.select_range(Range.parse("Z300"))
+    win.activate_action("win.select-all", None)
+    check_eq(
+        grid.selection.range,
+        Range(0, 0, MAX_ROWS - 1, MAX_COLS - 1),
+        "Ctrl+A on a lone empty cell selects all at once",
+    )
+    # increase/decrease value steps numbers
+    grid.select_range(Range.parse("Z200"))
+    win.activate_action("win.increase-value", None)
+    up = sheet.value(199, 25)
+    win.activate_action("win.decrease-value", None)
+    triggers = [
+        sc.get_trigger().to_string()
+        for ctrl in grid.observe_controllers()
+        if isinstance(ctrl, Gtk.ShortcutController)
+        for sc in ctrl
+        if isinstance(sc.get_action(), Gtk.NamedAction)
+        and sc.get_action().get_action_name() == "win.increase-value"
+    ]
+    check(
+        up == 2 and sheet.value(199, 25) == 1 and any("<Alt>plus" in t for t in triggers),
+        f"Alt+Plus/Alt+Minus step the number ({up}, {triggers})",
+    )
+    undo(win, 3)
+    grid.select_range(Range.parse("K1"))
+    grid.scroll_to(1, 16)
+    yield from frames(2)
+    yield from shot(win, "21c-table")
+    Adw.StyleManager.get_default().set_color_scheme(Adw.ColorScheme.FORCE_DARK)
+    yield from frames(2)
+    yield from shot(win, "21d-table-dark")
+    Adw.StyleManager.get_default().set_color_scheme(Adw.ColorScheme.DEFAULT)
+    undo_to(win, history_before)
+    check(sheet.tables == [] and sheet.raw(1, 12) == "", "undo tables")
+    yield
+
+
+def sort_and_filter(ctx):
+    """Sort and filter: filter buttons and popover, the Sort dialog."""
+    win = ctx.win
+    grid, sheet = ctx.current()
+    history_before = undo_mark(win)
+    data = [("Name", "Score"), ("dora", "31"), ("Ben", "12"), ("anna", "25"), ("Carl", "18")]
+    for i, (name, score) in enumerate(data):
+        for c, text in ((17, name), (18, score)):
+            grid.select_range(Range(1 + i, c, 1 + i, c))
+            type_text(grid, text)
+    grid.select_range(Range.parse("R3"))
+    win.activate_action("win.filter", None)
+    yield
+    check(
+        sheet.autofilter is not None
+        and sheet.autofilter.range == Range.parse("R2:S6")
+        and win.lookup_action("filter").get_state().get_boolean(),
+        "filter buttons on the data around the cell",
+    )
+    grid.scroll_to(1, 19)
+    yield from frames(2)
+    bx, by, bw, bh = grid.filter_button_rect(grid.cell_rect(1, 18))
+    check_eq(grid.hit(bx + bw / 2, by + bh / 2), ("filter", 1, 18), "filter button is hit")
+    grid._on_pressed(FakeGesture(bx + bw / 2, by + bh / 2), 1, bx + bw / 2, by + bh / 2)
+    yield from frames(2)
+    pop = grid.filter_popover
+    check(
+        pop.get_visible() and [t for t, _c in pop._checks] == ["12", "18", "25", "31"],
+        f"filter popover lists the values ({[t for t, _c in pop._checks]})",
+    )
+    yield from shot(win, "22-filter-popover")
+    pop._checks[0][1].set_active(False)  # hide 12
+    check(not pop.all_check.get_active(), "select all follows the checklist")
+    pop.on_apply()
+    yield
+    check(
+        sheet.rows.filtered == {3}
+        and grid.filter_status().startswith(
+            ngettext("{shown} of {total} row", "{shown} of {total} rows", 4).format(
+                shown=3, total=4
+            )
+        )
+        and win.selection_indicator.status_label.get_text() == grid.filter_status()
+        and win.selection_indicator.get_visible_child_name() == "text",
+        f"filtered by values ({sheet.rows.filtered}, {grid.filter_status()!r})",
+    )
+    grid._on_pressed(FakeGesture(bx + bw / 2, by + bh / 2), 1, bx + bw / 2, by + bh / 2)
+    yield
+    pop.condition_dropdown.set_selected(3)  # greater than
+    pop.operand_entry.set_text("20")
+    pop.on_apply()
+    yield
+    check_eq(sheet.rows.filtered, {3, 5}, "filtered by a condition")
+    grid._on_pressed(FakeGesture(bx + bw / 2, by + bh / 2), 1, bx + bw / 2, by + bh / 2)
+    yield
+    pop.on_sort_descending()
+    yield
+    check(
+        [sheet.value(r, 17) for r in range(2, 6)] == ["dora", "anna", "Carl", "Ben"]
+        and sheet.rows.filtered == {4, 5}
+        and sheet.autofilter.sort == (1, True),
+        f"sorted Z–A from the popover, filter applied again ({[sheet.value(r, 17) for r in range(2, 6)]})",
+    )
+    yield from frames(2)
+    yield from shot(win, "22b-filtered")
+    # the Sort dialog: by name, A–Z
+    from exqui.ui.dialog.sort_dialog import SortDialog
+
+    grid.select_range(Range.parse("R3"))
+    win.activate_action("win.sort-dialog", None)
+    yield
+    dialog = win.get_visible_dialog()
+    check(
+        isinstance(dialog, SortDialog)
+        and not dialog.header_switch.get_sensitive()
+        and dialog._levels[0].row.get_selected() == 0,
+        "sort dialog for the filter area",
+    )
+    if dialog is not None:
+        check(not dialog._levels[0].remove.get_sensitive(), "the last sort level cannot be removed")
+        rows = list(direct_children(dialog.available))
+        check_eq([r.column for r in rows], [1], "unused columns are available")
+        dialog.on_available_activated(dialog.available, rows[0])
+        check(
+            len(dialog._levels) == 2
+            and dialog._levels[1].column == 1
+            and not dialog.available_group.get_visible()
+            and dialog._levels[0].remove.get_sensitive(),
+            "available column added as a level",
+        )
+        dialog._levels[1].row.set_selected(0)  # swaps with the first level
+        check_eq(
+            [lvl.column for lvl in dialog._levels], [1, 0], "choosing a used column swaps levels"
+        )
+        dialog._levels[1].row.set_selected(1)
+        check_eq([lvl.column for lvl in dialog._levels], [0, 1], "swapped back")
+        yield
+        yield from shot(dialog, "22c-sort-dialog")
+        dialog.on_sort()
+    yield
+    check_eq(
+        [sheet.value(r, 17) for r in range(2, 6)],
+        ["anna", "Ben", "Carl", "dora"],
+        "sorted with the dialog",
+    )
+    check(
+        any(
+            b.get_action_name() == "win.sort-dialog"
+            for b in find_buttons_in(win.toolbar.data_group)
+        ),
+        "data group in the toolbar",
+    )
+    win.activate_action("win.filter", None)  # off again
+    check(sheet.autofilter is None and not sheet.rows.filtered, "filter removed")
+    undo_to(win, history_before)
+    check(sheet.autofilter is None and sheet.raw(1, 17) == "", "undo sort and filter")
+    yield

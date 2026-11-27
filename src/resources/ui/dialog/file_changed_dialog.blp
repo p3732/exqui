@@ -1,0 +1,14 @@
+using Gtk 4.0;
+using Adw 1;
+// asks before saving over changes another program made; body (file name) set in Python
+template $ExquiFileChangedDialog: Adw.AlertDialog {
+  heading: _("File Changed on Disk");
+  default-response: "save-as";
+  close-response: "cancel";
+
+  responses [
+    cancel: _("_Cancel"),
+    save-as: _("Save _As…") suggested,
+    overwrite: _("_Overwrite") destructive,
+  ]
+}

@@ -1,0 +1,419 @@
+"""Smoke steps. Files: save & reload, PDF, Excel and CSV import/export."""
+
+import os
+
+from exqui.core.model.address import Range
+from gi.repository import Gio, GObject
+
+from .util import (
+    check,
+    check_eq,
+    shot,
+    type_text,
+    until,
+)
+
+
+def _has_handlers(obj, signal: str) -> bool:
+    signal_id = GObject.signal_lookup(signal, obj.__gtype__)
+    return GObject.signal_has_handler_pending(obj, signal_id, 0, True)
+
+
+def save_reload(ctx):
+    """Save & reload in a second window; closing it drops its connections."""
+    app, win, wb, outdir = ctx.app, ctx.win, ctx.wb, ctx.outdir
+    path = os.path.join(outdir, "smoke.exqui")
+    if os.path.exists(path):
+        os.remove(path)
+    win.file = Gio.File.new_for_path(path)
+    win.save()
+    check(not wb.history.modified, "saved state")
+    check("smoke.exqui" in win.get_title(), f"title names the file ({win.get_title()!r})")
+    win2 = app.new_window()
+    win2.present()
+    check(win2.load_file(path), "reload saved file")
+    check_eq(win2.workbook.sheets[0].value(4, 3), 30, "reloaded values")
+    # closing drops the window's process-wide connections (StyleManager, workbook)
+    grid2, wb2 = win2.grid(), win2.workbook
+    check(
+        grid2._style_signals.dup_target() is not None, "grid follows the accent colour while shown"
+    )
+    win2.close()
+    yield
+    check(
+        grid2._style_signals.dup_target() is None,
+        "closed window: StyleManager handler disconnected",
+    )
+    check(
+        not _has_handlers(wb2, "changed")
+        and not _has_handlers(wb2.history, "changed")
+        and not _has_handlers(wb2.history, "notify"),
+        "closed window: workbook and history handlers disconnected",
+    )
+    del grid2, wb2, win2
+
+
+def file_changed(ctx):
+    """Saving over changes another program made asks first."""
+    app, win, outdir = ctx.app, ctx.win, ctx.outdir
+    path = os.path.join(outdir, "changed.exqui")
+    if os.path.exists(path):
+        os.remove(path)
+    win.file = Gio.File.new_for_path(path)
+    win.save()
+    check(win.lookup_action("undo").get_enabled() is False, "undo disabled without steps (bound)")
+    with open(path, "w") as f:
+        f.write('{"written": "by another program, with a different size"}')
+    grid = win.grid()
+    grid.select_range(Range.parse("F1"))
+    type_text(grid, "7")
+    check(win.lookup_action("undo").get_enabled(), "undo enabled after an edit (bound)")
+    win.save()
+    yield
+    dialog = win.get_visible_dialog()
+    check(
+        dialog is not None and type(dialog).__name__ == "FileChangedDialog",
+        "changed file: asks before overwriting",
+    )
+    with open(path) as f:
+        check("another program" in f.read(), "nothing written before answering")
+    if dialog is not None:
+        yield from shot(dialog, "41b-file-changed")
+        dialog.emit("response", "overwrite")
+        dialog.close()
+    yield
+    with open(path) as f:
+        check("another program" not in f.read(), "overwritten after confirming")
+    check(not win.workbook.history.modified, "saved after overwriting")
+    type_text(grid, "8")
+    win.save()
+    yield
+    check(win.get_visible_dialog() is None, "own save: no question next time (etag kept)")
+    win.workbook.history.mark_saved()
+
+
+def pdf_export(ctx):
+    """PDF export."""
+    win, outdir = ctx.win, ctx.outdir
+    pdf = os.path.join(outdir, "sheet.pdf")
+    if os.path.exists(pdf):
+        os.unlink(pdf)
+    check(win.export_pdf(pdf), "PDF export reports success")
+    check(os.path.exists(pdf) and os.path.getsize(pdf) > 1000, "PDF file written")
+    yield
+    # locations without a local path: printed to a temporary file, then copied
+    # (here to a read-only resource, so the copy fails)
+    import glob
+    import tempfile
+
+    def temps():
+        return set(glob.glob(os.path.join(tempfile.gettempdir(), "exqui-*.pdf")))
+
+    before, done = temps(), []
+    target = Gio.File.new_for_uri("resource:///io/github/p3732/exqui/sheet.pdf")
+    win.export_pdf_file(target, lambda: done.append(True))
+    check(win._exporting == 1, "remote PDF: printed, copying in the background")
+    check(temps() == before, "temporary PDF removed")
+    yield from until(lambda: not win._exporting, 200)
+    check(not done, "failed copy is not reported as exported")
+
+
+def remote(ctx):
+    """Files not on a local file system (here: a GResource, which Gio treats
+    like one on another computer) are retrieved without blocking, then opened."""
+    import shutil
+    import subprocess
+
+    import openpyxl
+    from exqui.core.fileio import native as native_io
+
+    app, win, wb, outdir = ctx.app, ctx.win, ctx.wb, ctx.outdir
+    compiler = shutil.which("glib-compile-resources")
+    if compiler is None:
+        print("skip remote: glib-compile-resources missing")
+        return
+    folder = os.path.join(outdir, "remote")
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, "remote.csv"), "w") as f:
+        f.write("Fruit,Count\nKiwi,4\n")
+    native_io.save(wb, os.path.join(folder, "remote.exqui"))
+    book = openpyxl.Workbook()
+    book.active["A1"] = 42
+    book.save(os.path.join(folder, "remote.xlsx"))
+    names = ("remote.csv", "remote.exqui", "remote.xlsx")
+    with open(os.path.join(folder, "remote.gresource.xml"), "w") as f:
+        f.write(
+            '<gresources><gresource prefix="/smoke/remote">'
+            + "".join(f"<file>{n}</file>" for n in names)
+            + "</gresource></gresources>"
+        )
+    bundle = os.path.join(folder, "remote.gresource")
+    subprocess.run(
+        [compiler, f"--sourcedir={folder}", f"--target={bundle}", "remote.gresource.xml"],
+        cwd=folder,
+        check=True,
+    )
+    Gio.Resource.load(bundle)._register()
+
+    def uri(name):
+        return Gio.File.new_for_uri(f"resource:///smoke/remote/{name}")
+
+    wb.history.mark_saved()
+
+    def empty_window():  # pristine: the file opens in it
+        w = app.new_window()
+        w.present()
+        return w
+
+    csv_file = uri("remote.csv")
+    check(not csv_file.is_native(), "resource files count as not local")
+    cwin = empty_window()
+    cwin.load_file_async(csv_file)
+    check(cwin.is_loading(), "remote CSV: retrieved in the background")
+    yield from shot(cwin, "41c-retrieving")
+    yield from until(lambda: not cwin.is_loading(), 200)
+    check(
+        cwin.file is not None
+        and cwin.file.equal(csv_file)
+        and cwin.csv_format is not None
+        and cwin.workbook.sheets[0].value(1, 1) == 4,
+        "remote CSV opened after retrieving",
+    )
+    check("remote.csv" in cwin.get_title(), f"title names the remote file ({cwin.get_title()!r})")
+    nwin = empty_window()
+    nwin.load_file_async(uri("remote.exqui"))
+    yield from until(lambda: not nwin.is_loading(), 200)
+    check_eq(nwin.workbook.sheets[0].value(4, 3), 30, "remote .exqui opened")
+    xlwin = empty_window()
+    xlwin.load_file_async(uri("remote.xlsx"))
+    check(xlwin.is_loading(), "remote Excel workbook: retrieved in the background")
+    yield from until(lambda: not xlwin.is_loading(), 300)
+    check(
+        xlwin.file is None and xlwin.workbook.sheets[0].value(0, 0) == 42,
+        "remote Excel workbook imported",
+    )
+    xwin = empty_window()
+    xwin.load_file_async(uri("missing.exqui"))
+    yield from until(lambda: not xwin.is_loading(), 200)
+    check(xwin.file is None and xwin.is_pristine(), "missing remote file: nothing opened")
+    for w in (cwin, nwin, xlwin, xwin):
+        w.workbook.history.mark_saved()
+        w.destroy()
+    yield
+
+
+def xlsx(ctx):
+    """Excel files: import in the background, the import report, export."""
+    app, win, outdir = ctx.app, ctx.win, ctx.outdir
+    import openpyxl
+    from openpyxl.styles import Font
+
+    xpath = os.path.join(outdir, "excel-in.xlsx")
+    book = openpyxl.Workbook()
+    xs = book.active
+    xs.title = "Budget"
+    xs["A1"], xs["B1"] = "Item", "Amount"
+    xs["A1"].font = Font(bold=True)
+    xs["A2"], xs["B2"] = "Rent", 900
+    xs["A3"], xs["B3"] = "Food", 250.5
+    xs["B4"] = "=SUM(B2:B3)"
+    xs["C2"] = "=SUM(Table1[Amount])"  # syntax Exqui cannot parse yet (no cached value here)
+    xs.merge_cells("D1:E2")
+    from openpyxl.worksheet.datavalidation import DataValidation
+
+    validation = DataValidation(type="list", formula1='"a,b"')
+    xs.add_data_validation(validation)
+    validation.add("F1")
+    xs.freeze_panes = "A2"
+    book.save(xpath)
+    xwin = app.new_window()
+    xwin.present()
+    xwin.load_file_async(xpath)
+    check(xwin.is_loading(), "xlsx loads in the background")
+    yield from until(lambda: not xwin.is_loading(), 20)
+    check(not xwin.is_loading() and xwin.title_hint == "excel-in.xlsx", "background load finished")
+    # editing the window while a file loads keeps the edit; the file opens elsewhere
+    ywin = app.new_window()
+    ywin.present()
+    yield
+    ywin.load_file_async(xpath)
+    ygrid = ywin.grid()
+    ygrid.set_cell_text(0, 0, "my work")
+    before = len(app.get_windows())
+    yield from until(lambda: not ywin.is_loading(), 20)
+    check(
+        ywin.grid().sheet.raw(0, 0) == "my work" and len(app.get_windows()) == before + 1,
+        "file loaded during editing opens in a new window",
+    )
+    for w in list(app.get_windows()):
+        if w not in (win, xwin):
+            w.workbook.history.mark_saved()
+            w.destroy()
+    yield
+    xsheet = xwin.workbook.sheets[0]
+    check(xsheet.name == "Budget" and xsheet.value(3, 1) == 1150.5, "xlsx values and formulas")
+    check(xsheet.style(0, 0).bold and xsheet.freeze_rows == 1, "xlsx styles and frozen panes")
+    xsheet.cell(1, 2).fallback = 900.0  # as if the file had carried a cached result
+    xgrid = xwin.grid()
+    xgrid.queue_draw()
+    yield
+    tx, ty, _tw, _th = xgrid.cell_rect(1, 2)
+    check_eq(xgrid.hit(tx + 3, ty + 3), ("cell", 1, 2), "hit imported-result cell")
+    check(xwin.file is None and "excel-in" in xwin.get_title(), "xlsx opened as untitled copy")
+    from exqui.core.fileio.xlsx_io import load as xload
+    from exqui.ui.dialog.dialogs import ImportReportDialog
+
+    _wb, rep = xload(xpath)
+    report_dialog = ImportReportDialog("excel-in.xlsx", rep)
+    report_dialog.present(xwin)
+    yield
+    check(
+        _("data validation") not in report_dialog.details.get_label()
+        and [v.values for v in xgrid.sheet.validation] == [('"a,b"',)],
+        f"data validation imported ({report_dialog.details.get_label()!r})",
+    )
+    check(
+        _("merged cells") not in report_dialog.details.get_label()
+        and xgrid.sheet.merges == [Range.parse("D1:E2")],
+        "merged cells imported",
+    )
+    yield from shot(xwin, "13-import-report")
+    report_dialog.close()
+    yield
+    yield from shot(xwin, "13b-imported-result-marker")
+    out_x = os.path.join(outdir, "excel-out.xlsx")
+    if os.path.exists(out_x):
+        os.unlink(out_x)
+    check(xwin.export_xlsx(out_x) and os.path.exists(out_x), "export xlsx")
+    size = os.path.getsize(out_x)
+    check(
+        not xwin.export_xlsx(out_x) and os.path.getsize(out_x) == size,
+        "existing xlsx not overwritten",
+    )
+    check(xwin.lookup_action("export-xlsx").get_enabled(), "export action enabled")
+    xwin.workbook.history.mark_saved()
+    xwin.destroy()
+    yield
+
+
+def csv_save(ctx):
+    """CSV files are saved back to themselves; losing something asks first."""
+    app, outdir = ctx.app, ctx.outdir
+    cpath = os.path.join(outdir, "smoke.csv")
+    original = "Code,Amount\r\n007,1.50\r\n"
+    with open(cpath, "w", newline="") as f:
+        f.write(original)
+    cwin = app.new_window()
+    cwin.present()
+    check(
+        cwin.load_file(cpath) and cwin.local_path == cpath and cwin.csv_format is not None,
+        "CSV opened as itself",
+    )
+    cgrid = cwin.grid()
+    cgrid.select_range(Range.parse("C1"))
+    type_text(cgrid, "Note")
+    cwin.save()
+    yield
+    with open(cpath, newline="") as f:
+        saved = f.read()
+    check(
+        saved == "Code,Amount,Note\r\n007,1.50,\r\n" and cwin.get_visible_dialog() is None,
+        f"plain CSV saved without asking, unchanged cells kept ({saved!r})",
+    )
+    cgrid.select_range(Range.parse("A1"))
+    cwin.activate_action("win.bold", None)
+    cwin.save()
+    yield
+    dialog = cwin.get_visible_dialog()
+    check(
+        dialog is not None
+        and type(dialog).__name__ == "CsvSaveDialog"
+        and _("cell formatting (fonts, colours, borders, alignment)") in dialog.get_body(),
+        "losing formatting asks before saving",
+    )
+    if dialog is not None:
+        yield from shot(dialog, "41-csv-save")
+        dialog.emit("response", "csv")
+        dialog.close()  # as a click on the response does
+    yield
+    with open(cpath, newline="") as f:
+        saved = f.read()
+    check(
+        not cwin.workbook.history.modified and saved.startswith("Code,"), "saved after confirming"
+    )
+    cwin.save()
+    yield
+    check(cwin.get_visible_dialog() is None, "the same losses are not asked about again")
+    cwin.workbook.history.mark_saved()
+    cwin.destroy()
+    yield
+
+
+def csv_import(ctx):
+    """Text import: the encoding or the separator is chosen with a preview."""
+    app, outdir = ctx.app, ctx.outdir
+    from exqui.ui.dialog.text_import_dialog import TextImportDialog
+
+    ewin = app.new_window()
+    ewin.present()
+    examples = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "examples")
+    legacy = os.path.join(examples, "windows-1252.csv")
+    cancelled = []
+    check(ewin.load_file(legacy, lambda: cancelled.append(True)), "Windows-1252 file accepted")
+    yield
+    dialog = ewin.get_visible_dialog()
+    text = lambda d: d.preview.get_buffer().get_property("text")  # noqa: E731
+    check(
+        isinstance(dialog, TextImportDialog)
+        and dialog.encoding == "cp1252"
+        and "München" in text(dialog),
+        "encoding dialog guesses Windows-1252 and previews it",
+    )
+    if isinstance(dialog, TextImportDialog):
+        yield from shot(dialog, "42-encoding")
+        dialog.encoding_row.set_selected(dialog.codecs.index("cp1251"))
+        check("München" not in text(dialog), "the preview follows the chosen encoding")
+        dialog.encoding_row.set_selected(0)
+        dialog.on_open()
+    yield
+    check(
+        ewin.csv_format is not None
+        and ewin.csv_format.encoding == "cp1252"
+        and ewin.workbook.sheets[0].value(1, 1) == "München"
+        and not cancelled,
+        "opened with the chosen encoding",
+    )
+    ewin.destroy()
+    yield
+    # UTF-8, but "," and ";" both split every line evenly: only the separator is asked
+    dpath = os.path.join(outdir, "unclear.csv")
+    with open(dpath, "w") as f:
+        f.write("a,b;c\nd,e;f\n")
+    dwin = app.new_window()
+    dwin.present()
+    check(dwin.load_file(dpath), "unclear separator accepted")
+    yield
+    dialog = dwin.get_visible_dialog()
+    check(
+        isinstance(dialog, TextImportDialog)
+        and not dialog.encoding_row.get_visible()
+        and dialog.delimiters[:2] == [",", ";"]
+        and "│" in text(dialog),
+        "unclear separator: only the separator is asked, preview as columns",
+    )
+    if isinstance(dialog, TextImportDialog):
+        dialog.delimiter_row.set_selected(1)
+        check(
+            text(dialog).startswith("a,b │ c"), f"preview follows the separator ({text(dialog)!r})"
+        )
+        yield from shot(dialog, "43-separator")
+        dialog.on_open()
+    yield
+    check(
+        dwin.csv_format is not None
+        and dwin.csv_format.delimiter == ";"
+        and dwin.workbook.sheets[0].value(0, 0) == "a,b",
+        "opened with the chosen separator",
+    )
+    dwin.destroy()
+    yield

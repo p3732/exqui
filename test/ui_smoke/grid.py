@@ -1,0 +1,365 @@
+"""Smoke steps. The grid: scrolling, mouse, keyboard jumps, context menus, the fill handle."""
+
+from dataclasses import replace
+
+from exqui.core.editing.commands import SetCells
+from exqui.core.model.address import Range, parse_cell
+from exqui.core.model.sheet import DEFAULT_STYLE
+from exqui.core.presentation.formatting import cell_type_format
+from exqui.ui.grid.render import _Pane
+from exqui.ui.paint.cells import place_cell_text
+from gi.repository import Gdk, GLib, Gtk
+
+from .util import (
+    FakeGesture,
+    center,
+    check,
+    check_eq,
+    click,
+    drag,
+    key,
+    put,
+    shot,
+    type_text,
+    undo,
+    undo_mark,
+    undo_to,
+)
+
+
+def scrolling(ctx):
+    """Scrolling far away, a column resize command; structural operations commit an edit."""
+    win, wb, grid, sheet = ctx.win, ctx.wb, ctx.grid, ctx.sheet
+    grid.select_range(Range.parse("Z500"))
+    yield
+    check(grid._vadj.get_value() > 10000, "scrolled to Z500")
+    y = grid.row_y(499)
+    check(y >= 26 and y + sheet.rows.size(499) <= grid.get_height(), "row 500 fully visible")
+    x = grid.col_x(25)
+    check(x >= grid._rhw and x + sheet.cols.size(25) <= grid.get_width(), "column Z fully visible")
+    yield from shot(win, "02-scrolled")
+    grid.select_range(Range.parse("A1"))
+    yield
+    from exqui.core.editing.commands import SetSizes
+
+    wb.execute(SetSizes(sheet, "col", {0: 160}))
+    grid.selection.set(1, 0)
+    grid.start_edit()
+    yield
+    yield from shot(win, "03-editing")
+    grid.cancel_edit()
+
+    # structural operations commit a running edit first
+    from exqui.core.model.address import Axis
+
+    grid.selection.set(900, 0)
+    grid.start_edit()
+    grid.editor.set_text("pending")
+    grid.insert_lines(Axis.ROW, False)
+    check(
+        not grid.editing and sheet.raw(901, 0) == "pending",
+        "inserting rows commits the running edit",
+    )
+    wb.undo()
+    wb.undo()
+    check(sheet.raw(900, 0) == "" and sheet.raw(901, 0) == "", "edit and insert undone")
+    grid.select_range(Range.parse("A2"))
+
+
+def mouse(ctx):
+    """Hit testing; clicks, fill handle and column border drags, reference picking."""
+    win, grid, sheet = ctx.win, ctx.grid, ctx.sheet
+    grid.select_range(Range.parse("A2"))
+    yield
+    x, y, w, h = grid.range_rect(Range.parse("A2"))
+    check_eq(grid.hit(x + w, y + h)[0], "fill", "fill handle hit test")
+    check_eq(grid.hit(grid.col_x(1), 10)[0], "col-border", "column border hit test")
+    check_eq(grid.hit(x + 5, y + 5), ("cell", 1, 0), "cell hit test")
+    yield
+
+    # mouse: click, shift-click, double-click editing
+    click(grid, "B3")
+    check_eq(grid.selection.active, (2, 1), "click selects cell")
+    click(grid, "C4", state=Gdk.ModifierType.SHIFT_MASK)
+    check_eq(grid.selection.range, Range.parse("B3:C4"), "shift-click extends")
+    click(grid, "C4", n=2)
+    check(grid.editing and grid.editor.get_text() == "7", "double-click edits")
+    key(grid, Gdk.KEY_Escape)
+
+    # fill handle drag: select D2, drag handle down to D4 region after clearing
+    grid.select_range(Range.parse("A2:A2"))
+    click(grid, "F1")
+    type_text(grid, "1")
+    type_text(grid, "2")
+    grid.select_range(Range.parse("F1:F2"))
+    yield
+    hx, hy = grid._fill_handle_pos()
+    drag(grid, (hx, hy), center(grid, "F5"))
+    check_eq(
+        [sheet.value(r, 5) for r in range(5)], [1, 2, 3, 4, 5], "fill handle drag continues series"
+    )
+
+    # column resize drag (border between A and B)
+    bx = grid.col_x(1)
+    before = sheet.cols.size(0)
+    drag(grid, (bx, 10), (bx + 40, 10))
+    check_eq(sheet.cols.size(0), before + 40, "column resize by drag")
+    undo(win)
+    check_eq(sheet.cols.size(0), before, "undo column resize")
+
+    # reference picking while typing a formula
+    click(grid, "G1")
+    grid._on_key_pressed(None, Gdk.KEY_equal, 0, 0)
+    grid.editor.set_text("=SUM(")
+    grid.editor.set_position(-1)
+    x1, y1 = center(grid, "F1")
+    g = FakeGesture(x1, y1)
+    grid._on_pressed(g, 1, x1, y1)
+    x2, y2 = center(grid, "F5")
+    grid._on_drag_update(g, x2 - x1, y2 - y1)
+    grid._on_drag_end(g, x2 - x1, y2 - y1)
+    check_eq(grid.editor.get_text(), "=SUM(F1:F5", "reference picking")
+    grid.editor.set_text(grid.editor.get_text() + ")")
+    key(grid, Gdk.KEY_Return)
+    check_eq(sheet.value(0, 6), 15, "picked formula evaluates")
+
+
+def ctrl_arrows(ctx):
+    """Ctrl+Arrow jumps to the edges of data."""
+    wb, grid, sheet = ctx.wb, ctx.grid, ctx.sheet
+    put(wb, sheet, {"A6": "next block"})
+    grid.selection.set(0, 0)
+    key(grid, Gdk.KEY_Down, Gdk.ModifierType.CONTROL_MASK)
+    check_eq(grid.selection.active, (3, 0), "ctrl+down to end of block")
+    key(grid, Gdk.KEY_Down, Gdk.ModifierType.CONTROL_MASK)
+    check_eq(grid.selection.active, (5, 0), "ctrl+down to next block")
+
+
+def excel_shortcuts(ctx):
+    """Excel's selection, border and cell type shortcuts; Ctrl+Shift+<key> by key position."""
+    app, win, grid, sheet = ctx.app, ctx.win, ctx.grid, ctx.sheet
+    bound = {
+        (sc.get_trigger().to_string(), sc.get_action().to_string())
+        for c in grid.observe_controllers()
+        if isinstance(c, Gtk.ShortcutController)
+        for sc in c
+    }
+    triggers = {(t, a) for full, a in bound for t in full.split("|")}
+    for trigger, action in (
+        ("<Control>space", "action(win.select-cols)"),
+        ("<Shift>space", "action(win.select-rows)"),
+    ):
+        trigger = Gtk.ShortcutTrigger.parse_string(trigger).to_string()  # GTK's spelling
+        check((trigger, action) in triggers, f"{trigger} → {action}")
+    check(app.lookup_action("next-window") is not None, "app.next-window exists")
+
+    grid.select_range(Range.parse("B2:C3"))
+    key(grid, Gdk.KEY_space, Gdk.ModifierType.SHIFT_MASK)
+    check(not grid.editing, "Shift+Space does not start editing")
+    win.activate_action("win.select-rows", None)
+    check_eq(
+        (grid.selection.mode, grid.selection.range.top, grid.selection.range.bottom),
+        ("rows", 1, 2),
+        "rows of the selection",
+    )
+    check_eq(grid.selection.active, (1, 1), "active cell kept (rows)")
+    grid.select_range(Range.parse("B2:C3"))
+    win.activate_action("win.select-cols", None)
+    check_eq(
+        (grid.selection.mode, grid.selection.range.left, grid.selection.range.right),
+        ("cols", 1, 2),
+        "columns of the selection",
+    )
+
+    def ctrl_shift(base):
+        """Ctrl+Shift on the key typing `base`; the shifted keyval differs per layout
+        (US "!", Neo "°"), so a foreign one is passed: only the key's position counts."""
+        ok, keys = grid.get_display().map_keyval(base)
+        codes = [k.keycode for k in keys if k.level == 0] if ok else []
+        check(bool(codes), f"keycode of {Gdk.keyval_name(base)}")
+        if codes:
+            state = Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SHIFT_MASK
+            grid._on_key_pressed(None, Gdk.KEY_degree, codes[0], state)
+
+    grid.select_range(Range.parse("B3"))
+    ctrl_shift(Gdk.KEY_8)
+    check_eq(grid.selection.range, Range.parse("A1:D5"), "Ctrl+Shift+8: data region")
+    check_eq(grid.selection.active, (2, 1), "active cell kept (region)")
+
+    mark = undo_mark(win)
+    grid.select_range(Range.parse("B2:B3"))
+    ctrl_shift(Gdk.KEY_5)
+    check_eq(
+        sheet.style(2, 1).number_format,
+        cell_type_format("percent", win.locale),
+        "Ctrl+Shift+5: percent",
+    )
+    ctrl_shift(Gdk.KEY_7)
+    check(sheet.style(1, 1).border_top is not None, "Ctrl+Shift+7: outside border")
+    ctrl_shift(Gdk.KEY_minus)
+    check(sheet.style(1, 1).border_top is None, "Ctrl+Shift+minus: borders removed")
+    undo_to(win, mark)
+
+
+def header_context_menu(ctx):
+    """Right-click on a highlighted header keeps the selection, another selects its line."""
+    win, grid, sheet = ctx.win, ctx.grid, ctx.sheet
+    from exqui.ui.grid.geometry import HEADER_HEIGHT
+
+    block = Range.parse("B2:C3")
+    grid.select_range(block)
+    z = grid.zoom
+    for name, (hx, hy) in (
+        ("column B", (grid.col_x(1) + 5, HEADER_HEIGHT / 2)),
+        ("row 3", (5, grid.row_y(2) + 5)),
+    ):
+        grid._on_context_menu(None, 1, hx * z, hy * z)
+        check(
+            grid.hit(hx, hy)[0] in ("col", "row")
+            and grid.selection.range == block
+            and grid.context_menu.get_visible(),
+            f"right-click on highlighted {name} header keeps the selection",
+        )
+        sec = grid.lines_section
+        entries = [
+            sec.get_item_attribute_value(i, "action", GLib.VariantType.new("s")).get_string()
+            for i in range(sec.get_n_items())
+        ]
+        wanted = ["win.hide-cols"] if name.startswith("column") else ["win.hide-rows"]
+        check(
+            entries == wanted, f"{name} header menu offers hiding the selection's lines ({entries})"
+        )
+        grid.context_menu.popdown()
+    grid._on_context_menu(None, 1, (grid.col_x(1) + 5) * z, HEADER_HEIGHT / 2 * z)
+    win.activate_action("win.hide-cols", None)
+    check(
+        sheet.cols.is_hidden(1) and sheet.cols.is_hidden(2) and grid.selection.range == block,
+        "hiding columns from the header menu hides the selection's columns",
+    )
+    grid.context_menu.popdown()
+    undo(win)
+    grid._on_context_menu(None, 1, (grid.col_x(4) + 5) * z, HEADER_HEIGHT / 2 * z)
+    check(
+        grid.selection.mode == "cols" and grid.selection.range.left == 4,
+        "right-click on another column header selects that column",
+    )
+    grid.context_menu.popdown()
+    yield
+
+
+def context_menu(ctx):
+    """The context menu opens; its insert entries are icon buttons."""
+    win, grid, sheet = ctx.win, ctx.grid, ctx.sheet
+    x, y = center(grid, "B2")
+    grid._on_context_menu(None, 1, x, y)
+    yield
+    check(grid.context_menu.get_visible(), "context menu shown")
+    yield
+    yield from shot(win, "05-context-menu")
+    yield from shot(grid.context_menu, "05b-context-menu-popover")
+
+    def descendants(widget):
+        child = widget.get_first_child()
+        while child is not None:
+            yield child
+            yield from descendants(child)
+            child = child.get_next_sibling()
+
+    insert_buttons = {}
+    for w in descendants(grid.context_menu):
+        icon = w.get_gicon().to_string() if isinstance(w, Gtk.Image) and w.get_gicon() else ""
+        if icon.startswith("exqui-insert-"):  # menu icons are GIcons
+            button = w.get_parent()
+            while button is not None and type(button).__name__ != "GtkModelButton":
+                button = button.get_parent()
+            insert_buttons[icon] = button
+    theme = Gtk.IconTheme.get_for_display(grid.get_display())
+    check(
+        len(insert_buttons) == 4
+        and all(theme.has_icon(n) for n in insert_buttons)
+        and all(b is not None and b.get_mapped() for b in insert_buttons.values()),
+        f"insert entries are icon buttons ({sorted(insert_buttons)})",
+    )
+    button = insert_buttons.get("exqui-insert-rows-above-symbolic")
+    check(
+        button is not None and button.get_tooltip_text() == _("Insert Rows Above"),
+        "insert buttons have the label as tooltip",
+    )
+    rows_before = sheet.extent()[0]
+    if button is not None:
+        button.emit("clicked")
+    yield
+    check(not grid.context_menu.get_visible(), "insert item closes the context menu")
+    check_eq(sheet.extent()[0], rows_before + 1, "insert item inserts a row")
+    undo(win)
+    grid.context_menu.popdown()
+
+
+def fill_counts_up(ctx):
+    """Dragging the fill handle of a single number counts up."""
+    win, grid, sheet = ctx.win, ctx.grid, ctx.sheet
+    grid.select_range(Range.parse("P1"))
+    type_text(grid, "7")
+    grid.select_range(Range.parse("P1"))
+    yield
+    hx, hy = grid._fill_handle_pos()
+    drag(grid, (hx, hy), center(grid, "P4"))
+    check_eq([sheet.value(r, 15) for r in range(4)], [7, 8, 9, 10], "single number fill counts up")
+    undo(win, 2)
+
+
+def text_overflow(ctx):
+    """Long text overflows into empty neighbours: left-aligned to the right, right-aligned to
+    the left, centred to both sides; a filled neighbour stops it."""
+    win, wb, grid, sheet = ctx.win, ctx.wb, ctx.grid, ctx.sheet
+    long_text = "a rather long text that needs several columns"
+    right = replace(DEFAULT_STYLE, align="right")
+    center = replace(DEFAULT_STYLE, align="center")
+    wb.execute(
+        SetCells(
+            sheet,
+            {
+                parse_cell("B8"): (long_text, DEFAULT_STYLE),
+                parse_cell("H9"): (long_text, right),
+                parse_cell("E10"): (long_text, center),
+                parse_cell("F11"): ("x", DEFAULT_STYLE),
+                parse_cell("H11"): (long_text, right),
+            },
+        )
+    )
+    yield
+
+    def clip(name):
+        r, c = parse_cell(name)
+        x, y, w, h = grid.cell_rect(r, c)
+        placed = place_cell_text(
+            grid.create_pango_layout, sheet, r, c, sheet.cell(r, c), x, y, w, h, 30, ctx.loc
+        )
+        return (x, w), placed.clip
+
+    (x, w), (cx, _cy, cw, _ch) = clip("B8")
+    check(cx == x and cw > w, "left-aligned text overflows to the right")
+    (x, w), (cx, _cy, cw, _ch) = clip("H9")
+    check(cx < x and cx + cw == x + w, "right-aligned text overflows to the left")
+    (x, w), (cx, _cy, cw, _ch) = clip("E10")
+    check(cx < x and cx + cw > x + w, "centred text overflows to both sides")
+    (x, w), (cx, _cy, _cw, _ch) = clip("H11")
+    check_eq(cx, grid.col_x(6), "a filled cell on the left stops the overflow")
+    yield from shot(grid, "06-text-overflow")
+
+    # cells beyond a pane's edges overflow into it too
+    pane = _Pane(grid, Range.parse("C8:F11"), None, None, None)
+    outside = {(r, c): box for r, c, _cell, box in grid._outside_texts(pane)}
+    check_eq(
+        sorted(outside),
+        [parse_cell("B8"), parse_cell("H9"), parse_cell("H11")],
+        "nearest filled cells beyond the pane's edges",
+    )
+    check_eq(outside[parse_cell("B8")][0], grid.col_x(1), "left source drawn at its column")
+    check_eq(outside[parse_cell("H9")][0], grid.col_x(7), "right source drawn at its column")
+    grid.select_range(Range.parse("N8"))  # scrolls B8 off to the left
+    yield
+    check(grid._visible()[2] > 1, "B scrolled out of view")
+    yield from shot(grid, "06b-text-overflow-scrolled")
+    grid.select_range(Range.parse("A1"))
+    undo(win)

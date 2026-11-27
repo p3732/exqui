@@ -1,0 +1,18 @@
+using Gtk 4.0;
+using Adw 1;
+// imported content Exqui could not represent
+template $ExquiImportReportDialog: Adw.AlertDialog {
+  heading: _("Some Content Was Not Imported");
+  default-response: "close";
+  close-response: "close";
+
+  responses [
+    close: _("_Close"),
+  ]
+
+  extra-child: Label details {
+    xalign: 0;
+    wrap: true;
+    selectable: true;
+  };
+}

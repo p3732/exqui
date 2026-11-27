@@ -1,0 +1,1311 @@
+"""The spreadsheet grid: a scrollable widget drawing the visible cells itself.
+
+Mixins: geometry (positions, panes, scrolling, hit testing), render (drawing),
+editor (in-cell editing, ref picking), drawings (pictures); commands come from
+core.sheet_ops. GObject only picks up do_* vfuncs and template callbacks defined on the
+class itself, so those stay here and delegate.
+"""
+
+from typing import ClassVar
+
+from gi.repository import Adw, Gdk, Gio, GLib, GObject, Graphene, Gsk, Gtk, Pango
+
+from ...core.editing import navigation, sheet_ops
+from ...core.editing.clipboard import ClipboardState, clip_to_used, copy_block
+from ...core.editing.commands import Command, SetSizes
+from ...core.editing.selection import Selection
+from ...core.editing.sorting import SortKey
+from ...core.features import conditional, filters, links, protection, tables, validation
+from ...core.features import merges as merge_rules
+from ...core.model.address import MAX_COLS, MAX_ROWS, Axis, Range, cell_name
+from ...core.model.sheet import Sheet
+from ...core.model.workbook import ChangeSet, Workbook
+from ...core.presentation.formatting import format_value
+from ...core.presentation.localization import CANONICAL, NumberLocale
+from ..controls.filter_popover import FilterPopover  # noqa: F401  (type used in grid_view.blp)
+from ..feedback import present_alert
+from ..paint.cells import PAD, required_height, required_width
+from .drawings import GridDrawingsMixin
+from .editor import GridEditMixin
+from .geometry import DROPDOWN, HEADER_HEIGHT, MIN_ROW_HEADER, GridGeometryMixin
+from .render import GridRenderMixin, note_markup
+
+MIN_SIZE = 8  # minimal column width / row height when resizing
+
+# Excel's Ctrl+Shift+<key> shortcuts, by the key's unshifted symbol: with Shift the key types
+# another character on every layout ("!" on US and German, "°" on Neo), and GTK triggers
+# (grid_view.blp) only match that character, so these cannot be declared there.
+SHIFTED_SHORTCUTS: dict[int, tuple[str, str | None]] = {
+    Gdk.KEY_grave: ("win.cell-type", "automatic"),
+    Gdk.KEY_dead_circumflex: ("win.cell-type", "automatic"),  # same key on German layouts
+    Gdk.KEY_1: ("win.cell-type", "number"),
+    Gdk.KEY_2: ("win.cell-type", "time"),
+    Gdk.KEY_3: ("win.cell-type", "date"),
+    Gdk.KEY_4: ("win.cell-type", "currency"),
+    Gdk.KEY_5: ("win.cell-type", "percent"),
+    Gdk.KEY_6: ("win.cell-type", "scientific"),
+    Gdk.KEY_7: ("win.borders", "outside"),
+    Gdk.KEY_8: ("win.select-region", None),
+    Gdk.KEY_minus: ("win.borders", "none"),
+}
+
+
+@Gtk.Template(resource_path="/io/github/p3732/exqui/ui/grid_view.ui")
+class GridView(
+    GridGeometryMixin,
+    GridRenderMixin,
+    GridEditMixin,
+    GridDrawingsMixin,
+    Gtk.Widget,
+    Gtk.Scrollable,
+):
+    __gtype_name__ = "ExquiGridView"
+
+    # what Exqui put on the clipboard, shared by all grids of all windows: always assigned
+    # through the class (GridView.clipboard_state = …), never on an instance
+    clipboard_state: ClassVar[ClipboardState | None] = None
+
+    __gsignals__ = {
+        # active cell, selection or active cell content changed
+        "selection-changed": (GObject.SignalFlags.RUN_FIRST, None, ()),
+        # the in-cell editor's text changed
+        "edit-changed": (GObject.SignalFlags.RUN_FIRST, None, (str,)),
+        # user-facing message
+        "message": (GObject.SignalFlags.RUN_FIRST, None, (str,)),
+        # request one zoom level up (1) or down (-1)
+        "zoom-step": (GObject.SignalFlags.RUN_FIRST, None, (int,)),
+        # a link was clicked (its target, see core.links)
+        "link-activated": (GObject.SignalFlags.RUN_FIRST, None, (str,)),
+        # a picture was selected or deselected (see `drawing`)
+        "drawing-selected": (GObject.SignalFlags.RUN_FIRST, None, ()),
+    }
+
+    # ------------------------------------------------ Gtk.Scrollable
+
+    def _get_hadj(self):
+        return self._hadj
+
+    def _set_hadj(self, adj):
+        self._set_adjustment("_hadj", adj)
+
+    def _get_vadj(self):
+        return self._vadj
+
+    def _set_vadj(self, adj):
+        self._set_adjustment("_vadj", adj)
+
+    hadjustment = GObject.Property(type=Gtk.Adjustment, getter=_get_hadj, setter=_set_hadj)
+    vadjustment = GObject.Property(type=Gtk.Adjustment, getter=_get_vadj, setter=_set_vadj)
+    hscroll_policy = GObject.Property(
+        type=Gtk.ScrollablePolicy, default=Gtk.ScrollablePolicy.MINIMUM
+    )
+    vscroll_policy = GObject.Property(
+        type=Gtk.ScrollablePolicy, default=Gtk.ScrollablePolicy.MINIMUM
+    )
+
+    def _set_adjustment(self, attr: str, adj: Gtk.Adjustment | None) -> None:
+        setattr(self, attr, adj)
+        getattr(self, f"{attr}_signals").set_target(adj)  # moves "value-changed" to adj
+        if adj is not None:
+            self._update_extents()
+
+    # ------------------------------------------------------- setup
+
+    editor: Gtk.Text = Gtk.Template.Child()
+    context_menu: Gtk.PopoverMenu = Gtk.Template.Child()
+    list_popover: Gtk.Popover = Gtk.Template.Child()
+    filter_popover = Gtk.Template.Child()
+    list_scroll: Gtk.ScrolledWindow = Gtk.Template.Child()
+    list_box: Gtk.ListBox = Gtk.Template.Child()
+    state_section: Gio.Menu = Gtk.Template.Child()
+    more_menu: Gio.Menu = Gtk.Template.Child()
+    grid_menu: Gio.Menu = Gtk.Template.Child()
+    drawing_menu: Gio.Menu = Gtk.Template.Child()
+    chart_menu: Gio.Menu = Gtk.Template.Child()
+    sort_menu: Gio.Menu = Gtk.Template.Child()
+    lines_section: Gio.Menu = Gtk.Template.Child()
+
+    def __init__(self, **kwargs):
+        self._hadj = None
+        self._vadj = None
+        # "value-changed" of whichever adjustments the scrolled window sets
+        # (before super().__init__(): it may set them while constructing)
+        self._hadj_signals = GObject.SignalGroup.new(Gtk.Adjustment)
+        self._vadj_signals = GObject.SignalGroup.new(Gtk.Adjustment)
+        for group in (self._hadj_signals, self._vadj_signals):
+            group.connect_closure("value-changed", self._on_scrolled, False)
+        # accent colour changes; target set while rooted only, as the global
+        # StyleManager would keep the grid alive
+        self._style_signals = GObject.SignalGroup.new(Adw.StyleManager)
+        self._style_signals.connect_closure(
+            "notify::accent-color-rgba", lambda *_args: self.queue_draw(), False
+        )
+        self.wb: Workbook | None = None
+        self.sheet: Sheet | None = None
+        self.locale: NumberLocale = CANONICAL
+        super().__init__(**kwargs)
+        self.selection = Selection()
+        self._updating_adj = False
+        self._scroll_target = None
+        self._rhw = MIN_ROW_HEADER
+        self._drag = None  # active drag operation (dict)
+        self.drawing: int | None = None  # selected index in sheet.drawings
+        self.cropping: int | None = None  # index of the picture in crop mode
+        self.circle_invalid = False  # circle cells breaking their data validation
+        self._invalid: set | None = None  # their cache
+        self.editing = False
+        self._edit_pos = (0, 0)
+        self._edit_mode = "edit"  # 'enter': typed into cell, arrows commit
+        self._pick = None  # formula reference picking state
+        self._suppress_edit_signal = False
+        # (mode, anchor, cursor, active) after the last selection change
+        self._last_selection: tuple | None = None
+        self._detached = False
+        self._search_hits: set[tuple[int, int]] = set()
+        self._list_items: list = []  # items shown in list_popover
+        # the active cell's note is drawn next to it (else: tooltip only)
+        self.show_notes = True
+        self._list_cell = (0, 0)
+
+    def bind(self, workbook: Workbook, sheet: Sheet, loc: NumberLocale = CANONICAL) -> None:
+        """Show `sheet` of `workbook`; user text follows `loc`."""
+        self.wb = workbook
+        self.sheet = sheet
+        self.locale = loc
+        # conditional formatting results, cleared on every model change
+        self.conditional = conditional.Evaluator(workbook)
+        # selections always contain merged ranges completely
+        self.selection.expander = lambda rng: (
+            merge_rules.expand(rng, sheet.merges) if sheet.merges else rng
+        )
+        self._update_extents()
+        self.queue_allocate()
+        self.queue_draw()
+
+    def detach(self) -> None:
+        """Release children and global connections before the widget is dropped."""
+        if self._detached:
+            return
+        self._detached = True
+        self._style_signals.set_target(None)
+        self.editor.unparent()
+        self.context_menu.unparent()
+        self.list_popover.unparent()
+        self.filter_popover.unparent()
+
+    def do_root(self):
+        Gtk.Widget.do_root(self)
+        if not self._detached:
+            self._style_signals.set_target(Adw.StyleManager.get_default())
+
+    def do_unroot(self):
+        self._style_signals.set_target(None)
+        Gtk.Widget.do_unroot(self)
+
+    def do_dispose(self):
+        self.detach()
+        Gtk.Widget.do_dispose(self)
+
+    # ------------------------------------------------ size & drawing
+
+    def do_measure(self, orientation, for_size):
+        # small minimum so the window fits the HIG minimum size (360x294)
+        minimum = 100 if orientation == Gtk.Orientation.HORIZONTAL else 20
+        return minimum, 400, -1, -1
+
+    def do_size_allocate(self, width, height, baseline):
+        self._update_extents()
+        target, self._scroll_target = self._scroll_target, None
+        if target is not None:
+            self.scroll_to(*target, _relayout=True)
+        if not self._detached and self.editor.get_visible():
+            r, c = self._edit_pos
+            x, y, w, h = self.merged_rect(r, c)
+            _min, nat, _b1, _b2 = self.editor.measure(Gtk.Orientation.HORIZONTAL, -1)
+            w = max(w, min(nat + 2 * PAD, self.view_width() - x))
+            min_h = self.editor.measure(Gtk.Orientation.VERTICAL, -1)[0]
+            # logical size, scaled like the grid around it
+            z = self.zoom
+            transform = Gsk.Transform.new().translate(Graphene.Point().init(x * z, y * z))
+            transform = transform.scale(z, z)
+            self.editor.allocate(int(max(w, 10)), int(max(h, min_h)), -1, transform)
+        if not self._detached:
+            self.context_menu.present()
+            self.list_popover.present()
+            self.filter_popover.present()
+
+    def do_snapshot(self, snapshot: Gtk.Snapshot) -> None:
+        snapshot.save()
+        snapshot.scale(self.zoom, self.zoom)
+        self._snapshot(snapshot)
+        snapshot.restore()
+        if not self._detached and self.editor.get_visible():
+            self.snapshot_child(self.editor, snapshot)  # its allocation scales it
+
+    def set_zoom(self, zoom: float) -> None:
+        """Show the sheet at zoom (1.0 = 100 %), keeping the active cell in view."""
+        if zoom == self.zoom:
+            return
+        self.zoom = zoom
+        self._update_extents()
+        if self.sheet is not None:
+            self.scroll_to(*self.selection.active)
+        self.queue_allocate()
+        self.queue_draw()
+
+    @Gtk.Template.Callback("on_scroll")
+    def _on_scroll(self, controller, _dx, dy):
+        """Ctrl+wheel: emit zoom-step."""
+        state = controller.get_current_event_state()
+        if not state & Gdk.ModifierType.CONTROL_MASK or dy == 0:
+            return False
+        self.emit("zoom-step", -1 if dy > 0 else 1)
+        return True
+
+    # ------------------------------------------------------ mouse input
+
+    @Gtk.Template.Callback("on_query_tooltip")
+    def _on_query_tooltip(self, _widget, x, y, _keyboard, tooltip):
+        if self.sheet is None:
+            return False
+        x, y = x / self.zoom, y / self.zoom
+        kind, r, c = self.hit(x, y)
+        m = self.sheet.merge_at(r, c) if kind == "cell" else None
+        if m is not None:
+            r, c = m.top, m.left
+        if kind != "cell":
+            return False
+        parts = []
+        hit_link = self.link_at_point(x, y)
+        if hit_link is not None:
+            link = hit_link[2]
+            where = link.target[1:] if link.internal else link.target
+            text = GLib.markup_escape_text(link.tooltip or where)
+            parts.append(f"{text}\n<small>Click to open</small>")
+        note = self.sheet.notes.get((r, c)) if self.show_notes else None
+        # the active cell's note and notes shown always are on screen already
+        if note is not None and (r, c) != self.selection.active and not note.visible:
+            parts.append(note_markup(note))
+        cell = self.sheet.cell(r, c)
+        if cell is not None and cell.fallback is not None:
+            parts.append(
+                _(
+                    "Result stored in the imported file – Exqui cannot calculate this formula, so the value is not updated"
+                )
+            )
+        if not parts:
+            return False
+        tooltip.set_markup("\n\n".join(parts))
+        tooltip.set_tip_area(self.to_widget(*self.merged_rect(r, c)))
+        return True
+
+    @Gtk.Template.Callback("on_motion")
+    def _on_motion(self, _ctrl, x, y):
+        x, y = x / self.zoom, y / self.zoom
+        drawing_cursor = self.drawing_cursor(x, y) if self._drag is None else None
+        if drawing_cursor is not None:
+            self.set_cursor_from_name(drawing_cursor)
+            return
+        kind = self.hit(x, y)[0]
+        cursor = {"col-border": "col-resize", "row-border": "row-resize", "fill": "crosshair"}.get(
+            kind
+        )
+        if cursor is None and kind == "cell" and self._drag is None and self.link_at_point(x, y):
+            cursor = "pointer"  # only over the link text, not the whole cell
+        self.set_cursor_from_name(cursor)
+
+    @Gtk.Template.Callback("on_pressed")
+    def _on_pressed(self, gesture, n_press, x, y):
+        x, y = x / self.zoom, y / self.zoom
+        kind, r, c = self.hit(x, y)
+        state = gesture.get_current_event_state()
+        self._drag = None
+
+        if self.editing:
+            if kind == "cell" and self._can_pick_ref() and (r, c) != self._edit_pos:
+                self._start_pick(r, c)
+                self._drag = {"mode": "pick"}
+                return
+            if kind == "cell" and (r, c) == self._edit_pos:
+                return  # let the editor handle the click
+            if not self.commit_edit():
+                return
+        self.grab_focus()
+        # pictures lie above the cells
+        if kind in ("cell", "fill", "filter", "dropdown") and self.press_drawing(x, y, n_press):
+            return
+        handler = getattr(self, self._PRESS_HANDLERS.get(kind, "_press_cell"))
+        handler(kind, r, c, n_press, x, y, state)
+
+    # hit() kind -> handler(kind, r, c, n_press, x, y, state)
+    _PRESS_HANDLERS = {
+        "filter": "_press_filter",
+        "dropdown": "_press_dropdown",
+        "fill": "_press_fill",
+        "col-border": "_press_border",
+        "row-border": "_press_border",
+        "corner": "_press_corner",
+        "col": "_press_header",
+        "row": "_press_header",
+        "cell": "_press_cell",
+    }
+
+    def _press_filter(self, kind, r, c, n_press, x, y, state) -> None:
+        self._open_filter(r, c)
+
+    def _press_dropdown(self, kind, r, c, n_press, x, y, state) -> None:
+        self.show_list()
+
+    def _press_fill(self, kind, r, c, n_press, x, y, state) -> None:
+        self._drag = {"mode": "fill", "source": self.selection.range, "target": None}
+
+    def _press_border(self, kind, r, c, n_press, x, y, state) -> None:
+        """Start resizing a line; a double-click fits it to its content."""
+        axis = Axis.COL if kind == "col-border" else Axis.ROW
+        if not self.allowed("format_columns" if axis == Axis.COL else "format_rows"):
+            return
+        index = c if axis == Axis.COL else r
+        if n_press == 2:
+            self.autofit_column(c) if axis == Axis.COL else self.autofit_row(r)
+            return
+        lines = self.sheet.lines(axis)
+        self._drag = {
+            "mode": "resize",
+            "axis": axis,
+            "index": index,
+            "start": lines.size(index),
+            "orig": lines.sizes.get(index),
+        }
+
+    def _press_corner(self, kind, r, c, n_press, x, y, state) -> None:
+        self.selection.select_all()
+        self._selection_changed(scroll=False)
+
+    def _press_header(self, kind, r, c, n_press, x, y, state) -> None:
+        """Select whole columns/rows (Shift extends from the anchor)."""
+        cols = kind == "col"
+        shift = bool(state & Gdk.ModifierType.SHIFT_MASK)
+        sel = self.selection
+        if cols:
+            if shift:
+                sel.select_cols(sel.anchor[1], c, extend=sel.mode == "cols")
+            else:
+                sel.select_cols(c)
+        elif shift:
+            sel.select_rows(sel.anchor[0], r, extend=sel.mode == "rows")
+        else:
+            sel.select_rows(r)
+        self._drag = {"mode": "cols" if cols else "rows"}
+        self._selection_changed(scroll=False)
+
+    def _press_cell(self, kind, r, c, n_press, x, y, state) -> None:
+        """Open a clicked link, else select (Shift extends); double-click edits."""
+        shift = bool(state & Gdk.ModifierType.SHIFT_MASK)
+        ctrl = bool(state & Gdk.ModifierType.CONTROL_MASK)
+        hit_link = None if (shift or ctrl or n_press != 1) else self.link_at_point(x, y)
+        if hit_link is not None:
+            # a click on the link text opens it; elsewhere the cell is selected
+            lr, lc, link = hit_link
+            self.selection.set(lr, lc)
+            self._selection_changed(scroll=False)
+            self.emit("link-activated", link.target)
+            return
+        if shift:
+            self.selection.mode = "cells"
+            self.selection.extend(r, c)
+        else:
+            self.selection.set(r, c)
+        self._drag = {"mode": "cells"}
+        self._selection_changed(scroll=False)
+        if n_press == 2 and not shift:
+            self.start_edit()
+
+    def _autoscroll(self, x, y):
+        w, h = self.view_width(), self.view_height()
+        if self._vadj is not None:
+            if y > h:
+                self._vadj.set_value(self._vadj.get_value() + min(60, y - h))
+            elif y < HEADER_HEIGHT and self._drag.get("mode") not in ("cols", "resize"):
+                self._vadj.set_value(max(0, self._vadj.get_value() - min(60, HEADER_HEIGHT - y)))
+        if self._hadj is not None:
+            if x > w:
+                self._hadj.set_value(self._hadj.get_value() + min(60, x - w))
+            elif x < self._rhw and self._drag.get("mode") not in ("rows", "resize"):
+                self._hadj.set_value(max(0, self._hadj.get_value() - min(60, self._rhw - x)))
+
+    @Gtk.Template.Callback("on_drag_update")
+    def _on_drag_update(self, gesture, dx, dy):
+        if not self._drag:
+            return
+        ok, sx, sy = gesture.get_start_point()
+        z = self.zoom
+        sx, sy, dx, dy = sx / z, sy / z, dx / z, dy / z
+        x, y = sx + dx, sy + dy
+        mode = self._drag["mode"]
+        if mode == "drawing":
+            shift = bool(gesture.get_current_event_state() & Gdk.ModifierType.SHIFT_MASK)
+            self.drag_drawing(dx, dy, keep_ratio=shift)
+            return
+        if mode == "resize":
+            axis = self._drag["axis"]
+            size = max(MIN_SIZE, int(self._drag["start"] + axis.pick(dy, dx)))
+            self.sheet.lines(axis).set_size(self._drag["index"], size)
+            self._update_extents()
+            self.queue_allocate()
+            self.queue_draw()
+            return
+        self._autoscroll(x, y)
+        r, c = self._cell_at_clamped(x, y)
+        if mode == "cells":
+            if (r, c) != self.selection.cursor:
+                self.selection.extend(r, c)
+                self._selection_changed(scroll=False)
+        elif mode == "rows":
+            self.selection.select_rows(self.selection.anchor[0], r, extend=True)
+            self._selection_changed(scroll=False)
+        elif mode == "cols":
+            self.selection.select_cols(self.selection.anchor[1], c, extend=True)
+            self._selection_changed(scroll=False)
+        elif mode == "pick":
+            self._extend_pick(r, c)
+        elif mode == "fill":
+            src = self._drag["source"]
+            down = r - src.bottom if r > src.bottom else (r - src.top if r < src.top else 0)
+            right = c - src.right if c > src.right else (c - src.left if c < src.left else 0)
+            if down == 0 and right == 0:
+                target = None
+            elif abs(down) >= abs(right):
+                target = Range.of(min(src.top, r), src.left, max(src.bottom, r), src.right)
+            else:
+                target = Range.of(src.top, min(src.left, c), src.bottom, max(src.right, c))
+            self._drag["target"] = target
+            self.queue_draw()
+
+    @Gtk.Template.Callback("on_drag_end")
+    def _on_drag_end(self, gesture, dx, dy):
+        drag, self._drag = self._drag, None
+        if not drag:
+            return
+        if drag["mode"] == "drawing":
+            self.end_drawing_drag(drag)
+            return
+        if drag["mode"] == "resize":
+            axis, index = drag["axis"], drag["index"]
+            lines = self.sheet.lines(axis)
+            new = lines.size(index)
+            lines.set_size(index, drag["orig"])
+            if new != drag["start"]:
+                self.wb.execute(SetSizes(self.sheet, axis, {index: new}, "Resize"))
+        elif drag["mode"] == "fill" and drag.get("target") is not None:
+            self.autofill(drag["source"], drag["target"])
+        self.queue_draw()
+
+    @Gtk.Template.Callback("on_context_menu")
+    def _on_context_menu(self, gesture, n_press, x, y):
+        x, y = x / self.zoom, y / self.zoom
+        kind, r, c = self.hit(x, y)
+        if self.editing:
+            return
+        hit_drawing = self.drawing_at(x, y) if kind == "cell" else None
+        if hit_drawing is not None:  # the picture's own menu
+            self.select_drawing(hit_drawing[0])
+            self.grab_focus()
+            is_chart = self.sheet.drawings[hit_drawing[0]].chart is not None
+            self.context_menu.set_menu_model(self.chart_menu if is_chart else self.drawing_menu)
+            self.context_menu.set_pointing_to(self.to_widget(x, y))
+            self.context_menu.popup()
+            return
+        self.select_drawing(None)
+        self.context_menu.set_menu_model(self.grid_menu)
+        sel = self.selection.range
+        if kind == "cell" and not sel.contains(r, c):
+            self.selection.set(r, c)
+            self._selection_changed(scroll=False)
+        # a highlighted header (its line touches the selection) keeps the selection
+        elif kind == "col" and not sel.left <= c <= sel.right:
+            self.selection.select_cols(c)
+            self._selection_changed(scroll=False)
+        elif kind == "row" and not sel.top <= r <= sel.bottom:
+            self.selection.select_rows(r)
+            self._selection_changed(scroll=False)
+        self.grab_focus()
+        self._rebuild_context_menu(header=kind if kind in ("row", "col") else None)
+        self.context_menu.set_pointing_to(self.to_widget(x, y))
+        self.context_menu.popup()
+
+    def _rebuild_context_menu(self, header: str | None = None) -> None:
+        """Refresh the context menu's dynamic items; header: "row"/"col" if opened on that
+        header. Toggles use action labels, not check marks, so labels stay left-aligned."""
+        sheet = self.sheet
+        frozen, merged = self.frozen_and_merged()
+        section = self.state_section
+        section.remove_all()
+        # merging needs several cells; a selected merge counts as several
+        if merged or not self.selection.range.is_cell:
+            section.append(_("Un_merge Cells") if merged else _("_Merge Cells"), "win.toggle-merge")
+        section.append(_("Cond_itional Formatting…"), "win.conditional")
+        section.append(_("Data _Validation…"), "win.validation")
+        if self.list_rule() is not None:
+            section.append(_("_Choose from List…"), "win.choose-from-list")
+        sort_menu = self.sort_menu
+        sort_menu.remove_all()
+        sort_menu.append(_("Sort _A–Z"), "win.sort-ascending")
+        sort_menu.append(_("Sort _Z–A"), "win.sort-descending")
+        sort_menu.append(_("_Custom Sort…"), "win.sort-dialog")
+        sort_menu.append(
+            _("Remove _Filter") if self.filter_shown() else _("Add _Filter"), "win.filter"
+        )
+        if sheet.rows.filtered or any(a.criteria for a in filters.areas(sheet)):
+            sort_menu.append(_("_Clear Filters"), "win.clear-filters")
+            sort_menu.append(_("_Reapply Filters"), "win.reapply-filters")
+        section.append_submenu(_("Sort and _Filter"), sort_menu)
+        # submenu: links, notes, names, pictures, charts, tables, cell protection
+        more = self.more_menu
+        more.remove_all()
+        active = self.selection.active
+        if active in sheet.links:
+            more.append(_("Edit _Link…"), "win.edit-link")
+            more.append(_("Open Li_nk"), "win.open-link")
+            more.append(_("Remove Lin_k"), "win.remove-link")
+        else:
+            if links.link_at(self.wb, sheet, *active) is not None:  # HYPERLINK()
+                more.append(_("Open Li_nk"), "win.open-link")
+            more.append(_("Add _Link…"), "win.edit-link")
+        if active in sheet.notes:
+            more.append(_("Edit N_ote…"), "win.edit-note")
+            visible = sheet.notes[active].visible
+            more.append(_("Hide No_te") if visible else _("Show No_te"), "win.toggle-note-visible")
+            more.append(_("Delete Not_e"), "win.delete-note")
+        else:
+            more.append(_("Add N_ote…"), "win.edit-note")
+        more.append(_("Define _Name…"), "win.names")
+        more.append(_("Insert _Picture…"), "win.insert-image")
+        more.append(_("Insert C_hart…"), "win.insert-chart")
+        if tables.table_at(sheet, *active) is not None:
+            more.append(_("_Table Options…"), "win.table-options")
+        else:
+            more.append(_("Create _Table…"), "win.create-table")
+        more.append(_("_Protect Cell"), "win.lock-cells")
+        section.append_submenu(_("_More"), more)
+        # hide / show the selection's rows/columns: those of the header the menu opened on,
+        # else of whole selected lines
+        lines = self.lines_section
+        lines.remove_all()
+        sel, mode = self.selection.range, self.selection.mode
+        rows = header == "row" if header else mode == "rows"
+        cols = header == "col" if header else mode == "cols"
+        if rows:
+            if any(sel.top <= i <= sel.bottom for i in sheet.rows.hidden):
+                lines.append(_("_Show Hidden Rows"), "win.show-rows")
+            lines.append(_("_Hide Rows"), "win.hide-rows")
+        if cols:
+            if any(sel.left <= i <= sel.right for i in sheet.cols.hidden):
+                lines.append(_("_Show Hidden Columns"), "win.show-cols")
+            lines.append(_("_Hide Columns"), "win.hide-cols")
+
+    # ---------------------------------------------------- keyboard input
+
+    @Gtk.Template.Callback("on_key_pressed")
+    def _on_key_pressed(self, controller, keyval, keycode, state):
+        if self.editing:
+            return False
+        if self.drawing_key(keyval, state):
+            return True
+        ctrl = bool(state & Gdk.ModifierType.CONTROL_MASK)
+        shift = bool(state & Gdk.ModifierType.SHIFT_MASK)
+        alt = bool(state & Gdk.ModifierType.ALT_MASK)
+        if ctrl and shift and not alt:
+            event = controller.get_current_event() if controller is not None else None
+            layout = event.get_layout() if event is not None else 0
+            shortcut = SHIFTED_SHORTCUTS.get(self.unshifted_keyval(keycode, layout))
+            if shortcut is not None:
+                action, target = shortcut
+                self.activate_action(action, GLib.Variant.new_string(target) if target else None)
+                return True
+        K = Gdk
+        moves = {
+            K.KEY_Up: (-1, 0),
+            K.KEY_Down: (1, 0),
+            K.KEY_Left: (0, -1),
+            K.KEY_Right: (0, 1),
+            K.KEY_KP_Up: (-1, 0),
+            K.KEY_KP_Down: (1, 0),
+            K.KEY_KP_Left: (0, -1),
+            K.KEY_KP_Right: (0, 1),
+        }
+        if keyval in moves and not alt:
+            dr, dc = moves[keyval]
+            base = self.selection.cursor if shift else self.selection.active
+            if ctrl:
+                r, c = navigation.jump_to_data_edge(self.sheet, *base, dr, dc)
+            else:
+                r, c = navigation.merge_edge(self.sheet, *base, dr, dc)
+                r, c = r + dr, c + dc
+            # hidden rows and columns are skipped
+            r = self.sheet.rows.next_visible(min(max(r, 0), MAX_ROWS - 1), dr)
+            c = self.sheet.cols.next_visible(min(max(c, 0), MAX_COLS - 1), dc)
+            if shift and self.selection.mode != "cells":
+                self.selection.mode = "cells"
+            self.selection.move(r - base[0], c - base[1], extend=shift)
+            self._selection_changed()
+            return True
+        if keyval in (K.KEY_Page_Down, K.KEY_Page_Up):
+            r0, r1, _c0, _c1 = self._visible()
+            step = max(1, r1 - r0 - 1) * (1 if keyval == K.KEY_Page_Down else -1)
+            self.selection.move(step, 0, extend=shift)
+            if self._vadj is not None:
+                self._vadj.set_value(
+                    max(0, self._vadj.get_value() + step * self.sheet.rows.default)
+                )
+            self._selection_changed()
+            return True
+        if keyval in (K.KEY_Home, K.KEY_KP_Home):
+            r, c = self.selection.cursor if shift else self.selection.active
+            target = (0, 0) if ctrl else (r, 0)
+            if shift:
+                self.selection.extend(*target)
+            else:
+                self.selection.set(*target)
+            self._selection_changed()
+            return True
+        if keyval in (K.KEY_End, K.KEY_KP_End) and ctrl:
+            rows, cols = self.sheet.extent()
+            target = (max(0, rows - 1), max(0, cols - 1))
+            if shift:
+                self.selection.extend(*target)
+            else:
+                self.selection.set(*target)
+            self._selection_changed()
+            return True
+        if keyval in (K.KEY_Return, K.KEY_KP_Enter, K.KEY_ISO_Enter):
+            self._move_within(-1 if shift else 1, 0)
+            self._selection_changed()
+            return True
+        if keyval in (K.KEY_Tab, K.KEY_ISO_Left_Tab, K.KEY_KP_Tab) and not ctrl:
+            self._move_within(0, -1 if (shift or keyval == K.KEY_ISO_Left_Tab) else 1)
+            self._selection_changed()
+            return True
+        if keyval in (K.KEY_Delete, K.KEY_KP_Delete):
+            self.clear_contents()
+            return True
+        if keyval == K.KEY_BackSpace:
+            self.start_edit("", mode="enter")
+            return True
+        if keyval == K.KEY_F2:
+            self.start_edit()
+            return True
+        if keyval == K.KEY_Escape:
+            if self.clipboard_state is not None and self.clipboard_state.cut is not None:
+                GridView.clipboard_state = None
+                self.queue_draw()
+            return True
+        # Shift+Space selects rows (win.select-rows) instead of typing a space
+        if ctrl or alt or (shift and keyval in (K.KEY_space, K.KEY_KP_Space)):
+            return False
+        ch = Gdk.keyval_to_unicode(keyval)
+        if ch and chr(ch).isprintable():
+            self.start_edit(chr(ch), mode="enter")
+            return True
+        return False
+
+    def unshifted_keyval(self, keycode: int, layout: int = 0) -> int:
+        """The symbol the key with `keycode` types without modifiers (0 if unknown)."""
+        ok, keyval, *_ = self.get_display().translate_key(
+            keycode, Gdk.ModifierType.NO_MODIFIER_MASK, layout
+        )
+        return keyval if ok else 0
+
+    def _move_within(self, dr: int, dc: int) -> None:
+        """Move inside a multi-cell selection (wrapping) or to the next cell, skipping merged-over
+        and hidden cells."""
+        sel = self.selection
+        rows, cols = self.sheet.rows, self.sheet.cols
+        if sel.raw_range.is_cell or sel.range == self.sheet.merge_at(*sel.active):
+            r, c = navigation.merge_edge(self.sheet, *sel.active, dr, dc)
+            r = rows.next_visible(min(max(r + dr, 0), MAX_ROWS - 1), dr)
+            c = cols.next_visible(min(max(c + dc, 0), MAX_COLS - 1), dc)
+            sel.set(r, c)
+            return
+        for _ in range(min(sel.range.size, 10_000)):
+            sel.move_within(dr, dc)
+            r, c = sel.active
+            if not (self.sheet.is_covered(r, c) or rows.is_hidden(r) or cols.is_hidden(c)):
+                break
+
+    def _keep_selectable(self) -> None:
+        """If protection forbids selecting the new active cell, a single step goes on to the next
+        selectable cell in its direction; anything else is undone."""
+        sel = self.selection
+        r, c = sel.active
+        last = self._last_selection
+        if protection.selectable(self.sheet, r, c) or last is None:
+            return
+        dr, dc = r - last[3][0], c - last[3][1]
+        if (abs(dr), abs(dc)) in ((0, 1), (1, 0)) and sel.raw_range.is_cell:
+            rows, cols = self.sheet.rows, self.sheet.cols
+            for _ in range(max(self.sheet.extent()) + 1):
+                r, c = r + dr, c + dc
+                if not (0 <= r < MAX_ROWS and 0 <= c < MAX_COLS):
+                    break
+                if (
+                    protection.selectable(self.sheet, r, c)
+                    and not rows.is_hidden(r)
+                    and not cols.is_hidden(c)
+                    and not self.sheet.is_covered(r, c)
+                ):
+                    sel.set(r, c)
+                    return
+        sel.mode, sel.anchor, sel.cursor, sel.active = last
+
+    def _selection_changed(self, scroll: bool = True) -> None:
+        if self.sheet.protection is not None:
+            self._keep_selectable()
+        rows, cols = self.sheet.rows, self.sheet.cols
+        if rows.hidden or rows.filtered or cols.hidden:
+            # the active cell is never hidden
+            r, c = self.selection.active
+            self.selection.active = (rows.next_visible(r, 1), cols.next_visible(c, 1))
+        m = self.sheet.merge_at(*self.selection.active) if self.sheet.merges else None
+        if m is not None:
+            # the top-left cell of a merge holds its content
+            self.selection.active = (m.top, m.left)
+        sel = self.selection
+        self._last_selection = (sel.mode, sel.anchor, sel.cursor, sel.active)
+        if scroll:
+            self.scroll_to(*self.selection.cursor)
+        self._update_extents()
+        self.queue_draw()
+        self.emit("selection-changed")
+
+    # ------------------------------------------------- editor callbacks
+
+    @Gtk.Template.Callback("on_editor_activate")
+    def _on_editor_activate(self, _editor):
+        self.commit_edit(move=(1, 0))
+
+    @Gtk.Template.Callback("on_editor_changed")
+    def _on_editor_changed(self, editor):
+        self._editor_changed(editor)
+
+    @Gtk.Template.Callback("on_editor_key")
+    def _on_editor_key(self, _ctrl, keyval, _keycode, state):
+        return self._editor_key(keyval, state)
+
+    # ------------------------------------------------------ operations
+
+    def _run_operation(self, operation: str | None, rng: Range | None, build) -> Command | None:
+        """Commit a running edit, check protection of `operation` on rng (None: skip), build the
+        command (OperationError -> message) and execute it. Returns it, or None if nothing done.
+        """
+        if self.editing and not self.commit_edit():
+            return None
+        if operation is not None and not self.allowed(
+            operation, rng, retry=lambda: self._run_operation(operation, rng, build)
+        ):
+            return None
+        try:
+            command = build()
+        except sheet_ops.OperationError as e:
+            self.emit("message", str(e))
+            return None
+        if command is not None:
+            self.wb.execute(command)
+        return command
+
+    def allowed(self, operation: str, rng: Range | None = None, retry=None) -> bool:
+        """Whether protection allows operation (core.protection.OPERATIONS) on rng; else message,
+        or, if a password edit range blocks it, a confirmation that opens the range and then
+        calls retry()."""
+        message = protection.blocked(self.sheet, operation, rng)
+        if message is None:
+            return True
+        edit = protection.needs_confirmation(self.sheet, rng) if rng is not None else None
+        if message == protection.LOCKED_MESSAGE and edit is not None:
+            self._confirm_edit_range(edit, retry)
+        else:
+            self.emit("message", message)
+        return False
+
+    def _confirm_edit_range(self, edit, retry) -> None:
+        dialog = Adw.AlertDialog(
+            heading=_("Edit “{name}”?").format(name=edit.name),
+            body=_(
+                "This range is protected with a password. Exqui does not check it; "
+                "the range stays editable until the workbook is closed."
+            ),
+        )
+        dialog.add_response("cancel", _("_Cancel"))
+        dialog.add_response("edit", _("_Edit"))
+        dialog.set_response_appearance("edit", Adw.ResponseAppearance.SUGGESTED)
+        dialog.set_default_response("edit")
+
+        def open_range():
+            protection.open_edit_range(self.sheet, edit)
+            self.emit("selection-changed")  # lock indicators
+            if retry is not None:
+                retry()
+
+        present_alert(dialog, self, {"edit": open_range})
+
+    def protected_range(self, cells: str | None) -> Range | None:
+        """Cells to protection-check: None, "selection", "active", "rows"/"cols" (whole lines of
+        the selection) or "sort" (the sort target)."""
+        if cells is None:
+            return None
+        if cells == "selection":
+            return self.selection.range
+        if cells == "active":
+            return Range.cell(*self.selection.active)
+        if cells in ("rows", "cols"):
+            return self.lines_range(Axis.ROW if cells == "rows" else Axis.COL)
+        if cells == "sort":
+            return self.sort_target().data
+        raise ValueError(cells)
+
+    def lines_range(self, axis: Axis) -> Range:
+        """The whole rows/columns of the selection."""
+        sel = self.selection.range
+        if axis == Axis.ROW:
+            return Range(sel.top, 0, sel.bottom, MAX_COLS - 1)
+        return Range(0, sel.left, MAX_ROWS - 1, sel.right)
+
+    def apply_style(self, label: str = "Format", **changes) -> None:
+        self._run_operation(
+            "format",
+            self.protected_range("selection"),
+            lambda: sheet_ops.restyle(self.sheet, self.selection.range, label, **changes),
+        )
+
+    def apply_borders(self, preset: str, spec: str | None) -> None:
+        """Apply a border preset (core.borders.preset_changes) to the selection."""
+        self._run_operation(
+            "format",
+            self.protected_range("selection"),
+            lambda: sheet_ops.apply_borders(self.sheet, self.selection.range, preset, spec),
+        )
+
+    def toggle_style(self, attr: str) -> None:
+        current = getattr(self.sheet.style(*self.selection.active), attr)
+        self.apply_style(**{attr: not current})
+
+    def step_values(self, direction: int) -> None:
+        """Step the selected numbers up or down by one unit."""
+        self._run_operation(
+            "edit",
+            self.protected_range("selection"),
+            lambda: sheet_ops.step_values(self.sheet, self.selection.range, direction),
+        )
+
+    def clear_contents(self) -> None:
+        self._run_operation(
+            "edit",
+            self.protected_range("selection"),
+            lambda: sheet_ops.clear_contents(self.sheet, self.selection.range),
+        )
+
+    def clear_style(self) -> None:
+        """Reset the appearance of the selected cells (keeps the cell type)."""
+        self._run_operation(
+            "format",
+            self.protected_range("selection"),
+            lambda: sheet_ops.clear_style(self.sheet, self.selection.range),
+        )
+
+    def select_all(self) -> None:
+        """Select the table or data block around the active cell; if already selected, all."""
+        active = self.selection.active
+        current = self.selection.range
+        table = tables.table_at(self.sheet, *active)
+        if table is not None:
+            area = table.range if current != table.range else None
+        else:
+            region = navigation.current_region(self.sheet, *active)
+            # only if larger than the current selection
+            area = region if region.intersect(current) == current and region != current else None
+        if area is not None:
+            self.selection.select_range(area)
+            self.selection.active = active
+        else:
+            self.selection.select_all()
+        self._selection_changed(scroll=False)
+
+    def select_lines(self, axis: Axis) -> None:
+        """Select the whole rows (columns) the selection spans; the active cell stays."""
+        sel = self.selection
+        active, rng = sel.active, sel.range
+        if axis == Axis.ROW:
+            sel.select_rows(rng.top, rng.bottom)
+        else:
+            sel.select_cols(rng.left, rng.right)
+        sel.active = active
+        self._selection_changed(scroll=False)
+
+    def select_region(self) -> None:
+        """Select the block of data around the active cell; the active cell stays."""
+        active = self.selection.active
+        self.selection.select_range(navigation.current_region(self.sheet, *active))
+        self.selection.active = active
+        self._selection_changed(scroll=False)
+
+    def select_range(self, rng: Range) -> None:
+        self.selection.select_range(rng)
+        self.scroll_to(rng.top, rng.left)
+        self._selection_changed(scroll=False)
+
+    def autofit_column(self, col: int) -> None:
+        self._run_operation("format_columns", None, lambda: self._autofit_column(col))
+
+    def _autofit_column(self, col: int) -> Command | None:
+        make = self.create_pango_layout
+        # merged cells do not count
+        widest = max(
+            (
+                required_width(make, cell, self.locale)
+                for (r, c), cell in self.sheet.cells.items()
+                if c == col and self.sheet.merge_at(r, c) is None
+            ),
+            default=0,
+        )
+        size = max(30, widest) if widest else self.sheet.cols.default
+        if size == self.sheet.cols.size(col):
+            return None
+        return SetSizes(self.sheet, Axis.COL, {col: size}, "Resize Column")
+
+    def autofit_row(self, row: int) -> None:
+        self._run_operation("format_rows", None, lambda: self._autofit_row(row))
+
+    def _autofit_row(self, row: int) -> Command | None:
+        make = self.create_pango_layout
+        tallest = max(
+            (
+                required_height(make, cell, self.sheet.cols.size(c), self.locale)
+                for (r, c), cell in self.sheet.cells.items()
+                if r == row and self.sheet.merge_at(r, c) is None
+            ),
+            default=0,
+        )
+        size = max(self.sheet.rows.default, tallest)
+        if size == self.sheet.rows.size(row):
+            return None
+        return SetSizes(self.sheet, Axis.ROW, {row: size}, "Resize Row")
+
+    def hide_lines(self, axis: Axis, hide: bool) -> None:
+        """Hide the selected rows/columns or show hidden ones in the selection. Hiding all is
+        refused (message)."""
+        operation = "format_rows" if axis == Axis.ROW else "format_columns"
+        if self._run_operation(
+            operation,
+            None,
+            lambda: sheet_ops.hide_lines(self.sheet, axis, self.selection.range, hide),
+        ):
+            self._selection_changed(scroll=False)
+
+    def toggle_merge(self) -> int:
+        """Merge the selection, or unmerge the merged ranges in it.
+
+        Merging keeps only the top-left value; returns the number of other values removed."""
+        removed = 0
+
+        def build():
+            nonlocal removed
+            command, removed = sheet_ops.toggle_merge(self.sheet, self.selection.range)
+            return command
+
+        if self._run_operation("merge", self.protected_range("selection"), build) is None:
+            return 0
+        sel = self.selection.range
+        if self.sheet.merge_at(sel.top, sel.left) == sel:
+            self.selection.active = (sel.top, sel.left)
+        self._selection_changed(scroll=False)
+        return removed
+
+    def toggle_freeze(self) -> None:
+        """Freeze above/left of the active cell (top row at A1), or unfreeze."""
+        command = self._run_operation(
+            None, None, lambda: sheet_ops.toggle_freeze(self.sheet, self.selection.active)
+        )
+        if command is None:
+            return
+        if command.rows or command.cols:
+            for adj in (self._hadj, self._vadj):
+                if adj is not None:
+                    adj.set_value(0)
+        self._selection_changed()
+
+    def set_search_hits(self, hits: set[tuple[int, int]]) -> None:
+        """Cells to highlight as search matches."""
+        if hits != self._search_hits:
+            self._search_hits = hits
+            self.queue_draw()
+
+    def autofill(self, source: Range, target: Range, series: bool = True) -> None:
+        if self.editing and not self.commit_edit():
+            return  # before the selection changes below
+        if not self.allowed("edit", target):
+            return
+        self._run_operation(
+            None, None, lambda: sheet_ops.autofill(self.sheet, source, target, series, self.wb)
+        )
+        self.selection.select_range(target)
+        self._selection_changed(scroll=False)
+
+    def fill_direction(self, direction: str) -> None:
+        sel = self.selection.range
+        if direction == "down" and sel.rows > 1:
+            self.autofill(Range(sel.top, sel.left, sel.top, sel.right), sel, series=False)
+        elif direction == "right" and sel.cols > 1:
+            self.autofill(Range(sel.top, sel.left, sel.bottom, sel.left), sel, series=False)
+
+    def insert_lines(self, axis: Axis, after: bool) -> None:
+        operation = "insert_rows" if axis == Axis.ROW else "insert_columns"
+        command = self._run_operation(
+            operation,
+            None,
+            lambda: sheet_ops.insert_lines(self.sheet, axis, self.selection.range, after),
+        )
+        if command is None:
+            return
+        if after:
+            self.selection.move(*axis.place(0, 0, command.count))
+        self._selection_changed()
+
+    def delete_lines(self, axis: Axis) -> None:
+        operation = "delete_rows" if axis == Axis.ROW else "delete_columns"
+        if self._run_operation(
+            operation,
+            self.protected_range("rows" if axis == Axis.ROW else "cols"),
+            lambda: sheet_ops.delete_lines(self.sheet, axis, self.selection.range),
+        ):
+            self._selection_changed()
+
+    # clipboard --------------------------------------------------------
+
+    def copy(self, cut: bool = False) -> None:
+        if self.editing:
+            return
+        if self.selected_drawing() is not None:
+            copied = self.copy_drawing(cut)
+            if copied is not None:
+                GridView.clipboard_state = ClipboardState("", None, self.sheet, None, copied)
+            return
+        rng = self.selection.range
+        if cut and not self.allowed("edit", rng):
+            return
+        block = copy_block(self.sheet, rng, self.locale, self.wb)
+        GridView.clipboard_state = ClipboardState(
+            block.text, block, self.sheet, clip_to_used(self.sheet, rng) if cut else None
+        )
+        self.get_clipboard().set(block.text)
+        self.queue_draw()
+
+    def paste(self) -> None:
+        if self.editing or self.paste_drawing():
+            return
+        self.get_clipboard().read_text_async(None, self._on_paste_text)
+
+    def _on_paste_text(self, gdk_clipboard, result):
+        try:
+            text = gdk_clipboard.read_text_finish(result)
+        except GLib.Error as e:
+            self.emit("message", _("Cannot paste: {error}").format(error=e.message))
+            return
+        if text is None:
+            return
+        r, c = self.selection.range.top, self.selection.range.left
+        own = (
+            self.clipboard_state
+            if (self.clipboard_state is not None and text == self.clipboard_state.text)
+            else None
+        )
+        try:
+            if own is not None and own.cut is not None and own.sheet in self.wb.sheets:
+                # cut + paste moves the cells and updates references to them
+                command, pasted = sheet_ops.move_block(own.sheet, own.cut, self.sheet, r, c)
+                GridView.clipboard_state = None
+            elif own is not None:
+                command, pasted = sheet_ops.paste_block(self.sheet, r, c, own.block)
+            else:
+                command, pasted = sheet_ops.paste_text(self.sheet, r, c, text, self.locale)
+        except sheet_ops.OperationError as e:
+            self.emit("message", str(e))
+            return
+        if not self.allowed("edit", pasted):
+            return
+        if own is not None and own.cut is not None:  # a move also empties the source
+            message = protection.blocked(own.sheet, "edit", own.cut)
+            if message is not None:
+                self.emit("message", message)
+                return
+        self.wb.execute(command)
+        self.selection.select_range(pasted)
+        self._selection_changed()
+        if self.sheet.validation:
+            invalid = len(validation.invalid_cells(self.wb, self.sheet, pasted))
+            if invalid:
+                self.emit(
+                    "message",
+                    ngettext(
+                        "{count} pasted value does not meet the data validation – "
+                        "Circle Invalid Data in the main menu marks it",
+                        "{count} pasted values do not meet the data validation – "
+                        "Circle Invalid Data in the main menu marks them",
+                        invalid,
+                    ).format(count=invalid),
+                )
+
+    def invalid_cells(self) -> set[tuple[int, int]]:
+        """Cells breaking their validation (cached until the next model change)."""
+        if self._invalid is None:
+            self._invalid = set(validation.invalid_cells(self.wb, self.sheet))
+        return self._invalid
+
+    # ---------------------------------------------------- sort and filter
+
+    def execute_command(self, command: Command | None) -> None:
+        """Commit a running edit, then execute command."""
+        self._run_operation(None, None, lambda: command)
+
+    def _open_filter(self, r: int, c: int) -> None:
+        area = self.filter_area_at_header(r, c)
+        if area is None or not self.allowed("filter"):
+            return
+        rect = self.to_widget(*self.filter_button_rect(self.cell_rect(r, c)))
+        self.filter_popover.open_for(self, area, c - area.data.left, rect)
+
+    def sort_target(self) -> sheet_ops.SortTarget:
+        return sheet_ops.sort_target(self.sheet, self.selection.range, self.selection.active)
+
+    def sort_by_column(self, col: int, descending: bool) -> None:
+        """Sort by a column of the table, filter area or data around the active cell."""
+        if self.editing and not self.commit_edit():
+            return  # the committed value may change the sort target
+        target = self.sort_target()
+        if not target.data.left <= col <= target.data.right:
+            col = self.selection.active[1]
+        built = []
+
+        def build():
+            built.append(sheet_ops.sort(self.sheet, target, [SortKey(col, descending)]))
+            return built[0]
+
+        if self._run_operation("sort", target.data, build) is None and built:
+            self.emit("message", _("Already sorted"))
+
+    def toggle_filter(self) -> bool:
+        """Filter buttons on/off for the table or range at the active cell."""
+        on = self.filter_shown()
+
+        def build():
+            nonlocal on
+            command, on = sheet_ops.toggle_filter(
+                self.sheet, self.selection.range, self.selection.active
+            )
+            return command
+
+        self._run_operation("filter_buttons", self.protected_range("selection"), build)
+        return on
+
+    def filter_shown(self) -> bool:
+        """Whether the active cell lies in a range with filter buttons."""
+        area = filters.area_at(self.sheet, *self.selection.active) if self.sheet else None
+        return area is not None and area.buttons
+
+    def remove_link(self) -> None:
+        active = self.selection.active
+        self._run_operation(
+            "link",
+            self.protected_range("active"),
+            lambda: sheet_ops.remove_link(self.sheet, *active),
+        )
+
+    def delete_note(self) -> None:
+        self._run_operation(
+            "note", None, lambda: sheet_ops.set_note(self.sheet, *self.selection.active, "")
+        )
+
+    # ------------------------------------------------- list validation
+
+    def show_list(self) -> bool:
+        """Pop up the active cell's list validation items; False if it has none."""
+        rule = self.list_rule()
+        if rule is None or self._detached:
+            return False
+        r, c = self.selection.active
+        if not self.allowed("edit", Range.cell(r, c)):
+            return True
+        items = validation.list_items(self.wb, self.sheet, rule, r, c)
+        if not items:
+            self.emit("message", _("The list of allowed values is empty"))
+            return True
+        self._list_items, self._list_cell = items, (r, c)
+        self.list_box.remove_all()
+        current = self.sheet.value(r, c)
+        selected = None
+        for index, item in enumerate(items):
+            text = format_value(item.value, item.number_format or "General", self.locale)
+            self.list_box.append(Gtk.Label(label=text, xalign=0, ellipsize=Pango.EllipsizeMode.END))
+            if (
+                selected is None
+                and current is not None
+                and validation.same_value(current, item.value)
+            ):
+                selected = index
+        x, y, w, h = self.merged_rect(r, c)
+        self.list_scroll.set_size_request(max(int(w) + DROPDOWN, 120), -1)
+        self.list_popover.set_pointing_to(self.to_widget(x, y, w, h))
+        self.list_popover.popup()
+        row = self.list_box.get_row_at_index(selected or 0)
+        self.list_box.select_row(row)
+        row.grab_focus()
+        return True
+
+    @Gtk.Template.Callback("on_list_activated")
+    def _on_list_activated(self, _box, row):
+        index, items = row.get_index(), self._list_items
+        self.list_popover.popdown()  # clears _list_items
+        if 0 <= index < len(items):
+            r, c = self._list_cell
+            self._run_operation(
+                None, None, lambda: sheet_ops.pick_item(self.sheet, r, c, items[index])
+            )
+            self.emit("selection-changed")
+
+    @Gtk.Template.Callback("on_list_closed")
+    def _on_list_closed(self, _popover):
+        self._list_items = []
+        self.grab_focus()
+
+    def on_model_changed(self, cs: ChangeSet) -> None:
+        self.conditional.clear()
+        self._invalid = None
+        self._keep_drawing_valid()
+        if cs.structure:
+            self._update_extents()
+            self.queue_allocate()
+        self.queue_draw()
+
+    def frozen_and_merged(self) -> tuple[bool, bool]:
+        """Whether panes are frozen and whether the selection contains merged cells."""
+        sheet = self.sheet
+        frozen = bool(sheet.freeze_rows or sheet.freeze_cols)
+        return frozen, bool(sheet.merges and sheet.merges_in(self.selection.range))
+
+    def selection_stats(self) -> navigation.SelectionStats | None:
+        return navigation.selection_stats(self.sheet, self.selection.range, self.locale)
+
+    def filter_status(self) -> str:
+        """Rows shown by the filter of the active cell ('' without one)."""
+        area = filters.area_at(self.sheet, *self.selection.active)
+        if area is None or not area.criteria:
+            return ""
+        shown, total = filters.row_counts(self.sheet, area)
+        return ngettext("{shown} of {total} row", "{shown} of {total} rows", total).format(
+            shown=shown, total=total
+        )
+
+    def active_cell_name(self) -> str:
+        sel = self.selection.range
+        single = sel.is_cell or sel == self.sheet.merge_at(*self.selection.active)
+        if self._drag and self._drag.get("mode") in ("cells", "rows", "cols") and not single:
+            return _("{rows}R × {cols}C").format(rows=sel.rows, cols=sel.cols)
+        return cell_name(*self.selection.active)

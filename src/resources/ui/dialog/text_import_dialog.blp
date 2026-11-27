@@ -1,0 +1,85 @@
+using Gtk 4.0;
+using Adw 1;
+// pick encoding/delimiter of an ambiguous text file, with column preview
+// (encoding row only shown when it is unclear)
+template $ExquiTextImportDialog: Adw.Dialog {
+  title: _("Open Text File");
+  content-width: 560;
+  content-height: 520;
+  // fits inside the smallest window (360x294)
+  width-request: 320;
+  height-request: 280;
+  default-widget: open_button;
+  focus-widget: delimiter_row;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {
+      title-widget: Adw.WindowTitle window_title {
+        title: _("Open Text File");
+      };
+    }
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup group {
+        Adw.ComboRow encoding_row {
+          title: _("Encoding");
+          use-subtitle: true;
+          notify::selected => $on_changed();
+
+          styles [
+            "property",
+          ]
+        }
+
+        Adw.ComboRow delimiter_row {
+          title: _("Separated By");
+          use-subtitle: true;
+          notify::selected => $on_changed();
+
+          styles [
+            "property",
+          ]
+        }
+      }
+
+      Adw.PreferencesGroup {
+        title: _("Preview");
+
+        ScrolledWindow {
+          min-content-height: 160;
+          vexpand: true;
+
+          styles [
+            "card",
+          ]
+
+          TextView preview {
+            editable: false;
+            cursor-visible: false;
+            monospace: true;
+            wrap-mode: none;
+            top-margin: 12;
+            bottom-margin: 12;
+            left-margin: 12;
+            right-margin: 12;
+          }
+        }
+      }
+
+      Adw.PreferencesGroup {
+        Button open_button {
+          label: _("_Open");
+          use-underline: true;
+          halign: center;
+          clicked => $on_open();
+
+          styles [
+            "pill",
+            "suggested-action",
+          ]
+        }
+      }
+    };
+  };
+}

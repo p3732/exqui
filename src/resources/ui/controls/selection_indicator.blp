@@ -1,0 +1,78 @@
+using Gtk 4.0;
+// selection count/sum/average, or search/filter status
+template $ExquiSelectionIndicator: Stack {
+  // fixed width: fixed-width labels, homogeneous stack
+  hhomogeneous: true;
+  transition-type: crossfade;
+
+  StackPage {
+    name: "selection";
+
+    child: Box {
+      spacing: 3;
+
+      styles [
+        "dim-label",
+        "numeric",
+      ]
+
+      // framed like a grid selection with fill handle (style.css)
+      Box selection_frame {
+        valign: center;
+
+        styles [
+          "exqui-selection-frame",
+        ]
+
+        Label count_label {
+          tooltip-text: _("Filled Cells");
+          max-width-chars: 5;
+          width-chars: 5;
+          xalign: 1;
+          ellipsize: start;
+        }
+      }
+
+      Box {
+        orientation: vertical;
+        valign: center;
+
+        styles [
+          "caption",
+        ]
+
+        Label sum_label {
+          tooltip-text: _("Sum");
+          xalign: 0;
+          max-width-chars: 12;
+          width-chars: 12;
+          ellipsize: end;
+        }
+
+        Label average_label {
+          tooltip-text: _("Average");
+          xalign: 0;
+          max-width-chars: 12;
+          width-chars: 12;
+          ellipsize: end;
+        }
+      }
+    };
+  }
+
+  StackPage {
+    name: "text";
+
+    child: Label status_label {
+      xalign: 0;
+      width-chars: 1;
+      max-width-chars: 1;
+      ellipsize: end;
+
+      styles [
+        "dim-label",
+        "numeric",
+      ]
+    };
+  }
+}

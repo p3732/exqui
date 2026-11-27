@@ -1,0 +1,221 @@
+"""Smoke steps. Formulas: dynamic arrays, links to other workbooks, named ranges."""
+
+import os
+
+from exqui.core.model.address import Range
+
+from .util import (
+    check,
+    check_eq,
+    shot,
+    type_text,
+    undo,
+    until,
+)
+
+
+def spill(ctx):
+    """Dynamic arrays: a formula spills into the cells below."""
+    win, grid, sheet = ctx.win, ctx.grid, ctx.sheet
+    grid.selection.set(0, 26)
+    type_text(grid, "=SEQUENCE(3)")
+    check(sheet.value(2, 26) == 3 and sheet.cell(2, 26) is None, "formula result spills (AA1:AA3)")
+    grid.select_range(Range.parse("AA2"))
+    yield
+    yield from shot(win, "26-spill")
+    check(
+        win.formula_bar.formula_entry.get_text() == "=SEQUENCE(3)"
+        and win.formula_bar.formula_entry.has_css_class("dim-label")
+        and not win.formula_bar.formula_entry.get_editable(),
+        "spilled cell: formula shown dimmed and read-only",
+    )
+    type_text(grid, "x")
+    check_eq(str(sheet.value(0, 26)), "#SPILL!", "typing into the spill area blocks it")
+    undo(win)
+    check_eq(sheet.value(1, 26), 2, "undo: the formula spills again")
+    grid.select_range(Range.parse("AB1"))
+    check(
+        not win.formula_bar.formula_entry.has_css_class("dim-label")
+        and win.formula_bar.formula_entry.get_editable(),
+        "other cells: formula bar normal again",
+    )
+    undo(win)
+    check(not sheet.spills and sheet.cell(0, 26) is None, "spilling formula undone")
+
+
+def external_links(ctx):
+    """Links to other workbooks: banner, update, missing files."""
+    win, grid, sheet, outdir = ctx.win, ctx.grid, ctx.sheet, ctx.outdir
+    from exqui.core.fileio import native as native_io
+    from exqui.core.model.workbook import Workbook as CoreWorkbook
+    from exqui.ui.dialog.external_links_dialog import ExternalLinksDialog
+
+    linked = CoreWorkbook.new()
+    linked.set_cell(linked.sheets[0], 0, 0, "42")
+    linked.flush()
+    native_io.save(linked, os.path.join(outdir, "linked.exqui"))
+    win._link_base = outdir
+    check(not win.links_banner.get_revealed(), "no links banner without links")
+    grid.selection.set(0, 28)
+    type_text(grid, "=[linked.exqui]Sheet1!A1*2")
+    check(
+        str(sheet.value(0, 28)) == "#REF!" and win.links_banner.get_revealed(),
+        "a new link shows the Update Links banner",
+    )
+    win.activate_action("win.update-links", None)
+    yield from until(lambda: sheet.value(0, 28) == 84, 20)
+    check(
+        sheet.value(0, 28) == 84 and not win.links_banner.get_revealed(),
+        f"Update Links reads the linked workbook ({sheet.value(0, 28)!r})",
+    )
+    yield from shot(win, "27-links")
+    grid.selection.set(1, 28)
+    type_text(grid, "=[missing.exqui]Sheet1!A1")
+    win.activate_action("win.update-links", None)
+    dialog = None
+    for _ in range(20):
+        yield
+        dialog = win.get_visible_dialog()
+        if isinstance(dialog, ExternalLinksDialog):
+            break
+    rows = []
+    if isinstance(dialog, ExternalLinksDialog):
+        row = dialog.files_list.get_first_child()
+        while row is not None:
+            rows.append(row.get_title())
+            row = row.get_next_sibling()
+        yield from shot(dialog, "27b-links-dialog")
+    check_eq(rows, ["missing.exqui"], "unreadable linked workbooks are listed to open")
+    if isinstance(dialog, ExternalLinksDialog):
+        dialog.close()
+    yield
+    undo(win, 4)  # update (re-read), missing link, update, link
+    check(sheet.cell(0, 28) is None and not sheet.cells.get((1, 28)), "links undone")
+    check(not win.links_banner.get_revealed(), "no links left: banner hidden")
+
+
+def named_ranges(ctx):
+    """Named ranges: name box, sheet scope, the Names dialog, constants, relative names, renames."""
+    win, wb = ctx.win, ctx.wb
+    grid, sheet = ctx.current()
+    grid.select_range(Range.parse("D2:D4"))
+    win.formula_bar.name_box.set_text("Totals")
+    win.formula_bar.name_box.emit("activate")
+    check("totals" in wb.names, "name box defines a name for the selection")
+    check_eq(win.formula_bar.name_box.get_text(), "Totals", "name box shows the name")
+    check_eq(
+        win.formula_bar.names_button.get_icon_name(),
+        "exqui-range-filled-symbolic",
+        "ranges button filled for a named range",
+    )
+    grid.select_range(Range.parse("H1"))
+    type_text(grid, "=SUM(Totals)")
+    check_eq(sheet.value(0, 7), 30, "formula with name")
+    grid.select_range(Range.parse("A1"))
+    check_eq(
+        win.formula_bar.names_button.get_icon_name(),
+        "exqui-range-symbolic",
+        "ranges button outlined otherwise",
+    )
+    win.formula_bar.name_box.set_text("totals")
+    win.formula_bar.name_box.emit("activate")
+    check_eq(grid.selection.range, Range.parse("D2:D4"), "name box jumps to a name")
+    # Sheet!Name defines a name of that sheet only, and jumps to it afterwards
+    grid.select_range(Range.parse("B2"))
+    win.formula_bar.name_box.set_text(f"'{sheet.name}'!Local")
+    win.formula_bar.name_box.emit("activate")
+    check(
+        "local" in sheet.names and "local" not in wb.names, "name box defines a sheet-scoped name"
+    )
+    grid.select_range(Range.parse("A1"))
+    win.formula_bar.name_box.set_text(f"{sheet.name}!Local")
+    win.formula_bar.name_box.emit("activate")
+    check_eq(grid.selection.range, Range.parse("B2"), "name box jumps to a sheet-scoped name")
+    undo(win)
+    grid.select_range(Range.parse("D2:D4"))  # the steps below start from D2
+    from exqui.ui.dialog.dialogs import NamesDialog
+
+    saved_names = dict(wb.names)
+    wb.names.clear()
+    empty = NamesDialog(win)
+    check(
+        empty.empty_group.get_visible() and not empty.list_group.get_visible(),
+        "names dialog shows status page instead of the list when empty",
+    )
+    empty.present(win)
+    yield
+    yield from shot(win, "07a-names-empty")
+    empty.close()
+    wb.names.update(saved_names)
+    yield
+    dialog = NamesDialog(win)
+    dialog.present(win)
+    yield
+    check(dialog.names_list.get_row_at_index(0) is not None, "names dialog lists names")
+    dialog.name_row.set_text("Qty")
+    dialog.ref_row.set_text("$C$2:$C$4")
+    check(dialog.add_button.get_sensitive(), "define button enabled for valid input")
+    dialog.on_define()
+    check_eq(wb.names["qty"].ref_text(), f"{sheet.name}!$C$2:$C$4", "dialog defines name")
+    dialog.name_row.set_text("A1")
+    check(not dialog.add_button.get_sensitive(), "cell-like name rejected")
+    # a constant, local to the sheet
+    dialog.name_row.set_text("Rate")
+    dialog.ref_row.set_text("=0" + win.locale.decimal + "5")
+    dialog.scope_row.set_selected(1 + wb.sheets.index(sheet))
+    check(dialog.add_button.get_sensitive(), "constants are valid definitions")
+    dialog.on_define()
+    check("rate" in sheet.names and "rate" not in wb.names, "name defined for the sheet only")
+    check(
+        dialog.scope_row.get_selected() == 0 and dialog.ref_row.get_text().startswith("="),
+        "the form starts over after adding",
+    )
+    dialog.name_row.set_text("Rate")
+    dialog.scope_row.set_selected(1 + wb.sheets.index(sheet))
+    check(not dialog.add_button.get_sensitive(), "name taken in that scope")
+    dialog.scope_row.set_selected(0)
+    check(dialog.add_button.get_sensitive(), "same name allowed for the workbook")
+    # relative: the cell left of the one using the name (active cell D2)
+    dialog.name_row.set_text("LeftCell")
+    dialog.ref_row.set_text("=C2")
+    dialog.on_define()
+    yield
+    subtitles = [dialog.names_list.get_row_at_index(i).get_subtitle() for i in range(4)]
+    check(
+        any("→ 0" + win.locale.decimal + "5" in t and sheet.name in t for t in subtitles),
+        f"constant shown with value and scope ({subtitles})",
+    )
+    grid.select_range(Range.parse("J1"))
+    type_text(grid, "=Rate*LeftCell")
+    grid.select_range(Range.parse("I1"))
+    type_text(grid, "8")
+    check_eq(sheet.value(0, 9), 4, "local constant and relative name")
+    # edit: rename + new value, formulas follow the rename
+    row = next(i for i in range(4) if dialog.names_list.get_row_at_index(i).get_title() == "Rate")
+    dialog._on_edit(None, sheet, sheet.names["rate"])
+    check(
+        dialog.add_button.get_label() == _("_Save") and dialog.name_row.get_text() == "Rate",
+        f"editing a name (row {row})",
+    )
+    dialog.name_row.set_text("Factor")
+    dialog.ref_row.set_text("=2")
+    dialog.on_define()
+    yield
+    check(
+        sheet.raw(0, 9) == "=Factor*LeftCell" and sheet.value(0, 9) == 16,
+        f"rename rewrites formulas, new value used ({sheet.raw(0, 9)}, {sheet.value(0, 9)})",
+    )
+    yield
+    yield from shot(win, "07-names-dialog")
+    dialog.close()
+    undo(win)  # edit
+    check(sheet.raw(0, 9) == "=Rate*LeftCell" and sheet.value(0, 9) == 4, "undo edit name")
+    undo(win, 5)  # I1, J1, LeftCell, Rate, Qty
+    check(
+        "rate" not in sheet.names
+        and "leftcell" not in wb.names
+        and "qty" not in wb.names
+        and sheet.raw(0, 9) == "",
+        "undo names",
+    )
+    yield

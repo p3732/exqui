@@ -1,0 +1,16 @@
+using Gtk 4.0;
+using Adw 1;
+// data validation error alert; ValidationAlert removes responses not
+// matching the rule's style
+template $ExquiValidationAlert: Adw.AlertDialog {
+  default-response: "retry";
+  close-response: "cancel";
+
+  responses [
+    cancel: _("_Cancel"),
+    no: _("_No"),
+    retry: _("_Retry") suggested,
+    yes: _("_Yes") suggested,
+    ok: _("_OK") suggested,
+  ]
+}

@@ -1,0 +1,189 @@
+"""Lookup and reference functions: VLOOKUP, INDEX, MATCH, XLOOKUP, OFFSET, ..."""
+
+from ...model.address import MAX_COLS, MAX_ROWS, Range
+from ...model.values import NA, REF, VALUE, CellError, FormulaError, compare, type_rank
+from ..evaluator import RangeValue, evaluate_node, scalar
+from ..nodes import Area, Name, Ref
+from ._registry import boolean, fn, integer, range_arg, text, value, wildcard_regex
+
+
+def _same_value(v, key) -> bool:
+    """Exact lookup match: same kind of value, text case-insensitively."""
+    return v is not None and type_rank(v) == type_rank(key) and compare(v, key) == 0
+
+
+def _lookup_index(values: list, key, mode: int) -> int:
+    """mode 0: exact, 1: largest <= key (sorted asc), -1: smallest >= key (desc)."""
+    if mode == 0:
+        if isinstance(key, str) and any(ch in key for ch in "*?~"):
+            rx = wildcard_regex(key)
+            for i, v in enumerate(values):
+                if isinstance(v, str) and rx.fullmatch(v):
+                    return i
+            raise FormulaError(NA)
+        for i, v in enumerate(values):
+            if _same_value(v, key):
+                return i
+        raise FormulaError(NA)
+    best = -1
+    for i, v in enumerate(values):
+        if v is None or isinstance(v, CellError):
+            continue
+        if (isinstance(v, str)) != isinstance(key, str):
+            continue
+        c = compare(v, key)
+        if mode == 1:
+            if c <= 0:
+                best = i
+            else:
+                break
+        else:
+            if c >= 0:
+                best = i
+            else:
+                break
+    if best < 0:
+        raise FormulaError(NA)
+    return best
+
+
+def _table_lookup(ctx, key, table, index, approx, vertical: bool):
+    """VLOOKUP (vertical) and HLOOKUP: key in first column/row, result from
+    column/row `index`."""
+    table = range_arg(table)
+    k = value(ctx, key)
+    n = integer(ctx, index)
+    if n < 1 or n > (table.cols if vertical else table.rows):
+        raise FormulaError(VALUE if n < 1 else REF)
+    rows, cols = table.used_shape()
+    if vertical:
+        first = [table.get(i, 0) for i in range(rows)]
+    else:
+        first = [table.get(0, j) for j in range(cols)]
+    i = _lookup_index(first, k, 1 if boolean(ctx, approx) else 0)
+    return table.get(i, n - 1) if vertical else table.get(n - 1, i)
+
+
+@fn("VLOOKUP", 3, 4)
+def _vlookup(ctx, key, table, col, approx=True):
+    return _table_lookup(ctx, key, table, col, approx, vertical=True)
+
+
+@fn("HLOOKUP", 3, 4)
+def _hlookup(ctx, key, table, row, approx=True):
+    return _table_lookup(ctx, key, table, row, approx, vertical=False)
+
+
+@fn("MATCH", 2, 3)
+def _match(ctx, key, rng, mode=1.0):
+    k = value(ctx, key)
+    m = integer(ctx, mode)
+    m = 0 if m == 0 else (1 if m > 0 else -1)
+    return float(_lookup_index(range_arg(rng).line(), k, m) + 1)
+
+
+@fn("INDEX", 2, 3)
+def _index(ctx, rng, row, col=None):
+    rng = range_arg(rng)
+    r = integer(ctx, row)
+    c = integer(ctx, col) if col is not None else 1
+    if col is None and rng.rows == 1:  # INDEX(A1:E1, 3) indexes the row
+        r, c = 1, r
+    if not (1 <= r <= rng.rows and 1 <= c <= rng.cols):
+        raise FormulaError(REF)
+    return rng.get(r - 1, c - 1)
+
+
+@fn("ROW", 0, 1)
+def _row(ctx, ref=None):
+    if ref is None:
+        return float(ctx.row + 1)
+    return float(range_arg(ref).range.top + 1)
+
+
+@fn("COLUMN", 0, 1)
+def _column(ctx, ref=None):
+    if ref is None:
+        return float(ctx.col + 1)
+    return float(range_arg(ref).range.left + 1)
+
+
+@fn("ROWS", 1, 1)
+def _rows(ctx, ref):
+    return float(range_arg(ref).rows)
+
+
+@fn("COLUMNS", 1, 1)
+def _columns(ctx, ref):
+    return float(range_arg(ref).cols)
+
+
+def _next_value(values: list, order, key, mode: int) -> int | None:
+    """Index of the next smaller (mode -1) or larger (mode 1) value of the
+    same kind as key; the first one in search order among equals."""
+    best = None
+    for i in order:
+        v = values[i]
+        if v is None or isinstance(v, CellError) or type_rank(v) != type_rank(key):
+            continue
+        c = compare(v, key)
+        if mode == -1 and c < 0 and (best is None or compare(v, values[best]) > 0):
+            best = i
+        if mode == 1 and c > 0 and (best is None or compare(v, values[best]) < 0):
+            best = i
+    return best
+
+
+@fn("XLOOKUP", 3, 6)
+def _xlookup(ctx, key, lookup, returns, if_not_found=None, match_mode=0.0, search_mode=1.0):
+    k = value(ctx, key)
+    lookup, returns = range_arg(lookup), range_arg(returns)
+    values = lookup.line()
+    vertical = lookup.range.cols == 1
+    mode, search = integer(ctx, match_mode), integer(ctx, search_mode)
+    if mode not in (-1, 0, 1, 2) or search not in (-2, -1, 1, 2):
+        raise FormulaError(VALUE)
+    order = range(len(values)) if search > 0 else range(len(values) - 1, -1, -1)
+    if mode == 2 and isinstance(k, str):
+        rx = wildcard_regex(k)
+        found = next(
+            (i for i in order if isinstance(values[i], str) and rx.fullmatch(values[i])), None
+        )
+    else:  # wildcards only in mode 2, unlike MATCH/VLOOKUP
+        found = next((i for i in order if _same_value(values[i], k)), None)
+    if found is None and mode in (-1, 1):
+        found = _next_value(values, order, k, mode)
+    if found is None:
+        if if_not_found is not None:
+            return scalar(if_not_found, ctx)
+        raise FormulaError(NA)
+    return returns.get(found, 0) if vertical else returns.get(0, found)
+
+
+@fn("INDIRECT", 1, 2, volatile=True)
+def _indirect(ctx, ref_text, a1=True):
+    from ..parser import ParseError, parse_formula
+
+    if not boolean(ctx, a1):
+        raise FormulaError(REF)  # R1C1 notation is not supported
+    try:
+        node = parse_formula("=" + text(ctx, ref_text).strip())
+    except ParseError:
+        raise FormulaError(REF)
+    if not isinstance(node, (Ref, Area, Name)):
+        raise FormulaError(REF)
+    return evaluate_node(node, ctx)
+
+
+@fn("OFFSET", 3, 5, volatile=True)
+def _offset(ctx, reference, rows, cols, height=None, width=None):
+
+    if not isinstance(reference, RangeValue):
+        raise FormulaError(VALUE)
+    base = reference.range
+    top, left = base.top + integer(ctx, rows), base.left + integer(ctx, cols)
+    h = integer(ctx, height) if height is not None else base.rows
+    w = integer(ctx, width) if width is not None else base.cols
+    if h < 1 or w < 1 or top < 0 or left < 0 or top + h > MAX_ROWS or left + w > MAX_COLS:
+        raise FormulaError(REF)
+    return RangeValue(reference.sheet, Range(top, left, top + h - 1, left + w - 1))

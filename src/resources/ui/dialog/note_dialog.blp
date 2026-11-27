@@ -1,0 +1,68 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $ExquiNoteDialog: Adw.Dialog {
+  title: _("Note");
+  focus-widget: text_view;
+  content-width: 420;
+  content-height: 320;
+  // fits inside the smallest window (360x294)
+  width-request: 320;
+  height-request: 260;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {
+      title-widget: Adw.WindowTitle window_title {};
+    }
+
+    content: Box {
+      orientation: vertical;
+      spacing: 12;
+      margin-start: 12;
+      margin-end: 12;
+      margin-bottom: 12;
+
+      ScrolledWindow {
+        hscrollbar-policy: never;
+        vexpand: true;
+
+        styles [
+          "card",
+        ]
+
+        TextView text_view {
+          wrap-mode: word_char;
+          top-margin: 12;
+          bottom-margin: 12;
+          left-margin: 12;
+          right-margin: 12;
+
+          styles [
+            "inline",
+          ]
+
+          // Ctrl+Enter saves, Enter starts a new line
+          ShortcutController {
+            Shortcut {
+              trigger: "<Control>Return|<Control>KP_Enter";
+              action: "action(note.save)";
+            }
+          }
+        }
+      }
+
+      Button {
+        label: _("_Save");
+        use-underline: true;
+        halign: center;
+        action-name: "note.save";
+
+        styles [
+          "pill",
+          "suggested-action",
+        ]
+      }
+    };
+  };
+}

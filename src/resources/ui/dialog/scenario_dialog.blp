@@ -1,0 +1,143 @@
+using Gtk 4.0;
+using Adw 1;
+// named sets of input values of the sheet (see core.scenarios)
+template $ExquiScenarioDialog: Adw.Dialog {
+  closed => $on_closed();
+  focus-widget: name_row;
+  title: _("Scenarios");
+  content-width: 500;
+  content-height: 640;
+  // fits inside the smallest window (360x294)
+  width-request: 320;
+  height-request: 260;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {
+      title-widget: Adw.WindowTitle window_title {};
+    }
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup edit_group {
+        title: _("New Scenario");
+        description: _("Values for input cells, shown together to compare results");
+
+        Adw.EntryRow name_row {
+          title: _("Name");
+          changed => $on_changed();
+          entry-activated => $on_save();
+        }
+
+        Adw.EntryRow cells_row {
+          title: _("Changing Cells");
+          tooltip-text: _("For example B2:B4, D7 (at most 32 cells)");
+          changed => $on_cells_changed();
+        }
+
+        Adw.EntryRow comment_row {
+          title: _("Comment");
+          entry-activated => $on_save();
+        }
+
+        Adw.SwitchRow locked_row {
+          title: _("Prevent Changes");
+          subtitle: _("While the sheet is protected");
+          active: true;
+        }
+
+        Adw.SwitchRow hidden_row {
+          title: _("Hide");
+          subtitle: _("While the sheet is protected");
+        }
+      }
+
+      // one entry row per changing cell, filled in Python
+      Adw.PreferencesGroup values_group {
+        title: _("Values");
+        description: _("Constants; formulas are not allowed");
+        // non-row children go below the rows
+        Box {
+          halign: center;
+          spacing: 12;
+          margin-top: 12;
+
+          Button cancel_edit_button {
+            label: _("_Cancel");
+            use-underline: true;
+            visible: false;
+            clicked => $on_cancel_edit();
+
+            styles [
+              "pill",
+            ]
+          }
+
+          Button save_button {
+            label: _("_Add Scenario");
+            use-underline: true;
+            sensitive: false;
+            clicked => $on_save();
+
+            styles [
+              "pill",
+              "suggested-action",
+            ]
+          }
+        }
+      }
+
+      // shown when the sheet has scenarios
+      Adw.PreferencesGroup list_group {
+        title: _("Scenarios of This Sheet");
+
+        ListBox scenario_list {
+          selection-mode: none;
+
+          styles [
+            "boxed-list",
+          ]
+        }
+      }
+
+      // shown instead of the list while there are no scenarios
+      Adw.PreferencesGroup empty_group {
+        Adw.StatusPage {
+          icon-name: "view-list-symbolic";
+          title: _("No Scenarios");
+          description: _("Add one above: its changing cells start with their current values");
+
+          styles [
+            "compact",
+          ]
+        }
+      }
+
+      Adw.PreferencesGroup summary_group {
+        title: _("Summary");
+        description: _("A new sheet comparing the changing cells and these result cells across all scenarios");
+
+        Adw.EntryRow result_row {
+          title: _("Result Cells");
+          changed => $on_result_changed();
+          entry-activated => $on_summary();
+        }
+
+        Box {
+          halign: center;
+          margin-top: 12;
+
+          Button summary_button {
+            label: _("Create _Summary");
+            use-underline: true;
+            sensitive: false;
+            clicked => $on_summary();
+
+            styles [
+              "pill",
+            ]
+          }
+        }
+      }
+    };
+  };
+}

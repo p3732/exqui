@@ -1,0 +1,165 @@
+using Gtk 4.0;
+using Adw 1;
+// custom number formats: pages for format code, date/time code, currency;
+// preview and Apply are shared
+template $ExquiCustomFormatDialog: Adw.Dialog {
+  title: _("Custom Format");
+  content-width: 440;
+  // fits inside the smallest window (360x294)
+  width-request: 320;
+  default-widget: apply_button;
+
+  Adw.Breakpoint {
+    condition ("max-width: 420sp")
+
+    setters {
+      switcher.policy: narrow;
+    }
+  }
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {
+      title-widget: Adw.ViewSwitcher switcher {
+        stack: stack;
+        policy: wide;
+      };
+    }
+
+    content: Adw.ViewStack stack {
+      notify::visible-child-name => $on_page_changed();
+
+      Adw.ViewStackPage {
+        name: "number";
+        title: _("_Number");
+        use-underline: true;
+        icon-name: "exqui-numbers-symbolic";
+
+        child: Adw.PreferencesPage {
+          Adw.PreferencesGroup {
+            description: _(
+              "0: digit · #: optional digit · , : group separator · . : decimal point · %: percent · \"text\" · sections for positive;negative;zero;text"
+            );
+
+            Adw.EntryRow number_row {
+              title: _("Format _Code");
+              use-underline: true;
+              changed => $on_changed();
+              entry-activated => $on_apply();
+            }
+          }
+        };
+      }
+
+      Adw.ViewStackPage {
+        name: "datetime";
+        title: _("_Date");
+        use-underline: true;
+        icon-name: "exqui-calendar-symbolic";
+
+        child: Adw.PreferencesPage {
+          Adw.PreferencesGroup {
+            description: _(
+              "d, dd, ddd, dddd: day · m, mm, mmm, mmmm: month · yy, yyyy: year · h, hh: hour · mm: minute · ss: second · AM/PM · [h]: total hours"
+            );
+
+            Adw.EntryRow datetime_row {
+              title: _("Format _Code");
+              use-underline: true;
+              changed => $on_changed();
+              entry-activated => $on_apply();
+            }
+          }
+        };
+      }
+
+      Adw.ViewStackPage {
+        name: "currency";
+        title: _("_Currency");
+        use-underline: true;
+        icon-name: "exqui-money-symbolic";
+
+        child: Adw.PreferencesPage {
+          Adw.PreferencesGroup {
+            Adw.EntryRow symbol_row {
+              title: _("Currency _Symbol");
+              use-underline: true;
+              changed => $on_changed();
+              entry-activated => $on_apply();
+            }
+
+            Adw.ComboRow position_row {
+              title: _("Symbol _Position");
+              use-underline: true;
+              notify::selected => $on_changed();
+
+              model: StringList {
+                strings [
+                  _("Before"),
+                  _("After"),
+                ]
+              };
+            }
+
+            Adw.SpinRow decimals_row {
+              title: _("Decimal _Places");
+              use-underline: true;
+              digits: 0;
+              notify::value => $on_changed();
+
+              adjustment: Adjustment {
+                lower: 0;
+                upper: 6;
+                step-increment: 1;
+                value: 2;
+              };
+            }
+
+            Adw.SwitchRow accounting_row {
+              title: _("_Accounting");
+              subtitle: _("Symbol aligned to the cell edge, a dash for zero");
+              use-underline: true;
+              notify::active => $on_changed();
+            }
+          }
+        };
+      }
+    };
+
+    [bottom]
+    Box {
+      orientation: vertical;
+      spacing: 12;
+      margin-start: 18;
+      margin-end: 18;
+      margin-top: 12;
+      margin-bottom: 18;
+
+      Label preview {
+        xalign: 0;
+        selectable: true;
+        wrap: true;
+
+        accessibility {
+          label: _("Preview");
+        }
+
+        styles [
+          "numeric",
+        ]
+      }
+
+      Button apply_button {
+        label: _("_Apply");
+        use-underline: true;
+        halign: center;
+        clicked => $on_apply();
+
+        styles [
+          "pill",
+          "suggested-action",
+        ]
+      }
+    }
+  };
+}

@@ -1,0 +1,1595 @@
+"""Main window: sheet tabs, actions, formula bar, name box.
+
+Template callbacks must be defined here (GObject ignores mixin ones); they
+delegate to the ui/window_*.py mixins.
+"""
+
+import os
+
+from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango
+
+from ...core.editing import book_ops, sheet_ops
+from ...core.editing.commands import (
+    AddSheet,
+    HideSheet,
+    OperationError,
+    RenameSheet,
+    SetName,
+    SetWorkbookProtection,
+    UndoStack,
+)
+from ...core.features import drawings, external, links, names, pivots, protection, tables
+from ...core.features.names import is_valid_name, target_for_range
+from ...core.features.pivot_refresh import PivotRefresher
+from ...core.features.protection import WorkbookProtection
+from ...core.fileio import csv_io, gfile, xlsx_io
+from ...core.formula import to_formula
+from ...core.model.address import Axis, Range
+from ...core.model.sheet import Sheet
+from ...core.model.values import format_general
+from ...core.model.workbook import ChangeSet, Workbook
+from ...core.presentation.formatting import cell_type
+from ...core.presentation.localization import system_locale
+from ...core.presentation.userinput import edit_text
+from ..controls.formula_bar import FormulaBar  # noqa: F401  (used in window.blp)
+from ..controls.selection_indicator import SelectionIndicator  # noqa: F401  (used in window.blp)
+from ..controls.sheet_switcher import SheetSwitcher  # noqa: F401  (used in window.blp)
+from ..controls.toolbar import Toolbar
+from ..dialog.alt_text_dialog import AltTextDialog
+from ..dialog.chart_dialog import ChartDialog
+from ..dialog.conditional_dialog import ConditionalDialog
+from ..dialog.crop_dialog import CropDialog
+from ..dialog.dialogs import NamesDialog, RenameDialog
+from ..dialog.link_dialog import LinkDialog
+from ..dialog.note_dialog import NoteDialog
+from ..dialog.picture_border_dialog import PictureBorderDialog
+from ..dialog.pivot_dialog import PivotDialog
+from ..dialog.protect_dialog import ProtectDialog, unprotect
+from ..dialog.scenario_dialog import ScenarioDialog
+from ..dialog.sort_dialog import SortDialog
+from ..dialog.table_dialog import TableDialog, TableOptionsDialog
+from ..dialog.validation_dialog import ValidationDialog
+from ..feedback import present_alert
+from ..grid.drawings import CHART_HEIGHT, CHART_WIDTH
+from ..grid.view import GridView
+from ..pages.chart_sheet import ChartSheetView
+from ..pages.sheet import SheetView
+from .files import FilesMixin
+from .format import FormatMixin
+from .links import LinksMixin
+from .search import SearchMixin
+
+APP_ID = "io.github.p3732.exqui"
+_settings: list = []
+
+
+def app_settings() -> Gio.Settings | None:
+    """App GSettings, or None if the schema is not installed."""
+    if not _settings:
+        source = Gio.SettingsSchemaSource.get_default()
+        schema = source.lookup(APP_ID, True) if source is not None else None
+        _settings.append(Gio.Settings.new_full(schema, None, None) if schema is not None else None)
+    return _settings[0]
+
+
+def _lines_operation(grid, insert: bool) -> tuple[str, str | None] | None:
+    """GUARDED spec for inserting/deleting selected whole rows/columns, else None."""
+    mode = grid.selection.mode
+    if mode not in ("rows", "cols"):
+        return None
+    lines = "rows" if mode == "rows" else "columns"
+    return (f"insert_{lines}", None) if insert else (f"delete_{lines}", mode)
+
+
+# action -> (protection operation, cells as in GridView.protected_range), or
+# fn(grid) returning that. Forbidden actions are disabled and rechecked on run.
+GUARDED = {
+    "cut": ("edit", "selection"),
+    "paste": ("edit", "active"),
+    "clear": ("edit", "selection"),
+    "increase-value": ("edit", "selection"),
+    "decrease-value": ("edit", "selection"),
+    "fill-down": ("edit", "selection"),
+    "fill-right": ("edit", "selection"),
+    **{
+        name: ("format", "selection")
+        for name in (
+            "bold",
+            "italic",
+            "underline",
+            "strikethrough",
+            "wrap",
+            "align",
+            "valign",
+            "borders",
+            "repeat-border",
+            "cell-type",
+            "clear-style",
+            "more-decimals",
+            "fewer-decimals",
+        )
+    },
+    "insert-rows-above": ("insert_rows", None),
+    "insert-rows-below": ("insert_rows", None),
+    "insert-cols-left": ("insert_columns", None),
+    "insert-cols-right": ("insert_columns", None),
+    "delete-rows": ("delete_rows", "rows"),
+    "delete-cols": ("delete_columns", "cols"),
+    # act on selected whole rows/columns only
+    "insert-cells": lambda grid: _lines_operation(grid, insert=True),
+    "delete-cells": lambda grid: _lines_operation(grid, insert=False),
+    "merge": ("merge", "selection"),
+    "toggle-merge": ("merge", "selection"),
+    "hide-rows": ("format_rows", None),
+    "show-rows": ("format_rows", None),
+    "hide-cols": ("format_columns", None),
+    "show-cols": ("format_columns", None),
+    "conditional": ("conditional", "selection"),
+    "validation": ("validation", "selection"),
+    "edit-note": ("note", None),
+    "toggle-note-visible": ("note", None),
+    **{
+        name: ("drawing", None)
+        for name in (
+            "insert-image",
+            "delete-drawing",
+            "drawing-front",
+            "drawing-back",
+            "drawing-reset-size",
+            "drawing-alt-text",
+            "drawing-crop",
+            "drawing-crop-mode",
+            "drawing-rotate",
+            "drawing-flip",
+            "drawing-border",
+            "drawing-link",
+            "drawing-remove-link",
+            "insert-chart",
+            "edit-chart",
+            "chart-to-sheet",
+        )
+    },
+    "delete-note": ("note", None),
+    "edit-link": ("link", "active"),
+    "remove-link": ("link", "active"),
+    "create-table": ("table", "selection"),
+    "table-options": ("table", "selection"),
+    "filter": ("filter_buttons", "selection"),
+    "sort-ascending": ("sort", "sort"),
+    "sort-descending": ("sort", "sort"),
+    "sort-dialog": ("sort", "sort"),
+    "clear-filters": ("filter", None),
+    "reapply-filters": ("filter", None),
+    "lock-cells": ("cell_protection", None),
+    "add-sheet": ("add_sheet", None),
+    "rename-sheet": ("rename_sheet", None),
+    "delete-sheet": ("delete_sheet", None),
+    "hide-sheet": ("hide_sheet", None),
+    "show-sheet": ("hide_sheet", None),
+}
+
+
+ZOOM_LEVELS = (50, 75, 90, 100, 125, 150, 200)  # percent
+TEXT_STYLES = ("bold", "italic", "underline", "strikethrough")  # Style flags, toolbar toggles
+TOGGLED_STYLES = (*TEXT_STYLES, "wrap")  # stateful window actions of the same names
+
+
+@Gtk.Template(resource_path="/io/github/p3732/exqui/ui/window.ui")
+class ExquiWindow(SearchMixin, FilesMixin, FormatMixin, LinksMixin, Adw.ApplicationWindow):
+    __gtype_name__ = "ExquiWindow"
+
+    toast_overlay = Gtk.Template.Child()
+    save_button = Gtk.Template.Child()
+    save_content = Gtk.Template.Child()
+    print_button = Gtk.Template.Child()
+    toolbar = Gtk.Template.Child()
+    pdf_filter = Gtk.Template.Child()
+    pdf_dialog = Gtk.Template.Child()
+    xlsx_filter = Gtk.Template.Child()
+    xlsx_dialog = Gtk.Template.Child()
+    tab_view = Gtk.Template.Child()
+    selection_indicator = Gtk.Template.Child()
+    links_banner = Gtk.Template.Child()
+    formula_bar = Gtk.Template.Child()
+    tab_overview = Gtk.Template.Child()
+    sheet_switcher = Gtk.Template.Child()
+    zoom_button = Gtk.Template.Child()
+    exqui_filter = Gtk.Template.Child()
+    csv_filter = Gtk.Template.Child()
+    supported_filter = Gtk.Template.Child()
+    open_dialog = Gtk.Template.Child()
+    image_dialog = Gtk.Template.Child()
+    save_dialog = Gtk.Template.Child()
+    export_dialog = Gtk.Template.Child()
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        # signals of the shown grid only (target follows the selected tab)
+        self._grid_signals = GObject.SignalGroup.new(GridView)
+        for signal, handler in (
+            ("selection-changed", self._on_grid_selection),
+            ("edit-changed", self._on_grid_edit),
+            ("message", lambda _g, msg: self.toast(msg)),
+            ("drawing-selected", self._on_drawing_selected),
+            ("link-activated", lambda g, target: self.open_link(target, g.sheet)),
+            ("zoom-step", lambda _g, step: self._step_zoom(step)),
+        ):
+            self._grid_signals.connect_closure(signal, handler, False)
+        # signals of the shown workbook and its undo history
+        self._workbook_signals = GObject.SignalGroup.new(Workbook)
+        self._workbook_signals.connect_closure(
+            "changed", lambda _wb, cs: self._on_workbook_changed(cs), False
+        )
+        self._history_signals = GObject.SignalGroup.new(UndoStack)
+        self._history_signals.connect_closure("changed", lambda _h: self._update_title(), False)
+        self._history_bindings = GObject.BindingGroup.new()
+        self.workbook: Workbook | None = None
+        self._pivot_refresher = PivotRefresher(self._pivot_problems)
+        self.file: Gio.File | None = None  # where the workbook is saved
+        self._etag: str | None = None  # of `file` as last read or written
+        self.title_hint: str | None = None
+        # set while `file` is a CSV file (saved back to it)
+        self.csv_format: csv_io.CsvFormat | None = None
+        self.csv_sheet = None
+        self._csv_accepted: tuple = ()  # CSV losses accepted for this file
+        self._loading = 0  # xlsx files loading in the background
+        self._exporting = 0  # PDFs being copied to other computers
+        self._pages: dict[Sheet, Adw.TabPage] = {}
+        self._grids: dict[Sheet, GridView] = {}
+        self._chart_views: dict[Sheet, ChartSheetView] = {}
+        self._syncing = False
+        self._updating_ui = False
+        self._menu_page: Adw.TabPage | None = None
+        self._close_confirmed = False
+        self._closed = False  # released by _release(); background results go elsewhere
+        self._last_border = "bottom"  # last-used border preset
+        self.locale = system_locale()
+        self._narrow = False
+        self._zoom = 100  # percent, all sheets
+        self._search_matches: list = []
+        self._search_status = ""
+        self._spilled_formula = False  # formula bar shows a spilled-from formula
+        self._link_base: str | None = None  # folder relative links start from
+        self._link_access: dict[str, str] = {}  # linked files picked this session
+        self._jumping_to_match = False
+        self.formula_bar.set_locale(self.locale)
+
+        self._setup_actions()
+        self.sheet_switcher.setup(self.tab_view, self.tab_overview)
+        for name in ("undo", "redo"):
+            self._history_bindings.bind(
+                f"can-{name}",
+                self.lookup_action(name),
+                "enabled",
+                GObject.BindingFlags.SYNC_CREATE,
+            )
+        open_filters = [self.supported_filter, self.exqui_filter, self.csv_filter]
+        if xlsx_io.can_import():
+            open_filters.append(self.xlsx_filter)
+        self.open_dialog.set_filters(self._filters(*open_filters))
+        self.xlsx_dialog.set_filters(self._filters(self.xlsx_filter))
+        self.save_dialog.set_filters(self._filters(self.exqui_filter))
+        self.export_dialog.set_filters(self._filters(self.csv_filter))
+        self.pdf_dialog.set_filters(self._filters(self.pdf_filter))
+        self._print_settings: Gtk.PrintSettings | None = None
+        self._page_setup: Gtk.PageSetup | None = None
+        tb: Toolbar = self.toolbar
+        self.font_button, self.font_size = tb.font_button, tb.font_size
+        self.bg_color, self.fg_color = tb.bg_color, tb.fg_color
+
+        self.set_workbook(Workbook.new(), None)
+
+    # ---------------------------------------------------------- actions
+
+    def _setup_actions(self):
+        def add(name, callback, param=None, state=None):
+            if name in GUARDED:
+                callback = self._guarded(name, callback)
+            if state is not None:
+                action = Gio.SimpleAction.new_stateful(name, param, state)
+            else:
+                action = Gio.SimpleAction.new(name, param)
+            action.connect("activate", callback)
+            self.add_action(action)
+            return action
+
+        def on_grid(fn):
+            """Callback running fn(grid) if a grid is shown."""
+
+            def callback(*_args):
+                grid = self.grid()
+                if grid is not None:
+                    fn(grid)
+
+            return callback
+
+        def open_dialog(cls):
+            """Callback finishing the edit, then opening cls."""
+            return lambda *_: self._finish_edit() and self.grid() and cls(self).present(self)
+
+        add("undo", lambda *_: self._undo())
+        add("redo", lambda *_: self._redo())
+        add("cut", on_grid(lambda g: g.copy(cut=True)))
+        add("copy", on_grid(lambda g: g.copy()))
+        add("paste", on_grid(lambda g: g.paste()))
+        add("clear", on_grid(lambda g: g.clear_contents()))
+        add("increase-value", on_grid(lambda g: g.step_values(1)))
+        add("decrease-value", on_grid(lambda g: g.step_values(-1)))
+        add("select-all", on_grid(lambda g: g.select_all()))
+        add("select-rows", on_grid(lambda g: g.select_lines(Axis.ROW)))
+        add("select-cols", on_grid(lambda g: g.select_lines(Axis.COL)))
+        add("select-region", on_grid(lambda g: g.select_region()))
+        add(
+            "cell-type", lambda _a, p: self._on_cell_type(p.get_string()), GLib.VariantType.new("s")
+        )
+        add("fill-down", on_grid(lambda g: g.fill_direction("down")))
+        add("fill-right", on_grid(lambda g: g.fill_direction("right")))
+        for attr in TOGGLED_STYLES:
+            add(
+                attr,
+                on_grid(lambda g, attr=attr: g.toggle_style(attr)),
+                state=GLib.Variant.new_boolean(False),
+            )
+        add("align", self._on_align, GLib.VariantType.new("s"), GLib.Variant.new_string("general"))
+        add("insert-rows-above", on_grid(lambda g: g.insert_lines(Axis.ROW, after=False)))
+        add("insert-rows-below", on_grid(lambda g: g.insert_lines(Axis.ROW, after=True)))
+        add("insert-cols-left", on_grid(lambda g: g.insert_lines(Axis.COL, after=False)))
+        add("insert-cols-right", on_grid(lambda g: g.insert_lines(Axis.COL, after=True)))
+        add("delete-rows", on_grid(lambda g: g.delete_lines(Axis.ROW)))
+        add("delete-cols", on_grid(lambda g: g.delete_lines(Axis.COL)))
+        add("insert-cells", lambda *_: self._insert_or_delete_lines(insert=True))
+        add("delete-cells", lambda *_: self._insert_or_delete_lines(insert=False))
+        add("add-sheet", lambda *_: self.add_sheet())
+        add("rename-sheet", lambda *_: self._rename_sheet_dialog())
+        add("delete-sheet", lambda *_: self._delete_sheet(self._menu_sheet()))
+        add("hide-sheet", lambda *_: self._hide_sheet())
+        add("show-sheet", lambda _a, p: self._show_sheet(p.get_string()), GLib.VariantType.new("s"))
+        add(
+            "chart-to-worksheet",
+            lambda _a, p: self._chart_to_worksheet(p.get_string()),
+            GLib.VariantType.new("s"),
+        )
+        add("open", lambda *_: self._open_dialog())
+        add("save", lambda *_: self.save())
+        add("save-as", lambda *_: self.save_as())
+        add("export-csv", lambda *_: self._export_csv_dialog())
+        add("export-pdf", lambda *_: self._export_pdf_dialog())
+        add("export-xlsx", lambda *_: self._export_xlsx_dialog()).set_enabled(xlsx_io.can_export())
+        add("print", lambda *_: self.print_sheet())
+        # enabled while the header bar hides the print button
+        add("print-from-menu", lambda *_: self.print_sheet()).set_enabled(False)
+        add("clear-style", on_grid(lambda g: g.clear_style()))
+        add("more-decimals", lambda *_: self._change_decimals(1))
+        add("fewer-decimals", lambda *_: self._change_decimals(-1))
+        add("freeze", on_grid(lambda g: g.toggle_freeze()), state=GLib.Variant.new_boolean(False))
+        add("merge", lambda *_: self._toggle_merge(), state=GLib.Variant.new_boolean(False))
+        # stateless variants (menu labels follow the state)
+        add("toggle-freeze", on_grid(lambda g: g.toggle_freeze()))
+        add("toggle-merge", lambda *_: self._toggle_merge())
+        for name, axis, hide in (
+            ("hide-rows", Axis.ROW, True),
+            ("show-rows", Axis.ROW, False),
+            ("hide-cols", Axis.COL, True),
+            ("show-cols", Axis.COL, False),
+        ):
+            add(name, lambda *_, axis=axis, hide=hide: self._hide_lines(axis, hide))
+        add("borders", lambda _a, p: self._apply_borders(p.get_string()), GLib.VariantType.new("s"))
+        add("repeat-border", lambda *_: self._apply_borders(self._last_border))
+        add(
+            "border-line",
+            lambda a, p: a.set_state(p),
+            GLib.VariantType.new("s"),
+            GLib.Variant.new_string("thin"),
+        )
+        add("names", open_dialog(NamesDialog))
+        add("conditional", open_dialog(ConditionalDialog))
+        add("validation", open_dialog(ValidationDialog))
+        add("scenarios", open_dialog(ScenarioDialog))
+        add("pivot-table", lambda *_: self._pivot_dialog())
+        add("choose-from-list", on_grid(lambda g: g.show_list()))
+        add("edit-note", open_dialog(NoteDialog))
+        add("delete-note", on_grid(lambda g: g.delete_note()))
+        add("edit-link", open_dialog(LinkDialog))
+        add("open-link", lambda *_: self._open_active_link())
+        add("create-table", lambda *_: self._create_table())
+        add("filter", lambda *_: self._toggle_filter(), state=GLib.Variant.new_boolean(False))
+        add("sort-ascending", lambda *_: self._sort(False))
+        add("sort-descending", lambda *_: self._sort(True))
+        add("sort-dialog", open_dialog(SortDialog))
+        add("clear-filters", on_grid(lambda g: g.execute_command(sheet_ops.clear_filters(g.sheet))))
+        add(
+            "reapply-filters",
+            on_grid(lambda g: g.execute_command(sheet_ops.reapply_filters(g.sheet))),
+        )
+        add("table-options", lambda *_: self._table_options())
+        add("remove-link", on_grid(lambda g: g.remove_link()))
+        add(
+            "search",
+            lambda a, _p: self.set_search(not a.get_state().get_boolean()),
+            state=GLib.Variant.new_boolean(False),
+        )
+        add("find", lambda *_: self.set_search(True))
+        add("find-replace", lambda *_: self.set_search(True, replace=True))
+        add("find-next", lambda *_: self.find_step(backwards=False))
+        add("go-to-cell", lambda *_: self._go_to_cell())
+        add("next-pane", lambda *_: self._cycle_pane(1))
+        add("previous-pane", lambda *_: self._cycle_pane(-1))
+        add("find-previous", lambda *_: self.find_step(backwards=True))
+        add("replace-one", lambda *_: self.replace_one())
+        add("replace-all", lambda *_: self.replace_all())
+        for name in (
+            "search-match-case",
+            "search-whole-word",
+            "search-whole-cell",
+            "search-in-values",
+            "search-current-sheet",
+        ):
+            add(name, self._on_search_option, state=GLib.Variant.new_boolean(False))
+        add(
+            "search-replace",
+            lambda a, _p: self._show_replace(not a.get_state().get_boolean()),
+            state=GLib.Variant.new_boolean(False),
+        )
+        add("valign", self._on_valign, GLib.VariantType.new("s"), GLib.Variant.new_string("center"))
+        add("close", lambda *_: self.close())
+        # pictures
+        add("insert-image", lambda *_: self._insert_image_dialog())
+        add("delete-drawing", on_grid(lambda g: g.delete_drawing()))
+        add("drawing-front", on_grid(lambda g: g.reorder_drawing(to_front=True)))
+        add("drawing-back", on_grid(lambda g: g.reorder_drawing(to_front=False)))
+        add("drawing-reset-size", on_grid(lambda g: g.reset_drawing_size()))
+        add("drawing-alt-text", lambda *_: self._drawing_alt_text())
+        add("drawing-crop", lambda *_: self._drawing_crop())
+        add("drawing-crop-mode", on_grid(lambda g: g.start_cropping()))
+        add(
+            "drawing-rotate",
+            lambda _a, p: (
+                self.grid() and self.grid().rotate_drawing(-90 if p.get_string() == "left" else 90)
+            ),
+            GLib.VariantType.new("s"),
+        )
+        add(
+            "drawing-flip",
+            lambda _a, p: self.grid() and self.grid().flip_drawing(p.get_string() == "h"),
+            GLib.VariantType.new("s"),
+        )
+        add("drawing-border", lambda *_: self._drawing_border())
+        add("drawing-link", lambda *_: self._drawing_link())
+        add("drawing-open-link", lambda *_: self._open_drawing_link())
+        add("drawing-remove-link", on_grid(lambda g: g.set_drawing_link(None)))
+        add("insert-chart", lambda *_: self._chart_dialog(new=True))
+        add("edit-chart", lambda *_: self._chart_dialog(new=False))
+        add("chart-to-sheet", lambda *_: self._chart_to_sheet())
+        add(
+            "toggle-note-visible",
+            on_grid(
+                lambda g: g.execute_command(
+                    sheet_ops.toggle_note_visible(g.sheet, *g.selection.active)
+                )
+            ),
+        )
+        add(
+            "zoom",
+            lambda _a, value: self._set_zoom(int(value.get_string())),
+            GLib.VariantType.new("s"),
+            GLib.Variant.new_string("100"),
+        )
+        add(
+            "circle-invalid",
+            lambda a, _p: self._circle_invalid(not a.get_state().get_boolean()),
+            state=GLib.Variant.new_boolean(False),
+        )
+        add(
+            "protect-sheet",
+            lambda *_: self._sheet_protection_dialog(),
+            state=GLib.Variant.new_boolean(False),
+        )
+        add("lock-cells", lambda *_: self._toggle_lock(), state=GLib.Variant.new_boolean(False))
+        # stateless variant
+        add("sheet-protection", lambda *_: self._sheet_protection_dialog())
+        add(
+            "protect-workbook",
+            lambda *_: self._toggle_workbook_protection(),
+            state=GLib.Variant.new_boolean(False),
+        )
+        add("update-links", lambda *_: self.update_links())
+        self._setup_toolbar_groups()
+
+    # ------------------------------------------------------- protection
+
+    def _guarded(self, name: str, callback):
+        def run(action, param):
+            message = self._blocked_reason(name)
+            if message is not None:
+                self.toast(message)
+                return
+            callback(action, param)
+
+        return run
+
+    def _blocked_reason(self, name: str) -> str | None:
+        """Why protection forbids the action, or None."""
+        spec = GUARDED[name]
+        if not callable(spec) and spec[0] in protection.SHEET_OPERATIONS:
+            return protection.structure_blocked(self.workbook, spec[0])
+        grid = self.grid()
+        if grid is None or grid.sheet.protection is None:
+            return None
+        if callable(spec):
+            spec = spec(grid)
+            if spec is None:
+                return None
+        operation, cells = spec
+        return protection.blocked(grid.sheet, operation, grid.protected_range(cells))
+
+    def update_protection_ui(self):
+        """Disable forbidden actions; reflect protection state."""
+        grid = self.grid()
+        sheet = grid.sheet if grid is not None else None
+        protected = sheet is not None and sheet.protection is not None
+        for name in GUARDED:
+            self.lookup_action(name).set_enabled(self._blocked_reason(name) is None)
+        self.lookup_action("protect-sheet").set_state(GLib.Variant.new_boolean(protected))
+        self.lookup_action("protect-sheet").set_enabled(sheet is not None)
+        locked = grid is not None and protection.is_locked(sheet, *grid.selection.active)
+        self.lookup_action("lock-cells").set_state(GLib.Variant.new_boolean(locked))
+        self.lookup_action("protect-workbook").set_state(
+            GLib.Variant.new_boolean(self.workbook.protection is not None)
+        )
+        can_format = (
+            not protected or protection.blocked(sheet, "format", grid.selection.range) is None
+        )
+        for widget in (
+            self.toolbar.numbers_group,
+            self.toolbar.font_group,
+            self.toolbar.borders_button,
+            self.toolbar.valign_button,
+        ):
+            widget.set_sensitive(can_format)
+        self.formula_bar.set_format_sensitive(can_format)
+        if grid is not None:
+            self.formula_bar.set_editable(not locked and not self._spilled_formula)
+        for tab_sheet, page in self._pages.items():
+            page.set_icon(self._tab_icon(tab_sheet))
+
+    def _insert_image_dialog(self) -> None:
+        """Pick a picture file and insert it at the active cell."""
+        grid = self.grid()
+        if grid is None or not self._finish_edit():
+            return
+
+        def loaded(file, result):
+            name = file.get_basename()
+            try:
+                _ok, data, _etag = file.load_contents_finish(result)
+            except GLib.Error as e:
+                self.toast(_("Could not open “{name}”: {error}").format(name=name, error=e.message))
+                return
+            data = bytes(data)
+            kind = drawings.image_type(data)
+            if kind is None or not grid.insert_image(drawings.Image(data, kind)):
+                self.toast(_("“{name}” is not a picture Exqui can show").format(name=name))
+
+        self._ask_open_file(self.image_dialog, lambda file: file.load_contents_async(None, loaded))
+
+    def _chart_dialog(self, new: bool) -> None:
+        """New chart of the selection, or edit the selected chart / shown chart sheet."""
+        sheet = self.current_sheet()
+        if not new and sheet is not None and sheet.chart is not None:
+            ChartDialog(self, chart_sheet=sheet).present(self)
+            return
+        grid = self.grid()
+        if grid is None or not self._finish_edit():
+            return
+        selected = grid.selected_drawing()
+        if new:
+            grid.select_drawing(None)
+        elif selected is None or selected.chart is None:
+            return
+        ChartDialog(self).present(self)
+
+    def _circle_invalid(self, on: bool) -> None:
+        """Circle cells failing data validation (all sheets)."""
+        self.lookup_action("circle-invalid").set_state(GLib.Variant.new_boolean(on))
+        for grid in self._grids.values():
+            grid.circle_invalid = on
+            grid.queue_draw()
+
+    def _selected_drawing(self, pictures_only: bool = False):
+        """(grid, selected drawing) of the shown sheet, or (None, None);
+        pictures_only: charts count as none selected."""
+        grid = self.grid()
+        d = grid.selected_drawing() if grid is not None else None
+        if d is None or (pictures_only and d.image is None):
+            return None, None
+        return grid, d
+
+    def _run(self, build) -> bool:
+        """Execute build() (a command, or None for nothing to do); an
+        OperationError is shown as a toast. True if it ran."""
+        try:
+            command = build()
+        except OperationError as e:
+            self.toast(str(e))
+            return False
+        if command is not None:
+            self.workbook.execute(command)
+        return True
+
+    def _chart_to_sheet(self) -> None:
+        """Move the selected chart to a new chart sheet after this one."""
+        grid, drawing = self._selected_drawing()
+        if drawing is None or drawing.chart is None or not grid.allowed("drawing"):
+            return
+        try:
+            command, sheet = book_ops.chart_to_sheet(self.workbook, grid.sheet, grid.drawing)
+        except OperationError as e:
+            self.toast(str(e))
+            return
+        grid.select_drawing(None)
+        self.workbook.execute(command)
+        self.tab_view.set_selected_page(self._pages[sheet])
+
+    def _chart_to_worksheet(self, name: str) -> None:
+        """Move the shown chart sheet's chart to worksheet `name` at its active
+        cell, removing the chart sheet."""
+        page = self.tab_view.get_selected_page()
+        chart_sheet = self._sheet_of(page) if page is not None else None
+        target = self.workbook.sheet_by_name(name)
+        if chart_sheet is None or chart_sheet.chart is None or target is None:
+            return
+        grid = self._grids[target]
+        r, c = grid.selection.active
+        size = (CHART_WIDTH, CHART_HEIGHT)
+        if not self._run(
+            lambda: book_ops.chart_to_worksheet(self.workbook, chart_sheet, target, r, c, size)
+        ):
+            return
+        self.tab_view.set_selected_page(self._pages[target])
+        grid.select_drawing(len(target.drawings) - 1)
+
+    def _on_drawing_selected(self, grid) -> None:
+        """Enable link actions per the selected picture."""
+        d = grid.selected_drawing()
+        has_link = d is not None and d.link is not None
+        self.lookup_action("drawing-open-link").set_enabled(has_link)
+        self.lookup_action("drawing-remove-link").set_enabled(has_link and grid.allowed("drawing"))
+
+    def _drawing_crop(self) -> None:
+        grid, d = self._selected_drawing(pictures_only=True)
+        if d is None:
+            return
+        dialog = CropDialog(d.crop)
+        dialog.connect("cropped", lambda _d, *crop: grid.crop_drawing(crop))
+        dialog.present(self)
+
+    def _drawing_border(self) -> None:
+        grid, d = self._selected_drawing(pictures_only=True)
+        if d is None:
+            return
+        dialog = PictureBorderDialog(d.border)
+        dialog.connect(
+            "chosen",
+            lambda _d, color, width: grid.set_drawing_border((color, width) if color else None),
+        )
+        dialog.present(self)
+
+    def _drawing_link(self) -> None:
+        if self._selected_drawing(pictures_only=True)[1] is not None:
+            LinkDialog(self, picture=True).present(self)
+
+    def _open_drawing_link(self) -> None:
+        grid, d = self._selected_drawing()
+        if d is not None and d.link is not None:
+            self.open_link(d.link.target, grid.sheet)
+
+    def _drawing_alt_text(self) -> None:
+        grid, drawing = self._selected_drawing()
+        if drawing is None:
+            return
+        dialog = AltTextDialog(drawing.alt_text)
+        present_alert(dialog, self, {"save": lambda: grid.set_drawing_alt_text(dialog.text)})
+
+    def _toggle_lock(self):
+        """Lock (protecting the sheet) or unlock the selection."""
+        grid = self.grid()
+        if grid is None:
+            return
+        locked = protection.is_locked(grid.sheet, *grid.selection.active)
+        grid.execute_command(
+            sheet_ops.set_cell_protection(grid.sheet, grid.selection.range, locked=not locked)
+        )
+
+    def _set_zoom(self, percent: int) -> None:
+        """Zoom all sheets; updates the zoom button."""
+        self._zoom = percent
+        self.lookup_action("zoom").set_state(GLib.Variant.new_string(str(percent)))
+        self.zoom_button.set_label(f"{percent}%")
+        for grid in self._grids.values():
+            grid.set_zoom(percent / 100)
+
+    def _step_zoom(self, step: int) -> None:
+        """Next zoom level up (step > 0) or down."""
+        if step > 0:
+            bigger = [z for z in ZOOM_LEVELS if z > self._zoom]
+            if bigger:
+                self._set_zoom(bigger[0])
+        else:
+            smaller = [z for z in ZOOM_LEVELS if z < self._zoom]
+            if smaller:
+                self._set_zoom(smaller[-1])
+
+    def _sheet_protection_dialog(self):
+        grid = self.grid()
+        if grid is None or not self._finish_edit():
+            return
+        ProtectDialog(self, grid.sheet).present(self)
+        self.update_protection_ui()  # the action state changes only with the model
+
+    def _toggle_workbook_protection(self):
+        if not self._finish_edit():
+            return
+        if self.workbook.protection is None:
+            self.workbook.execute(SetWorkbookProtection(WorkbookProtection()))
+        else:
+            unprotect(self, self.workbook.protection, SetWorkbookProtection(None))
+        self.update_protection_ui()
+
+    def _setup_toolbar_groups(self):
+        """Toolbar group show/collapse actions; in GSettings if the installed
+        schema has the key (not from the build tree or outdated), else per window."""
+        tb = self.toolbar
+        groups = {
+            "show-edit-buttons": tb.edit_group,
+            "show-alignment-buttons": tb.alignment_group,
+            "show-number-buttons": tb.numbers_group,
+            "show-border-buttons": tb.borders_group,
+            "show-data-buttons": tb.data_group,
+            "show-insert-buttons": tb.insert_group,
+            "show-font-buttons": tb.font_group,
+        }
+        settings = app_settings()
+        # hides note icons, tooltips and the selected cell's note
+        key = "hide-active-note"
+        if settings is not None and settings.props.settings_schema.has_key(key):
+            action = settings.create_action(key)
+        else:
+            action = Gio.SimpleAction.new_stateful(key, None, GLib.Variant.new_boolean(False))
+        action.connect("notify::state", lambda *_: self._on_hide_note_changed())
+        self.add_action(action)
+        for key, group in groups.items():
+            if settings is not None and settings.props.settings_schema.has_key(key):
+                self.add_action(settings.create_action(key))
+                settings.bind(key, group, "visible", Gio.SettingsBindFlags.GET)
+            else:
+                action = Gio.SimpleAction.new_stateful(key, None, GLib.Variant.new_boolean(True))
+                action.connect("change-state", self._on_toolbar_group_state, group)
+                self.add_action(action)
+        # collapsed sections show one overview button
+        for section in tb.SECTIONS:
+            key = f"collapse-{section}-buttons"
+            if settings is not None and settings.props.settings_schema.has_key(key):
+                action = settings.create_action(key)
+            else:
+                action = Gio.SimpleAction.new_stateful(key, None, GLib.Variant.new_boolean(False))
+            action.connect(
+                "notify::state",
+                lambda a, _p, s=section: tb.set_collapsed(s, a.get_state().get_boolean()),
+            )
+            self.add_action(action)
+            tb.set_collapsed(section, action.get_state().get_boolean())
+
+    # tooltips of the last-used border button
+    _BORDER_LABELS = {
+        "none": _("No Borders"),
+        "all": _("All Borders"),
+        "outside": _("Outside Borders"),
+        "inside": _("Inside Borders"),
+        "inside-vertical": _("Vertical Inside Borders"),
+        "inside-horizontal": _("Horizontal Inside Borders"),
+        "top": _("Top Border"),
+        "bottom": _("Bottom Border"),
+        "left": _("Left Border"),
+        "right": _("Right Border"),
+        "diagonal-down": _("Diagonal Down Border"),
+        "diagonal-up": _("Diagonal Up Border"),
+        "diagonal-cross": _("Diagonal Cross Borders"),
+    }
+
+    def _go_to_cell(self) -> None:
+        """Ctrl+G: focus the name box to type a cell, range or name; in the name box or the
+        search/replace entry the next match (opens the search when none is active)."""
+        bar = self.formula_bar
+        if bar.search_has_focus() or bar.name_box_has_focus():
+            self.find_step(backwards=False)
+        else:
+            self.formula_bar.focus_name_box()
+
+    def _panes(self) -> list[Gtk.Widget]:
+        """F6 order: sheet, sheet tabs, toolbar, formula bar (Excel: sheet, status bar,
+        ribbon)."""
+        return [self.tab_view, self.sheet_switcher, self.toolbar, self.formula_bar]
+
+    def _cycle_pane(self, step: int) -> None:
+        """F6 / Shift+F6: move the keyboard focus to the next / previous part of the window
+        that can take it. Nothing happens while a cell is edited in the grid or the focus
+        is in a dialog or popover."""
+        focus = self.get_focus()
+        if focus is not None and (
+            focus.get_ancestor(Adw.Dialog) is not None
+            or focus.get_ancestor(Gtk.Popover) is not None
+        ):
+            return
+        grid = self.grid()
+        if grid is not None and grid.editing:
+            return
+        panes = self._panes()
+        current = next(
+            (i for i, pane in enumerate(panes) if focus is not None and focus.is_ancestor(pane)),
+            None,
+        )
+        if current is None:  # focus elsewhere (header bar, nothing): start from the sheet
+            current = 0 if step < 0 else len(panes) - 1
+        for k in range(1, len(panes) + 1):
+            if self._focus_pane(panes[(current + step * k) % len(panes)]):
+                return
+
+    def _focus_pane(self, pane: Gtk.Widget) -> bool:
+        if not pane.is_drawable():
+            return False
+        if pane is self.tab_view:
+            grid = self.grid()
+            if grid is not None:
+                return grid.grab_focus()
+            page = self.tab_view.get_selected_page()
+            return page is not None and page.get_child().child_focus(Gtk.DirectionType.TAB_FORWARD)
+        return pane.child_focus(Gtk.DirectionType.TAB_FORWARD)
+
+    def _apply_borders(self, preset: str) -> None:
+        """Apply a border preset with the chosen line; it becomes the repeat preset."""
+        grid = self.grid()
+        if grid is not None:
+            grid.apply_borders(preset, None if preset == "none" else self._border_spec())
+        if preset in self._BORDER_LABELS and preset != self._last_border:
+            self._last_border = preset
+            button = self.toolbar.last_border_button
+            button.set_icon_name(f"exqui-border-{preset}-symbolic")
+            button.set_tooltip_text(self._BORDER_LABELS[preset])
+
+    def _notes_shown(self) -> bool:
+        action = self.lookup_action("hide-active-note")
+        return action is None or not action.get_state().get_boolean()
+
+    def _on_hide_note_changed(self) -> None:
+        show = self._notes_shown()
+        for grid in self._grids.values():
+            grid.show_notes = show
+            grid.queue_draw()
+
+    @staticmethod
+    def _on_toolbar_group_state(action, value, group):
+        action.set_state(value)
+        group.set_visible(value.get_boolean())
+
+    def _hide_lines(self, axis: Axis, hide: bool):
+        grid = self.grid()
+        if grid is not None:
+            grid.hide_lines(axis, hide)  # refusals are shown by the grid
+
+    def _toggle_merge(self):
+        grid = self.grid()
+        if grid is None:
+            return
+        if grid.selection.range.is_cell and not grid.sheet.merge_at(*grid.selection.active):
+            self.toast(_("Select several cells to merge them"))
+            return
+        if grid.toggle_merge():
+            self.toast(_("Merged cells keep only the top-left value (Ctrl+Z to undo)"))
+
+    def _insert_or_delete_lines(self, insert: bool):
+        grid = self.grid()
+        if grid is None:
+            return
+        mode = grid.selection.mode
+        if mode == "cols":
+            grid.insert_lines(Axis.COL, after=False) if insert else grid.delete_lines(Axis.COL)
+        elif mode == "rows":
+            grid.insert_lines(Axis.ROW, after=False) if insert else grid.delete_lines(Axis.ROW)
+        else:
+            self.toast(_("Select whole rows or columns to insert or delete them"))
+
+    def _undo(self):
+        grid = self.grid()
+        if grid is not None and grid.editing:
+            grid.cancel_edit()
+        if not self.workbook.undo():
+            self.toast(_("Nothing to undo"))
+
+    def _redo(self):
+        grid = self.grid()
+        if grid is not None and grid.editing:
+            grid.cancel_edit()
+        self.workbook.redo()
+
+    # ---------------------------------------------------------- workbook
+
+    def set_workbook(
+        self,
+        workbook: Workbook,
+        file: Gio.File | None,
+        title_hint: str | None = None,
+        origin: Gio.File | None = None,
+        csv_format=None,
+        etag: str | None = None,
+    ):
+        """Show workbook saved in file (etag: as read). origin: file imported
+        from; csv_format: file is a CSV file of the first sheet."""
+        self.workbook = workbook
+        self.file = file
+        self._etag = etag
+        self.title_hint = title_hint
+        self.csv_format = csv_format
+        self.csv_sheet = workbook.sheets[0] if csv_format is not None else None
+        self._csv_accepted = ()
+        self._syncing = True
+        try:
+            for sheet, page in list(self._pages.items()):
+                self._grids.pop(sheet).detach()
+                self.tab_view.close_page(page)
+            self._pages.clear()
+        finally:
+            self._syncing = False
+        self._workbook_signals.set_target(workbook)
+        self._history_signals.set_target(workbook.history)
+        self._history_bindings.set_source(workbook.history)
+        self._sync_tabs()
+        self.tab_view.set_selected_page(self._pages[workbook.visible_sheets()[0]])
+        self._update_title()
+        source = file or origin
+        self._start_links(source.get_path() if source is not None else None)
+        self._pivot_refresher.set_workbook(workbook)
+        self._update_cell_ui()
+
+    def is_pristine(self) -> bool:
+        wb = self.workbook
+        return (
+            self.file is None
+            and not wb.history.can_undo
+            and not wb.history.can_redo
+            and len(wb.sheets) == 1
+            and not wb.sheets[0].cells
+        )
+
+    def _release(self) -> None:
+        """Drop what ties this closing window to process-wide state
+        (StyleManager, clipboard) and the workbook to the window; background
+        results arriving later check `_closed`."""
+        if self._closed:
+            return
+        self._closed = True
+        self._grid_signals.set_target(None)
+        self._pivot_refresher.stop()
+        for grid in self._grids.values():
+            grid.detach()
+        self._workbook_signals.set_target(None)
+        self._history_signals.set_target(None)
+        self._history_bindings.set_source(None)
+        state = GridView.clipboard_state
+        if state is not None and state.sheet in self.workbook.sheets:
+            GridView.clipboard_state = None
+
+    def _on_workbook_changed(self, cs: ChangeSet):
+        self._pivot_refresher.changed(cs)
+        if cs.structure:
+            self._sync_tabs()
+        if self.links_banner.get_revealed():
+            if not external.has_external_refs(self.workbook):
+                self.links_banner.set_revealed(False)  # no links left (e.g. undone)
+        elif any("]" in sheet.raw(r, c) for sheet, r, c in cs.cells):
+            self._update_links_banner(new_only=True)  # a formula may name another workbook
+        for grid in self._grids.values():
+            grid.on_model_changed(cs)
+        for chart_view in self._chart_views.values():
+            chart_view.refresh()
+        if self._search_active():
+            self._update_search(select=False)
+        self._update_cell_ui()
+
+    @property
+    def local_path(self) -> str | None:
+        """Local path of `file` (None: untitled, or a location without one)."""
+        return self.file.get_path() if self.file is not None else None
+
+    def _update_title(self):
+        """Window title and Save tooltip: file name, folder, modified mark."""
+        hist = self.workbook.history
+        if self.file is not None:
+            title = gfile.basename(self.file)
+            subtitle = gfile.folder(self.file)
+            home = os.path.expanduser("~")
+            if subtitle == home or subtitle.startswith(home + os.sep):
+                subtitle = "~" + subtitle[len(home) :]
+        else:
+            title = self.title_hint or _("Untitled Workbook")
+            subtitle = ""
+        if hist.modified:
+            title = "• " + title
+        self.set_title(_("{title} – Exqui").format(title=title))
+        where = f" ({subtitle})" if subtitle else ""
+        self.save_button.set_tooltip_text(
+            _("Save {title}{where} (Ctrl+S)").format(title=title, where=where)
+        )
+
+    # -------------------------------------------------------------- tabs
+
+    def grid(self) -> GridView | None:
+        """The grid of the shown sheet (None for chart sheets)."""
+        sheet = self._sheet_of(self.tab_view.get_selected_page())
+        return self._grids.get(sheet) if sheet is not None else None
+
+    def current_sheet(self) -> Sheet | None:
+        return self._sheet_of(self.tab_view.get_selected_page())
+
+    @staticmethod
+    def _tab_icon(sheet: Sheet):
+        if sheet.protection:
+            return Gio.ThemedIcon.new("exqui-lock-symbolic")
+        if sheet.chart is not None:
+            return Gio.ThemedIcon.new("exqui-chart-symbolic")
+        return None
+
+    def _sheet_of(self, page: Adw.TabPage | None) -> Sheet | None:
+        for sheet, p in self._pages.items():
+            if p is page:
+                return sheet
+        return None
+
+    def _pivot_dialog(self) -> None:
+        """Edit the pivot table at the active cell, else create one from the
+        selection (or the data around the active cell)."""
+        grid = self.grid()
+        if grid is None or not self._finish_edit():
+            return
+        pivot = pivots.at(grid.sheet, *grid.selection.active)
+        PivotDialog(self, pivot).present(self)
+
+    def refresh_pivots(self) -> None:
+        """Recompute all pivot tables now (after their definitions changed)."""
+        self._pivot_refresher.refresh_now()
+
+    def _pivot_problems(self, names: list[str]) -> None:
+        self.toast(
+            ngettext(
+                "Pivot table “{names}” was not updated: other cells are in the way or its "
+                "source cannot be read",
+                "Pivot tables {names} were not updated: other cells are in the way or their "
+                "sources cannot be read",
+                len(names),
+            ).format(names="“" + "”, “".join(names) + "”" if len(names) > 1 else names[0])
+        )
+
+    def select_sheet(self, sheet: Sheet) -> None:
+        """Show the sheet's tab (it must be visible)."""
+        self.tab_view.set_selected_page(self._pages[sheet])
+
+    def _show_range(self, sheet: Sheet, rng: Range) -> None:
+        """Switch to the sheet, select rng there and focus the grid."""
+        self.tab_view.set_selected_page(self._pages[sheet])
+        grid = self._grids.get(sheet)
+        if grid is not None:  # None for chart sheets
+            grid.select_range(rng)
+            grid.grab_focus()
+
+    def _sync_tabs(self):
+        self._syncing = True
+        try:
+            # hidden sheets have no tab
+            sheets = self.workbook.visible_sheets()
+            for sheet in [s for s in self._pages if s not in sheets]:
+                grid = self._grids.pop(sheet, None)
+                if grid is not None:
+                    grid.detach()
+                self._chart_views.pop(sheet, None)
+                self.tab_view.close_page(self._pages.pop(sheet))
+            for i, sheet in enumerate(sheets):
+                page = self._pages.get(sheet)
+                if page is None and sheet.chart is not None:
+                    chart_view = ChartSheetView()
+                    chart_view.bind(self.workbook, sheet, self.locale)
+                    page = self.tab_view.insert(chart_view, i)
+                    page.set_icon(self._tab_icon(sheet))
+                    self._pages[sheet] = page
+                    self._chart_views[sheet] = chart_view
+                elif page is None:
+                    view = SheetView()
+                    grid = view.grid
+                    grid.bind(self.workbook, sheet, self.locale)
+                    grid.set_zoom(self._zoom / 100)
+                    grid.show_notes = self._notes_shown()
+                    circle = self.lookup_action("circle-invalid")  # None while starting
+                    grid.circle_invalid = circle is not None and circle.get_state().get_boolean()
+                    page = self.tab_view.insert(view, i)
+                    self._pages[sheet] = page
+                    self._grids[sheet] = grid
+                elif self.tab_view.get_page_position(page) != i:
+                    self.tab_view.reorder_page(page, i)
+                page.set_title(sheet.name)
+        finally:
+            self._syncing = False
+        # pages inserted while syncing may be selected before they are known
+        self._grid_signals.set_target(self.grid())
+        self._update_hidden_sheets()
+
+    @Gtk.Template.Callback()
+    def on_page_selected(self, *_):
+        self._grid_signals.set_target(self.grid())
+        if self._syncing:
+            return
+        grid = self.grid()
+        if grid is not None and not self._jumping_to_match:
+            grid.grab_focus()
+        self._update_cell_ui()
+
+    @Gtk.Template.Callback()
+    def on_close_page(self, view, page):
+        if self._syncing:
+            view.close_page_finish(page, True)
+            return Gdk.EVENT_STOP
+        view.close_page_finish(page, False)
+        self._delete_sheet(self._sheet_of(page))
+        return Gdk.EVENT_STOP
+
+    @Gtk.Template.Callback()
+    def on_page_reordered(self, view, page, position):
+        if self._syncing:
+            return
+        sheet = self._sheet_of(page)
+        if sheet is None:
+            return
+        if not self._run(lambda: book_ops.move_sheet_to_tab(self.workbook, sheet, position)):
+            GLib.idle_add(self._sync_tabs)  # back to the old order
+
+    @Gtk.Template.Callback()
+    def on_setup_menu(self, _view, page):
+        if page is not None:
+            self._menu_page = page
+
+    def _update_hidden_sheets(self):
+        self.sheet_switcher.set_hidden_sheets([s.name for s in self.workbook.sheets if s.hidden])
+
+    def _menu_sheet(self) -> Sheet | None:
+        page = self._menu_page or self.tab_view.get_selected_page()
+        return self._sheet_of(page) if page is not None else None
+
+    @Gtk.Template.Callback()
+    def on_create_tab(self, _overview) -> Adw.TabPage:
+        """New sheet from the tab overview's button (it shows the page)."""
+        self.add_sheet()
+        return self.tab_view.get_selected_page()
+
+    def add_sheet(self):
+        grid = self.grid()
+        if grid is not None and grid.editing and not grid.commit_edit():
+            return
+        sheet = Sheet(self.workbook.unique_sheet_name())
+        index = (
+            self.workbook.sheets.index(grid.sheet) + 1
+            if grid is not None
+            else len(self.workbook.sheets)
+        )
+        self.workbook.execute(AddSheet(sheet, index))
+        self.tab_view.set_selected_page(self._pages[sheet])
+
+    def _delete_sheet(self, sheet: Sheet | None):
+        self._menu_page = None
+        if sheet is None:
+            return
+        if not self._run(lambda: book_ops.delete_sheet(self.workbook, sheet)):
+            return
+        self.toast(_("Deleted sheet “{name}” (Ctrl+Z to undo)").format(name=sheet.name))
+
+    def _hide_sheet(self):
+        sheet = self._menu_sheet()
+        self._menu_page = None
+        if sheet is None:
+            return
+        self._run(lambda: book_ops.hide_sheet(self.workbook, sheet))
+
+    def _show_sheet(self, name: str):
+        sheet = self.workbook.sheet_by_name(name)
+        if sheet is not None and sheet.hidden:
+            self.workbook.execute(HideSheet(sheet, False))
+            self.tab_view.set_selected_page(self._pages[sheet])
+
+    def _rename_sheet_dialog(self):
+        sheet = self._menu_sheet()
+        self._menu_page = None
+        if sheet is None:
+            return
+        dialog = RenameDialog(sheet.name)
+
+        def rename():
+            name = dialog.name
+            if not name or name == sheet.name:
+                return
+            problem = self.workbook.sheet_name_problem(name, sheet)
+            if problem is not None:
+                self.toast(problem)
+                return
+            self.workbook.execute(RenameSheet(sheet, name))
+
+        present_alert(dialog, self, {"rename": rename})
+        dialog.entry.grab_focus()
+
+    # ------------------------------------------------ formula bar & co.
+
+    # toolbar font/colour controls (signals of the Toolbar, see window.blp)
+    @Gtk.Template.Callback()
+    def on_font_family(self, _toolbar):
+        self._on_font_family(self.font_button, None)
+
+    @Gtk.Template.Callback()
+    def on_font_size(self, _toolbar):
+        self._on_font_size(self.font_size)
+
+    @Gtk.Template.Callback()
+    def on_color(self, _toolbar, attr: str):
+        self._on_color(self.bg_color if attr == "bg" else self.fg_color, None, attr)
+
+    @Gtk.Template.Callback()
+    def on_close_request(self, window):
+        return self._on_close_request(window)
+
+    @Gtk.Template.Callback()
+    def on_cell_type(self, _button, kind: str):
+        self._on_cell_type(kind)
+
+    def _on_grid_selection(self, _grid):
+        self._update_cell_ui()
+
+    def _on_grid_edit(self, _grid, text):
+        self.formula_bar.set_formula_text(text)
+
+    def _update_cell_ui(self):
+        grid = self.grid()
+        if grid is None:
+            self._clear_cell_ui()
+            self.update_protection_ui()  # e.g. workbook structure on chart sheets
+            return
+        self._updating_ui = True
+        try:
+            r, c = grid.selection.active
+            sheet = grid.sheet
+            self.lookup_action("filter").set_state(GLib.Variant.new_boolean(grid.filter_shown()))
+            name = self._name_for_selection(grid)
+            frozen, merged = grid.frozen_and_merged()
+            self.lookup_action("freeze").set_state(GLib.Variant.new_boolean(frozen))
+            self.lookup_action("merge").set_state(GLib.Variant.new_boolean(merged))
+            # a spilled value shows its formula, dimmed and read-only
+            anchor = sheet.spilled.get((r, c)) if not sheet.raw(r, c) else None
+            self._spilled_formula = anchor is not None
+            r, c = anchor or (r, c)
+            text = None if grid.editing else edit_text(sheet.cell(r, c), self.locale)
+            r, c = grid.selection.active
+            style = sheet.style(r, c)
+            self.formula_bar.show_cell(
+                name or grid.active_cell_name(),
+                name is not None,
+                text,
+                self._spilled_formula,
+                cell_type(style.number_format, self.locale),
+            )
+            for attr in TOGGLED_STYLES:
+                self.lookup_action(attr).set_state(GLib.Variant.new_boolean(getattr(style, attr)))
+            self.lookup_action("align").set_state(GLib.Variant.new_string(style.align))
+            self.lookup_action("valign").set_state(GLib.Variant.new_string(style.valign))
+            self.toolbar.show_valign(style.valign)
+            base = self._base_font(grid)
+            desc = Pango.FontDescription.from_string(style.font or base.get_family())
+            self.font_button.set_font_desc(desc)
+            self.font_size.set_value(style.font_size or base.get_size() / Pango.SCALE)
+            # unset (None): plain icon instead of a colour blob
+            self.bg_color.set_rgba(self._rgba(style.bg))
+            self.fg_color.set_rgba(self._rgba(style.fg))
+            self._update_status()
+            self._update_toolbar_overviews(
+                style, frozen, merged, grid.filter_shown(), protection.is_locked(sheet, r, c)
+            )
+            self.formula_bar.show_lock(protection.blocks_editing(sheet, r, c))
+            self.toolbar.hide_note_button.set_visible(any(s.notes for s in self.workbook.sheets))
+            self.update_protection_ui()
+        finally:
+            self._updating_ui = False
+
+    _ALIGN_ICONS = {
+        "left": "format-justify-left-symbolic",
+        "center": "format-justify-center-symbolic",
+        "right": "format-justify-right-symbolic",
+        "justify": "format-justify-fill-symbolic",
+    }
+
+    def _clear_cell_ui(self) -> None:
+        """Blank the cell UI (chart sheets)."""
+        self._updating_ui = True
+        try:
+            self.formula_bar.clear()
+            self.selection_indicator.show_text("")
+        finally:
+            self._updating_ui = False
+
+    def _update_toolbar_overviews(
+        self, style, frozen: bool, merged: bool, filtered: bool, locked: bool
+    ) -> None:
+        """Show the active cell's settings in collapsed toolbar sections."""
+        tb = self.toolbar
+
+        def icon(name: str) -> tuple[str, str]:
+            return ("icon", name)
+
+        text_style = [
+            icon(f"format-text-{attr}-symbolic") for attr in TEXT_STYLES if getattr(style, attr)
+        ]
+        tb.show_overview("edit", text_style, "format-text-bold-symbolic")
+        alignment = []
+        if style.align in self._ALIGN_ICONS:
+            alignment.append(icon(self._ALIGN_ICONS[style.align]))
+        if style.valign != "center":
+            alignment.append(icon(f"exqui-valign-{style.valign}-symbolic"))
+        if style.wrap:
+            alignment.append(icon("exqui-wrap-text-symbolic"))
+        tb.show_overview("alignment", alignment, "format-justify-left-symbolic")
+        cells = [
+            icon(name)
+            for name, on in (
+                ("exqui-freeze-panes-symbolic", frozen),
+                ("exqui-merge-cells-symbolic", merged),
+                ("exqui-lock-symbolic", locked),
+            )
+            if on
+        ]
+        tb.show_overview("border", cells, tb.last_border_button.get_icon_name())
+        tb.show_overview(
+            "data", [icon("exqui-filter-symbolic")] if filtered else [], "exqui-table-symbolic"
+        )
+        tb.show_overview("insert", [], "exqui-chart-symbolic")
+        tb.show_overview("number", [], "exqui-decimals-more-symbolic")
+        # font, size, then both colour buttons as when expanded
+        family = self.font_button.get_font_desc().get_family() or ""
+        size = format_general(self.font_size.get_value())
+        colors = [("color", button.content()) for button in (tb.bg_color, tb.fg_color)]
+        tb.show_overview("font", [("text", f"{family} {size}".strip()), *colors], "")
+
+    def _update_status(self) -> None:
+        """Search or filter status, else the selection statistics."""
+        grid = self.grid()
+        text = self._search_status or (grid.filter_status() if grid else "")
+        stats = None if text or grid is None else grid.selection_stats()
+        if stats is None:
+            self.selection_indicator.show_text(text)
+        else:
+            self.selection_indicator.show_stats(stats)
+
+    # ------------------------------------------- adaptive layout & search
+
+    @Gtk.Template.Callback()
+    def on_narrow(self, *_args):
+        self._narrow = True
+        self.lookup_action("print-from-menu").set_enabled(True)
+        self._update_toolbar_visibility()
+
+    @Gtk.Template.Callback()
+    def on_wide(self, *_args):
+        self._narrow = False
+        self.lookup_action("print-from-menu").set_enabled(False)
+        self._update_toolbar_visibility()
+
+    def _update_toolbar_visibility(self):
+        """Narrow: replace row hides the toolbar, search hides the name box (fits 360x294)."""
+        replacing = self.lookup_action("search-replace").get_state().get_boolean()
+        self.formula_bar.set_reference_visible(not (self._narrow and self._search_active()))
+        self.toolbar.set_visible(not (self._narrow and replacing))
+
+    @Gtk.Template.Callback()
+    def on_search_changed(self, _bar):
+        self._update_search(select=True)
+
+    @Gtk.Template.Callback()
+    def on_search_next(self, _bar):
+        self.find_step(backwards=False)
+
+    @Gtk.Template.Callback()
+    def on_search_previous(self, _bar):
+        self.find_step(backwards=True)
+
+    @Gtk.Template.Callback()
+    def on_search_stop(self, _bar):
+        self.set_search(False)
+
+    @Gtk.Template.Callback()
+    def on_replace_activate(self, _bar):
+        self.replace_one()
+
+    def _focus_grid(self):
+        grid = self.grid()
+        if grid is not None and not grid.editing:
+            grid.grab_focus()
+
+    # ------------------------------------------- name box & formula bar
+
+    @Gtk.Template.Callback()
+    def on_name_box(self, _bar, text: str):
+        """Text typed into the name box: a range, a name or a table to go to, or a new name
+        for the selection."""
+        grid = self.grid()
+        if grid is None:
+            return
+        text = text.strip()
+        try:
+            rng = Range.parse(text)
+        except ValueError:
+            rng = None
+        qualified = names.parse_qualified(self.workbook, text) if rng is None else None
+        if rng is not None:
+            grid.select_range(rng)
+            grid.grab_focus()
+        elif qualified is not None:
+            self._goto_or_define_sheet_name(grid, *qualified)
+        elif names.lookup(self.workbook, grid.sheet, text) is not None:
+            self.goto_name(text)
+        elif (found := tables.find(self.workbook, text))[1] is not None:
+            sheet, table = found
+            self._show_range(sheet, table.data)
+        elif is_valid_name(text):
+            # a new name is defined for the selection
+            target = target_for_range(grid.sheet.name, grid.selection.range)
+            self.workbook.execute(SetName(text, target))
+            self.toast(
+                _("Defined name “{name}” for {target}").format(
+                    name=text, target=to_formula(target, self.locale)[1:]
+                )
+            )
+            grid.grab_focus()
+        else:
+            self.toast(_("“{text}” is neither a cell reference nor a valid name").format(text=text))
+
+    def _goto_or_define_sheet_name(self, grid, sheet, name: str) -> None:
+        """Go to sheet's local name, or define it (sheet scope) for the selection."""
+        defined = sheet.names.get(name.casefold())
+        if defined is not None:
+            self.goto_name(defined.name, defined)
+            return
+        target = target_for_range(grid.sheet.name, grid.selection.range)
+        self.workbook.execute(SetName(name, target, scope=sheet))
+        self.toast(
+            _("Defined name “{name}” of sheet “{sheet}” for {target}").format(
+                name=name, sheet=sheet.name, target=to_formula(target, self.locale)[1:]
+            )
+        )
+        grid.grab_focus()
+
+    def _toggle_filter(self) -> None:
+        grid = self.grid()
+        if grid is not None:
+            grid.toggle_filter()
+            self._update_cell_ui()
+
+    def _sort(self, descending: bool) -> None:
+        grid = self.grid()
+        if grid is not None:
+            grid.sort_by_column(grid.selection.active[1], descending)
+
+    def _create_table(self) -> None:
+        self._table_dialog(create=True)
+
+    def _table_options(self) -> None:
+        self._table_dialog(create=False)
+
+    def _table_dialog(self, create: bool) -> None:
+        """Options of the table at the active cell; outside tables, with
+        `create`, the dialog creating one."""
+        grid = self.grid()
+        if grid is None or not self._finish_edit():
+            return
+        table = tables.table_at(grid.sheet, *grid.selection.active)
+        if table is not None:
+            TableOptionsDialog(self, table).present(self)
+        elif create:
+            TableDialog(self).present(self)
+
+    def _open_active_link(self) -> None:
+        grid = self.grid()
+        if grid is None:
+            return
+        link = links.link_at(self.workbook, grid.sheet, *grid.selection.active)
+        if link is not None:
+            self.open_link(link.target, grid.sheet)
+
+    def open_link(self, target: str, sheet) -> None:
+        """Go to an internal "#" target, or open web/e-mail links externally;
+        other schemes are refused."""
+        if target.startswith("#"):
+            try:
+                to_sheet, rng = links.resolve(self.workbook, sheet, target)
+            except ValueError as e:
+                self.toast(str(e))
+                return
+            if to_sheet.hidden:
+                self.toast(
+                    _("The link points to the hidden sheet “{name}”").format(name=to_sheet.name)
+                )
+                return
+            self._show_range(to_sheet, rng)
+            return
+        if not links.opens_externally(target):
+            self.toast(_("Only web and e-mail links are opened – this link is kept as it is"))
+            return
+        self.launch_uri(target)
+
+    def launch_uri(self, uri: str) -> None:
+        """Open a URI in another app; the only launch point, so tests can stub it."""
+        launcher = Gtk.UriLauncher.new(uri)
+        launcher.launch(self, None, self._on_link_launched)
+
+    def _on_link_launched(self, launcher, result):
+        try:
+            launcher.launch_finish(result)
+        except GLib.Error as e:
+            if not e.matches(Gio.io_error_quark(), Gio.IOErrorEnum.CANCELLED):
+                self.toast(_("Could not open the link: {error}").format(error=e.message))
+
+    def goto_name(self, name: str, defined=None):
+        """Select a defined name's range (switching sheets); looked up from the
+        current sheet unless `defined` is given."""
+        grid = self.grid()
+        if defined is None:
+            defined = names.lookup(self.workbook, grid.sheet if grid else None, name)
+        r, c = grid.selection.active if grid is not None else (0, 0)
+        found = names.name_range(self.workbook, defined, r, c) if defined else None
+        if found is None:
+            self.toast(_("“{name}” does not refer to a range").format(name=name))
+            return
+        sheet, rng = found
+        if sheet.hidden:
+            self.toast(
+                _("“{name}” is on the hidden sheet “{sheet}”").format(name=name, sheet=sheet.name)
+            )
+            return
+        self._show_range(sheet, rng)
+
+    def _name_for_selection(self, grid) -> str | None:
+        """A name (seen from this sheet) of exactly the selected range."""
+        r, c = grid.selection.active
+        return names.name_for_range(self.workbook, grid.sheet, grid.selection.range, r, c)
+
+    @Gtk.Template.Callback()
+    def on_formula_edited(self, _bar, text: str):
+        if self._updating_ui:
+            return
+        grid = self.grid()
+        if grid is not None and grid.editing:
+            grid.set_editor_text(text)
+
+    @Gtk.Template.Callback()
+    def on_formula_confirmed(self, _bar, text: str, move: bool):
+        """Enter (to the next row) or Ctrl+Enter (stay) in the formula entry."""
+        grid = self.grid()
+        if grid is None:
+            return
+        if grid.editing:
+            grid.set_editor_text(text)
+            grid.commit_edit(move=(1, 0) if move else None)
+            return
+        r, c = grid.selection.active
+        if grid.set_cell_text(r, c, text, on_accepted=grid.grab_focus):
+            grid.grab_focus()
+
+    @Gtk.Template.Callback()
+    def on_edit_cancelled(self, _bar):
+        grid = self.grid()
+        if grid is not None:
+            grid.cancel_edit()
+            grid.grab_focus()
+        self._update_cell_ui()
+
+    def toast(self, message: str):
+        self.toast_overlay.add_toast(Adw.Toast(title=GLib.markup_escape_text(message), timeout=4))

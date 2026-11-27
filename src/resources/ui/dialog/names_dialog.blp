@@ -1,0 +1,107 @@
+using Gtk 4.0;
+using Adw 1;
+// workbook/sheet names: ranges, constants, formulas (see core.names)
+template $ExquiNamesDialog: Adw.Dialog {
+  closed => $on_closed();
+  focus-widget: name_row;
+  title: _("Names");
+  content-width: 500;
+  content-height: 600;
+  // fits inside the smallest window (360x294)
+  width-request: 320;
+  height-request: 260;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup edit_group {
+        title: _("New Name");
+        description: _(
+          "A range, a constant or a formula. Relative references are relative to the active cell and move with the cell using the name"
+        );
+
+        Adw.EntryRow name_row {
+          title: _("Name");
+          changed => $on_changed();
+          entry-activated => $on_define();
+        }
+
+        Adw.EntryRow ref_row {
+          title: _("Refers To");
+          changed => $on_changed();
+          entry-activated => $on_define();
+        }
+
+        Adw.EntryRow comment_row {
+          title: _("Comment");
+          entry-activated => $on_define();
+        }
+
+        Adw.ComboRow scope_row {
+          title: _("Scope");
+          subtitle: _("Where the name can be used without a sheet");
+          notify::selected => $on_changed();
+        }
+
+        // non-row children go below the rows
+        Box {
+          halign: center;
+          spacing: 12;
+          margin-top: 12;
+
+          Button cancel_edit_button {
+            label: _("_Cancel");
+            use-underline: true;
+            visible: false;
+            clicked => $on_cancel_edit();
+
+            styles [
+              "pill",
+            ]
+          }
+
+          Button add_button {
+            label: _("_Add Name");
+            use-underline: true;
+            sensitive: false;
+            clicked => $on_define();
+
+            styles [
+              "pill",
+              "suggested-action",
+            ]
+          }
+        }
+      }
+
+      // shown when names exist
+      Adw.PreferencesGroup list_group {
+        title: _("Defined Names");
+        description: _("Usable in formulas instead of references or values, for example =SUM(Sales)*Rate");
+
+        ListBox names_list {
+          selection-mode: none;
+
+          styles [
+            "boxed-list",
+          ]
+        }
+      }
+
+      // shown instead of the list while there are no names
+      Adw.PreferencesGroup empty_group {
+        Adw.StatusPage status_page {
+          icon-name: "user-bookmarks-symbolic";
+          title: _("No Names");
+          description: _("Add a name above, or select cells and type a new name into the cell reference field");
+
+          styles [
+            "compact",
+          ]
+        }
+      }
+    };
+  };
+}

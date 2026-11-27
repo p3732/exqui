@@ -1,0 +1,24 @@
+using Gtk 4.0;
+using Adw 1;
+// unreadable linked workbooks, openable via file chooser
+template $ExquiExternalLinksDialog: Adw.AlertDialog {
+  heading: _("Open Linked Workbooks?");
+  body: _(
+    "Exqui can only read files you choose. Open these workbooks to read their current values; otherwise their values stay as last read."
+  );
+  default-response: "open";
+  close-response: "cancel";
+
+  responses [
+    cancel: _("_Cancel"),
+    open: _("_Open All") suggested,
+  ]
+
+  extra-child: ListBox files_list {
+    selection-mode: none;
+
+    styles [
+      "boxed-list",
+    ]
+  };
+}

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.p3732.exqui</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Exqui</name>
+  <summary>Edit spreadsheets</summary>
+  <description>
+    <p>Exqui is a simple spreadsheet editor: enter values and formulas, format cells and work with several sheets.</p>
+    <ul>
+      <li>About 80 common functions such as SUM, IF, VLOOKUP and DATE</li>
+      <li>Automatic recalculation, undo and redo</li>
+      <li>Copy and paste, fill handle, inserting and deleting rows and columns</li>
+      <li>Native workbook format plus CSV import and export</li>
+    </ul>
+  </description>
+  <url type="homepage">https://github.com/p3732/exqui/</url>
+  <developer id="io.github.p3732">
+    <name>The Exqui Developers</name>
+  </developer>
+  <launchable type="desktop-id">io.github.p3732.exqui.desktop</launchable>
+  <content_rating type="oars-1.1" />
+  <releases>
+    <release version="0.1.0" date="2026-11-26" />
+  </releases>
+</component>

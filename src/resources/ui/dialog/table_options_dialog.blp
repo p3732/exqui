@@ -1,0 +1,84 @@
+using Gtk 4.0;
+using Adw 1;
+// options of the table at the active cell
+template $ExquiTableOptionsDialog: Adw.Dialog {
+  title: _("Table Options");
+  content-width: 420;
+  // fits inside the smallest window (360x294)
+  width-request: 320;
+  default-widget: apply_button;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {
+      show-start-title-buttons: false;
+      show-end-title-buttons: false;
+
+      title-widget: Adw.WindowTitle window_title {};
+
+      [start]
+      Button {
+        label: _("_Cancel");
+        use-underline: true;
+        clicked => $on_cancel();
+      }
+
+      [end]
+      Button apply_button {
+        label: _("_Apply");
+        use-underline: true;
+        clicked => $on_apply();
+
+        styles [
+          "suggested-action",
+        ]
+      }
+    }
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup group {
+        Adw.EntryRow name_row {
+          title: _("Table Name");
+          changed => $on_changed();
+          entry-activated => $on_apply();
+        }
+
+        Adw.SwitchRow header_switch {
+          title: _("Header Row");
+        }
+
+        Adw.SwitchRow totals_switch {
+          title: _("Totals Row");
+        }
+
+        Adw.SwitchRow banded_switch {
+          title: _("Banded Rows");
+        }
+
+        // table_styles.PRESETS, filled in Python
+        Adw.ComboRow style_row {
+          title: _("Style");
+
+          styles [
+            "property",
+          ]
+        }
+      }
+
+      Adw.PreferencesGroup {
+        description: _("Structured references to the table become normal cell references");
+
+        Button {
+          label: _("Con_vert to Range");
+          use-underline: true;
+          halign: center;
+          clicked => $on_convert();
+
+          styles [
+            "pill",
+          ]
+        }
+      }
+    };
+  };
+}

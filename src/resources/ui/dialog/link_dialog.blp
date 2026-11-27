@@ -1,0 +1,60 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $ExquiLinkDialog: Adw.Dialog {
+  title: _("Link");
+  content-width: 440;
+  // fits inside the smallest window (360x294)
+  width-request: 320;
+  default-widget: apply_button;
+  focus-widget: address_row;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {
+      show-start-title-buttons: false;
+      show-end-title-buttons: false;
+
+      title-widget: Adw.WindowTitle window_title {};
+
+      [start]
+      Button {
+        label: _("_Cancel");
+        use-underline: true;
+        clicked => $on_cancel();
+      }
+
+      [end]
+      Button apply_button {
+        label: _("_Apply");
+        use-underline: true;
+        sensitive: false;
+        clicked => $on_apply();
+
+        styles [
+          "suggested-action",
+        ]
+      }
+    }
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup group {
+        Adw.EntryRow address_row {
+          title: _("Address");
+          changed => $on_changed();
+          entry-activated => $on_apply();
+        }
+
+        Adw.EntryRow text_row {
+          title: _("Text to Display");
+          entry-activated => $on_apply();
+        }
+
+        Adw.EntryRow tooltip_row {
+          title: _("Tooltip (Optional)");
+          entry-activated => $on_apply();
+        }
+      }
+    };
+  };
+}

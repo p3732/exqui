@@ -1,0 +1,76 @@
+"""Information functions: ISBLANK, ISNUMBER, ISERROR, N, T, ISEVEN, ..."""
+
+import math
+
+from ...model.values import NA, CellError, FormulaError, is_number
+from ..evaluator import broadcast, evaluate_node, is_multi, scalar
+from ._registry import fn, num, value
+
+
+def _test(ctx, node, predicate):
+    """IS* predicate on a lazy argument; errors (also raised ones, 1/0) are
+    tested, not propagated. Element-wise in array context."""
+    try:
+        v = evaluate_node(node, ctx)
+    except FormulaError as e:
+        return predicate(e.error)
+    if ctx.array and is_multi(v):
+        return broadcast(predicate, [v], ctx, propagate_errors=False)
+    try:
+        return predicate(scalar(v, ctx))
+    except FormulaError as e:
+        return predicate(e.error)
+
+
+@fn("ISBLANK", 1, 1, lazy=True)
+def _isblank(ctx, x):
+    return _test(ctx, x, lambda v: v is None)
+
+
+@fn("ISNUMBER", 1, 1, lazy=True)
+def _isnumber(ctx, x):
+    return _test(ctx, x, is_number)
+
+
+@fn("ISTEXT", 1, 1, lazy=True)
+def _istext(ctx, x):
+    return _test(ctx, x, lambda v: isinstance(v, str))
+
+
+@fn("ISLOGICAL", 1, 1, lazy=True)
+def _islogical(ctx, x):
+    return _test(ctx, x, lambda v: isinstance(v, bool))
+
+
+@fn("ISERROR", 1, 1, lazy=True)
+def _iserror(ctx, x):
+    return _test(ctx, x, lambda v: isinstance(v, CellError))
+
+
+@fn("ISNA", 1, 1, lazy=True)
+def _isna(ctx, x):
+    return _test(ctx, x, lambda v: v is NA)
+
+
+@fn("N", 1, 1)
+def _n(ctx, v):
+    v = value(ctx, v)
+    if isinstance(v, bool):
+        return 1.0 if v else 0.0
+    return float(v) if is_number(v) else 0.0
+
+
+@fn("T", 1, 1)
+def _t(ctx, v):
+    v = value(ctx, v)
+    return v if isinstance(v, str) else ""
+
+
+@fn("ISEVEN", 1, 1)
+def _iseven(ctx, x):
+    return math.trunc(num(ctx, x)) % 2 == 0
+
+
+@fn("ISODD", 1, 1)
+def _isodd(ctx, x):
+    return math.trunc(num(ctx, x)) % 2 == 1

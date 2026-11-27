@@ -1,0 +1,139 @@
+using Gtk 4.0;
+using Adw 1;
+// chart dialog series: name, values, categories, colour
+template $ExquiChartSeriesRow: Adw.ExpanderRow {
+  use-markup: false;
+
+  Adw.EntryRow name_row {
+    title: _("_Name (text, or =cell)");
+    use-underline: true;
+    changed => $on_changed();
+  }
+
+  Adw.EntryRow values_row {
+    title: _("_Values");
+    use-underline: true;
+    changed => $on_changed();
+  }
+
+  Adw.EntryRow categories_row {
+    title: _("C_ategories");
+    use-underline: true;
+    changed => $on_changed();
+  }
+
+  Adw.ActionRow color_row {
+    title: _("C_olor");
+    use-underline: true;
+    activatable-widget: color_button;
+
+    [suffix]
+    Button automatic_button {
+      label: _("_Automatic");
+      use-underline: true;
+      valign: center;
+      tooltip-text: _("Use the next color of the palette");
+      clicked => $on_automatic();
+
+      styles [
+        "flat",
+      ]
+    }
+
+    [suffix]
+    ColorDialogButton color_button {
+      valign: center;
+      notify::rgba => $on_color();
+
+      dialog: ColorDialog {
+        with-alpha: false;
+      };
+    }
+  }
+
+  // column/line/area charts: per-series type and secondary axis
+  Adw.ComboRow type_row {
+    title: _("_Type");
+    use-underline: true;
+    use-subtitle: true;
+    notify::selected => $on_changed();
+
+    model: StringList {
+      strings [
+        _("As the Chart"),
+        _("Column"),
+        _("Line"),
+        _("Area"),
+      ]
+    };
+
+    styles [
+      "property",
+    ]
+  }
+
+  Adw.SwitchRow secondary_row {
+    title: _("_Secondary Axis");
+    subtitle: _("Values against the axis on the right");
+    use-underline: true;
+    notify::active => $on_changed();
+  }
+
+  Adw.ComboRow trend_row {
+    title: _("_Trendline");
+    use-underline: true;
+    use-subtitle: true;
+    notify::selected => $on_changed();
+
+    model: StringList {
+      strings [
+        _("None"),
+        _("Linear"),
+        _("Exponential"),
+        _("Logarithmic"),
+        _("Power"),
+        _("Polynomial"),
+        _("Moving Average"),
+      ]
+    };
+
+    styles [
+      "property",
+    ]
+  }
+
+  Adw.SpinRow trend_order_row {
+    title: _("_Order");
+    use-underline: true;
+    digits: 0;
+    notify::value => $on_changed();
+
+    adjustment: Adjustment {
+      lower: 2;
+      upper: 6;
+      step-increment: 1;
+      value: 2;
+    };
+  }
+
+  // pie/doughnut: a ChartSliceRow per slice, filled in Python
+  Adw.ActionRow slices_header {
+    title: _("Slice Colors");
+    use-markup: false;
+
+    styles [
+      "dim-label",
+    ]
+  }
+
+  // hidden for the only series
+  Adw.ButtonRow remove_row {
+    title: _("_Remove Series");
+    use-underline: true;
+    activated => $on_remove();
+
+    styles [
+      "destructive-action",
+    ]
+  }
+}

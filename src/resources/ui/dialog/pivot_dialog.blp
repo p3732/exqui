@@ -1,0 +1,108 @@
+using Gtk 4.0;
+using Adw 1;
+// create or edit a pivot table (see core.pivots)
+template $ExquiPivotDialog: Adw.Dialog {
+  closed => $on_closed();
+  focus-widget: source_row;
+  title: _("Pivot Table");
+  content-width: 500;
+  content-height: 680;
+  // fits inside the smallest window (360x294)
+  width-request: 320;
+  height-request: 260;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {
+      title-widget: Adw.WindowTitle window_title {};
+    }
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup {
+        title: _("Data");
+        description: _("A range with column names in its first row; the table updates when the data changes");
+
+        Adw.EntryRow source_row {
+          title: _("Source Range");
+          changed => $on_source_changed();
+        }
+
+        Adw.EntryRow name_row {
+          title: _("Name");
+          changed => $on_changed();
+        }
+
+        Adw.SwitchRow new_sheet_row {
+          title: _("Put on a New Sheet");
+          active: true;
+          notify::active => $on_changed();
+        }
+
+        Adw.EntryRow location_row {
+          title: _("Location");
+          tooltip-text: _("Top-left cell of the pivot table on this sheet");
+          changed => $on_changed();
+        }
+      }
+
+      // one role row (and a function row for values) per source column
+      Adw.PreferencesGroup fields_group {
+        title: _("Fields");
+        description: _("Group by rows and columns, summarize values, or filter by a column");
+      }
+
+      // an expander with the shown items per filter field
+      Adw.PreferencesGroup filters_group {
+        title: _("Filters");
+        visible: false;
+      }
+
+      Adw.PreferencesGroup {
+        title: _("Totals");
+
+        Adw.SwitchRow row_totals_row {
+          title: _("Grand Total Row");
+          active: true;
+        }
+
+        Adw.SwitchRow col_totals_row {
+          title: _("Grand Total Columns");
+          subtitle: _("With column fields");
+          active: true;
+        }
+      }
+    };
+
+    [bottom]
+    Box {
+      halign: center;
+      spacing: 12;
+      margin-top: 12;
+      margin-bottom: 12;
+
+      Button delete_button {
+        label: _("_Delete");
+        use-underline: true;
+        visible: false;
+        clicked => $on_delete();
+
+        styles [
+          "pill",
+          "destructive-action",
+        ]
+      }
+
+      Button apply_button {
+        label: _("_Insert");
+        use-underline: true;
+        sensitive: false;
+        clicked => $on_apply();
+
+        styles [
+          "pill",
+          "suggested-action",
+        ]
+      }
+    }
+  };
+}

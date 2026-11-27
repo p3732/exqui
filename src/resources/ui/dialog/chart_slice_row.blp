@@ -1,0 +1,29 @@
+using Gtk 4.0;
+using Adw 1;
+// pie/doughnut slice colour; title is the category
+template $ExquiChartSliceRow: Adw.ActionRow {
+  use-markup: false;
+  activatable-widget: color_button;
+
+  [suffix]
+  Button automatic_button {
+    label: _("_Automatic");
+    use-underline: true;
+    valign: center;
+    clicked => $on_automatic();
+
+    styles [
+      "flat",
+    ]
+  }
+
+  [suffix]
+  ColorDialogButton color_button {
+    valign: center;
+    notify::rgba => $on_color();
+
+    dialog: ColorDialog {
+      with-alpha: false;
+    };
+  }
+}

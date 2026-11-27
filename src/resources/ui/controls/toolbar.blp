@@ -1,0 +1,926 @@
+using Gtk 4.0;
+// defined before the template so the popover can add its custom children
+menu borders_menu {
+  section {
+    item {
+      custom: "border_presets";
+    }
+  }
+
+  section {
+    label: _("Line Style");
+
+    item {
+      label: _("T_hin");
+      action: "win.border-line";
+      target: "thin";
+    }
+
+    item {
+      label: _("_Medium");
+      action: "win.border-line";
+      target: "medium";
+    }
+
+    item {
+      label: _("Thic_k");
+      action: "win.border-line";
+      target: "thick";
+    }
+
+    item {
+      label: _("_Dashed");
+      action: "win.border-line";
+      target: "dashed";
+    }
+
+    item {
+      label: _("Dott_ed");
+      action: "win.border-line";
+      target: "dotted";
+    }
+
+    item {
+      label: _("Do_uble");
+      action: "win.border-line";
+      target: "double";
+    }
+  }
+
+  section {
+    label: _("Color");
+
+    item {
+      custom: "border_color_row";
+    }
+  }
+}
+
+// formatting toolbar; sections can be hidden (win.show-*-buttons)
+template $ExquiToolbar: Box {
+  styles [
+    "toolbar",
+    "exqui-toolbar",
+  ]
+
+  ScrolledWindow {
+    hexpand: true;
+    vscrollbar-policy: never;
+    propagate-natural-height: true;
+
+    child: Box {
+      spacing: 6;
+      // always shown
+      Box {
+        styles [
+          "linked",
+        ]
+
+        Button {
+          focus-on-click: false;
+          icon-name: "edit-undo-symbolic";
+          tooltip-text: _("Undo (Ctrl+Z)");
+          action-name: "win.undo";
+        }
+
+        Button {
+          focus-on-click: false;
+          icon-name: "edit-redo-symbolic";
+          tooltip-text: _("Redo (Ctrl+Shift+Z)");
+          action-name: "win.redo";
+        }
+      }
+
+      // always shown, even with formatting sections hidden
+      Button {
+        focus-on-click: false;
+        icon-name: "exqui-eraser-symbolic";
+        tooltip-text: _("Clear Style");
+        action-name: "win.clear-style";
+      }
+
+      // text style: bold, italic, underline, strikethrough
+      Box edit_group {
+        Box edit_content {
+          spacing: 6;
+
+          Box {
+            styles [
+              "linked",
+            ]
+
+            ToggleButton {
+              focus-on-click: false;
+              icon-name: "format-text-bold-symbolic";
+              tooltip-text: _("Bold (Ctrl+B)");
+              action-name: "win.bold";
+            }
+
+            ToggleButton {
+              focus-on-click: false;
+              icon-name: "format-text-italic-symbolic";
+              tooltip-text: _("Italic (Ctrl+I)");
+              action-name: "win.italic";
+            }
+
+            ToggleButton {
+              focus-on-click: false;
+              icon-name: "format-text-underline-symbolic";
+              tooltip-text: _("Underline (Ctrl+U)");
+              action-name: "win.underline";
+            }
+
+            ToggleButton {
+              focus-on-click: false;
+              icon-name: "format-text-strikethrough-symbolic";
+              tooltip-text: _("Strikethrough (Ctrl+5)");
+              action-name: "win.strikethrough";
+            }
+          }
+
+          // collapse into summary button
+          Button {
+            focus-on-click: false;
+            icon-name: "pan-start-symbolic";
+            tooltip-text: _("Collapse Text Style");
+            action-name: "win.collapse-edit-buttons";
+
+            styles [
+              "flat",
+              "exqui-collapse-button",
+            ]
+          }
+        }
+
+        // collapsed section summary; expands it again
+        Button edit_summary {
+          visible: false;
+          focus-on-click: false;
+          tooltip-text: _("Expand Text Style");
+          action-name: "win.collapse-edit-buttons";
+
+          child: Box edit_overview {
+            spacing: 4;
+          };
+        }
+      }
+
+      Box alignment_group {
+        Box alignment_content {
+          spacing: 6;
+
+          Box {
+            styles [
+              "linked",
+            ]
+
+            ToggleButton {
+              focus-on-click: false;
+              icon-name: "format-justify-left-symbolic";
+              tooltip-text: _("Align Left");
+              action-name: "win.align";
+              action-target: "'left'";
+            }
+
+            ToggleButton {
+              focus-on-click: false;
+              icon-name: "format-justify-center-symbolic";
+              tooltip-text: _("Center");
+              action-name: "win.align";
+              action-target: "'center'";
+            }
+
+            ToggleButton {
+              focus-on-click: false;
+              icon-name: "format-justify-right-symbolic";
+              tooltip-text: _("Align Right");
+              action-name: "win.align";
+              action-target: "'right'";
+            }
+
+            ToggleButton {
+              focus-on-click: false;
+              icon-name: "format-justify-fill-symbolic";
+              tooltip-text: _("Justify (for wrapped text)");
+              action-name: "win.align";
+              action-target: "'justify'";
+            }
+          }
+
+          Box {
+            ToggleButton {
+              focus-on-click: false;
+              icon-name: "exqui-wrap-text-symbolic";
+              tooltip-text: _("Wrap Text");
+              action-name: "win.wrap";
+            }
+
+            // shows the cell's vertical alignment
+            MenuButton valign_button {
+              focus-on-click: false;
+              icon-name: "exqui-valign-center-symbolic";
+              tooltip-text: _("Vertical Alignment");
+
+              popover: Popover valign_popover {
+                child: Box {
+                  styles [
+                    "linked",
+                  ]
+
+                  ToggleButton {
+                    focus-on-click: false;
+                    icon-name: "exqui-valign-top-symbolic";
+                    tooltip-text: _("Align Top");
+                    action-name: "win.valign";
+                    action-target: "'top'";
+                    clicked => $on_valign_chosen();
+                  }
+
+                  ToggleButton {
+                    focus-on-click: false;
+                    icon-name: "exqui-valign-center-symbolic";
+                    tooltip-text: _("Align Middle");
+                    action-name: "win.valign";
+                    action-target: "'center'";
+                    clicked => $on_valign_chosen();
+                  }
+
+                  ToggleButton {
+                    focus-on-click: false;
+                    icon-name: "exqui-valign-bottom-symbolic";
+                    tooltip-text: _("Align Bottom");
+                    action-name: "win.valign";
+                    action-target: "'bottom'";
+                    clicked => $on_valign_chosen();
+                  }
+                };
+              };
+            }
+
+            // collapse into summary button
+            Button {
+              focus-on-click: false;
+              icon-name: "pan-start-symbolic";
+              tooltip-text: _("Collapse Alignment");
+              action-name: "win.collapse-alignment-buttons";
+
+              styles [
+                "flat",
+                "exqui-collapse-button",
+              ]
+            }
+          }
+        }
+
+        // collapsed section summary; expands it again
+        Button alignment_summary {
+          visible: false;
+          focus-on-click: false;
+          tooltip-text: _("Expand Alignment");
+          action-name: "win.collapse-alignment-buttons";
+
+          child: Box alignment_overview {
+            spacing: 4;
+          };
+        }
+      }
+
+      // numbers: decimal places
+      Box numbers_group {
+        Box numbers_content {
+          spacing: 6;
+
+          Box {
+            styles [
+              "linked",
+            ]
+
+            Button {
+              focus-on-click: false;
+              icon-name: "exqui-decimals-fewer-symbolic";
+              tooltip-text: _("Show Fewer Digits");
+              action-name: "win.fewer-decimals";
+            }
+
+            Button {
+              focus-on-click: false;
+              icon-name: "exqui-decimals-more-symbolic";
+              tooltip-text: _("Show More Digits");
+              action-name: "win.more-decimals";
+            }
+          }
+
+          // collapse into summary button
+          Button {
+            focus-on-click: false;
+            icon-name: "pan-start-symbolic";
+            tooltip-text: _("Collapse Numbers");
+            action-name: "win.collapse-number-buttons";
+
+            styles [
+              "flat",
+              "exqui-collapse-button",
+            ]
+          }
+        }
+
+        // collapsed section summary; expands it again
+        Button numbers_summary {
+          visible: false;
+          focus-on-click: false;
+          tooltip-text: _("Expand Numbers");
+          action-name: "win.collapse-number-buttons";
+
+          child: Box numbers_overview {
+            spacing: 4;
+          };
+        }
+      }
+
+      // cells: borders, frozen panes, merging, locking
+      Box borders_group {
+        Box borders_content {
+          spacing: 6;
+
+          Box {
+            styles [
+              "linked",
+            ]
+
+            // applies the last chosen border (icon/tooltip follow it)
+            Button last_border_button {
+              focus-on-click: false;
+              icon-name: "exqui-border-bottom-symbolic";
+              tooltip-text: _("Bottom Border");
+              action-name: "win.repeat-border";
+            }
+
+            MenuButton borders_button {
+              focus-on-click: false;
+              icon-name: "exqui-borders-symbolic";
+              tooltip-text: _("Borders");
+              // custom child so the menu stays open while applying borders
+              popover: PopoverMenu borders_popover {
+                menu-model: borders_menu;
+
+                styles [
+                  "exqui-border-menu",
+                ]
+
+                [border_presets]
+                Box {
+                  orientation: vertical;
+
+                  Box {
+                    homogeneous: true;
+
+                    Button {
+                      focus-on-click: false;
+                      icon-name: "exqui-border-all-symbolic";
+                      tooltip-text: _("All Borders");
+                      action-name: "win.borders";
+                      action-target: "'all'";
+
+                      styles [
+                        "flat",
+                      ]
+                    }
+
+                    Button {
+                      focus-on-click: false;
+                      icon-name: "exqui-border-outside-symbolic";
+                      tooltip-text: _("Outside Borders");
+                      action-name: "win.borders";
+                      action-target: "'outside'";
+
+                      styles [
+                        "flat",
+                      ]
+                    }
+
+                    Button {
+                      focus-on-click: false;
+                      icon-name: "exqui-border-inside-symbolic";
+                      tooltip-text: _("Inside Borders");
+                      action-name: "win.borders";
+                      action-target: "'inside'";
+
+                      styles [
+                        "flat",
+                      ]
+                    }
+
+                    Button {
+                      focus-on-click: false;
+                      icon-name: "exqui-border-inside-vertical-symbolic";
+                      tooltip-text: _("Vertical Inside Borders");
+                      action-name: "win.borders";
+                      action-target: "'inside-vertical'";
+
+                      styles [
+                        "flat",
+                      ]
+                    }
+
+                    Button {
+                      focus-on-click: false;
+                      icon-name: "exqui-border-inside-horizontal-symbolic";
+                      tooltip-text: _("Horizontal Inside Borders");
+                      action-name: "win.borders";
+                      action-target: "'inside-horizontal'";
+
+                      styles [
+                        "flat",
+                      ]
+                    }
+                  }
+
+                  Box {
+                    homogeneous: true;
+
+                    Button {
+                      focus-on-click: false;
+                      icon-name: "exqui-border-none-symbolic";
+                      tooltip-text: _("No Borders");
+                      action-name: "win.borders";
+                      action-target: "'none'";
+
+                      styles [
+                        "flat",
+                      ]
+                    }
+
+                    Button {
+                      focus-on-click: false;
+                      icon-name: "exqui-border-top-symbolic";
+                      tooltip-text: _("Top Border");
+                      action-name: "win.borders";
+                      action-target: "'top'";
+
+                      styles [
+                        "flat",
+                      ]
+                    }
+
+                    Button {
+                      focus-on-click: false;
+                      icon-name: "exqui-border-bottom-symbolic";
+                      tooltip-text: _("Bottom Border");
+                      action-name: "win.borders";
+                      action-target: "'bottom'";
+
+                      styles [
+                        "flat",
+                      ]
+                    }
+
+                    Button {
+                      focus-on-click: false;
+                      icon-name: "exqui-border-left-symbolic";
+                      tooltip-text: _("Left Border");
+                      action-name: "win.borders";
+                      action-target: "'left'";
+
+                      styles [
+                        "flat",
+                      ]
+                    }
+
+                    Button {
+                      focus-on-click: false;
+                      icon-name: "exqui-border-right-symbolic";
+                      tooltip-text: _("Right Border");
+                      action-name: "win.borders";
+                      action-target: "'right'";
+
+                      styles [
+                        "flat",
+                      ]
+                    }
+                  }
+
+                  // diagonals; the empty slots keep the columns above
+                  Box {
+                    homogeneous: true;
+
+                    Button {
+                      focus-on-click: false;
+                      icon-name: "exqui-border-diagonal-down-symbolic";
+                      tooltip-text: _("Diagonal Down Border");
+                      action-name: "win.borders";
+                      action-target: "'diagonal-down'";
+
+                      styles [
+                        "flat",
+                      ]
+                    }
+
+                    Button {
+                      focus-on-click: false;
+                      icon-name: "exqui-border-diagonal-up-symbolic";
+                      tooltip-text: _("Diagonal Up Border");
+                      action-name: "win.borders";
+                      action-target: "'diagonal-up'";
+
+                      styles [
+                        "flat",
+                      ]
+                    }
+
+                    Button {
+                      focus-on-click: false;
+                      icon-name: "exqui-border-diagonal-cross-symbolic";
+                      tooltip-text: _("Diagonal Cross Borders");
+                      action-name: "win.borders";
+                      action-target: "'diagonal-cross'";
+
+                      styles [
+                        "flat",
+                      ]
+                    }
+
+                    Box {}
+
+                    Box {}
+                  }
+                }
+
+                // colour for borders applied next (automatic: text colour)
+
+                [border_color_row]
+                Box {
+                  spacing: 6;
+                  margin-start: 6;
+                  margin-end: 6;
+
+                  $ExquiColorButton border_color {
+                    role: "fg";
+                    focus-on-click: false;
+                    icon-name: "exqui-borders-symbolic";
+                    tooltip-text: _("Border Color");
+                    title: _("Border Color");
+                    clicked => $on_border_color_clicked();
+                  }
+
+                  Button {
+                    label: _("_Automatic");
+                    use-underline: true;
+                    focus-on-click: false;
+                    tooltip-text: _("Borders in the text color");
+                    clicked => $on_border_color_reset();
+
+                    styles [
+                      "flat",
+                      "exqui-menu-text",
+                    ]
+                  }
+                }
+              };
+            }
+          }
+
+          Box {
+            ToggleButton {
+              focus-on-click: false;
+              icon-name: "exqui-freeze-panes-symbolic";
+              tooltip-text: _("Freeze Rows and Columns Above and Left of the Active Cell");
+              action-name: "win.freeze";
+            }
+
+            ToggleButton {
+              focus-on-click: false;
+              icon-name: "exqui-merge-cells-symbolic";
+              tooltip-text: _("Merge Cells");
+              action-name: "win.merge";
+            }
+
+            // locks the selection; protects the sheet as needed
+            ToggleButton {
+              focus-on-click: false;
+              icon-name: "exqui-lock-symbolic";
+              tooltip-text: _("Protect Cells");
+              action-name: "win.lock-cells";
+            }
+
+            // active while the sheet is protected
+            ToggleButton {
+              focus-on-click: false;
+              icon-name: "exqui-protect-sheet-symbolic";
+              tooltip-text: _("Sheet Protection");
+              action-name: "win.protect-sheet";
+            }
+
+            // collapse into summary button
+            Button {
+              focus-on-click: false;
+              icon-name: "pan-start-symbolic";
+              tooltip-text: _("Collapse Cells");
+              action-name: "win.collapse-border-buttons";
+
+              styles [
+                "flat",
+                "exqui-collapse-button",
+              ]
+            }
+          }
+        }
+
+        // collapsed section summary; expands it again
+        Button borders_summary {
+          visible: false;
+          focus-on-click: false;
+          tooltip-text: _("Expand Cells");
+          action-name: "win.collapse-border-buttons";
+
+          child: Box borders_overview {
+            spacing: 4;
+          };
+        }
+      }
+
+      // data refinement: tables, filters, sorting, validation
+      Box data_group {
+        Box data_content {
+          spacing: 6;
+
+          Button {
+            focus-on-click: false;
+            icon-name: "exqui-table-symbolic";
+            tooltip-text: _("Create Table (Ctrl+T)");
+            action-name: "win.create-table";
+          }
+
+          ToggleButton {
+            focus-on-click: false;
+            icon-name: "exqui-filter-symbolic";
+            tooltip-text: _("Filter (Ctrl+Shift+L)");
+            action-name: "win.filter";
+          }
+
+          Box {
+            styles [
+              "linked",
+            ]
+
+            Button {
+              focus-on-click: false;
+              icon-name: "exqui-sort-ascending-symbolic";
+              tooltip-text: _("Sort A–Z");
+              action-name: "win.sort-ascending";
+            }
+
+            Button {
+              focus-on-click: false;
+              icon-name: "exqui-sort-descending-symbolic";
+              tooltip-text: _("Sort Z–A");
+              action-name: "win.sort-descending";
+            }
+
+            Button {
+              focus-on-click: false;
+              icon-name: "exqui-sort-symbolic";
+              tooltip-text: _("Custom Sort");
+              action-name: "win.sort-dialog";
+            }
+          }
+
+          Button {
+            focus-on-click: false;
+            icon-name: "exqui-validation-symbolic";
+            tooltip-text: _("Data Validation");
+            action-name: "win.validation";
+          }
+
+          // collapse into summary button
+          Button {
+            focus-on-click: false;
+            icon-name: "pan-start-symbolic";
+            tooltip-text: _("Collapse Data Refinement");
+            action-name: "win.collapse-data-buttons";
+
+            styles [
+              "flat",
+              "exqui-collapse-button",
+            ]
+          }
+        }
+
+        // collapsed section summary; expands it again
+        Button data_summary {
+          visible: false;
+          focus-on-click: false;
+          tooltip-text: _("Expand Data Refinement");
+          action-name: "win.collapse-data-buttons";
+
+          child: Box data_overview {
+            spacing: 4;
+          };
+        }
+      }
+
+      // insert: charts, images, links, notes
+      Box insert_group {
+        Box insert_content {
+          spacing: 6;
+
+          Box {
+            Button {
+              focus-on-click: false;
+              icon-name: "exqui-chart-symbolic";
+              tooltip-text: _("Insert Chart");
+              action-name: "win.insert-chart";
+            }
+
+            Button {
+              focus-on-click: false;
+              icon-name: "exqui-image-symbolic";
+              tooltip-text: _("Insert Image");
+              action-name: "win.insert-image";
+            }
+
+            Button {
+              focus-on-click: false;
+              icon-name: "exqui-chain-link-symbolic";
+              tooltip-text: _("Add Link (Ctrl+K)");
+              action-name: "win.edit-link";
+            }
+
+            Button {
+              focus-on-click: false;
+              icon-name: "exqui-comment-symbolic";
+              tooltip-text: _("Add Note (Shift+F2)");
+              action-name: "win.edit-note";
+            }
+          }
+
+          // collapse into summary button
+          Button {
+            focus-on-click: false;
+            icon-name: "pan-start-symbolic";
+            tooltip-text: _("Collapse Insert");
+            action-name: "win.collapse-insert-buttons";
+
+            styles [
+              "flat",
+              "exqui-collapse-button",
+            ]
+          }
+        }
+
+        // collapsed section summary; expands it again
+        Button insert_summary {
+          visible: false;
+          focus-on-click: false;
+          tooltip-text: _("Expand Insert");
+          action-name: "win.collapse-insert-buttons";
+
+          child: Box insert_overview {
+            spacing: 4;
+          };
+        }
+      }
+
+      Box font_group {
+        Box font_content {
+          spacing: 6;
+
+          Box {
+            styles [
+              "linked",
+            ]
+
+            FontDialogButton font_button {
+              focus-on-click: false;
+              tooltip-text: _("Font");
+              level: family;
+              use-font: true;
+
+              dialog: FontDialog {
+                title: _("Select Font");
+              };
+
+              notify::font-desc => $on_font_desc();
+            }
+
+            SpinButton font_size {
+              tooltip-text: _("Font Size");
+              numeric: true;
+              digits: 0;
+              width-chars: 3;
+
+              adjustment: Adjustment {
+                lower: 4;
+                upper: 144;
+                step-increment: 1;
+                page-increment: 4;
+                value: 11;
+              };
+
+              value-changed => $on_font_size();
+            }
+          }
+
+          $ExquiColorButton bg_color {
+            role: "bg";
+            focus-on-click: false;
+            icon-name: "exqui-fill-color-symbolic";
+            tooltip-text: _("Background Color");
+            title: _("Background Color");
+            notify::rgba => $on_bg_color();
+          }
+
+          $ExquiColorButton fg_color {
+            role: "fg";
+            focus-on-click: false;
+            icon-name: "exqui-text-color-symbolic";
+            tooltip-text: _("Font Color");
+            title: _("Font Color");
+            notify::rgba => $on_fg_color();
+          }
+
+          // collapses the section into its summary button
+          Button {
+            focus-on-click: false;
+            icon-name: "pan-start-symbolic";
+            tooltip-text: _("Collapse Font and Colors");
+            action-name: "win.collapse-font-buttons";
+
+            styles [
+              "flat",
+              "exqui-collapse-button",
+            ]
+          }
+        }
+
+        // the collapsed section: an overview of its settings; expands it again
+        Button font_summary {
+          visible: false;
+          focus-on-click: false;
+          tooltip-text: _("Expand Font and Colors");
+          action-name: "win.collapse-font-buttons";
+
+          child: Box font_overview {
+            spacing: 4;
+          };
+        }
+      }
+    };
+  }
+
+  // active: notes hidden completely; visible only while notes exist
+  ToggleButton hide_note_button {
+    visible: false;
+    focus-on-click: false;
+    icon-name: "exqui-comment-no-symbolic";
+    tooltip-text: _("Hide Notes");
+    action-name: "win.hide-active-note";
+  }
+
+  MenuButton {
+    focus-on-click: false;
+    icon-name: "view-reveal-symbolic";
+    tooltip-text: _("Toolbar Buttons");
+    menu-model: view_menu;
+  }
+}
+
+menu view_menu {
+  section {
+    label: _("Show in Toolbar");
+
+    item {
+      label: _("_Text Style");
+      action: "win.show-edit-buttons";
+    }
+
+    item {
+      label: _("_Alignment");
+      action: "win.show-alignment-buttons";
+    }
+
+    item {
+      label: _("_Numbers");
+      action: "win.show-number-buttons";
+    }
+
+    item {
+      label: _("_Cells");
+      action: "win.show-border-buttons";
+    }
+
+    item {
+      label: _("_Data Refinement");
+      action: "win.show-data-buttons";
+    }
+
+    item {
+      label: _("_Insert");
+      action: "win.show-insert-buttons";
+    }
+
+    item {
+      label: _("_Font and Colors");
+      action: "win.show-font-buttons";
+    }
+  }
+}

@@ -1,0 +1,198 @@
+"""Runs the steps in order, one frame at a time, in a fresh Exqui application.
+
+Each step runs in a fresh window, so steps can run alone or in any order.
+Environment variables:
+
+- EXQUI_SMOKE_ONLY=data.tables,toolbar picks steps (`area.step`) or areas
+- EXQUI_SMOKE_SHUFFLE=<seed> shuffles them
+- EXQUI_SMOKE_LANG sets the locale (default de_DE.UTF-8; applied by
+  build-aux/run-ui-smoke.sh)
+- EXQUI_SMOKE_STEP_MS=<ms> pauses a fixed time per step instead of waiting
+  for the next painted frame (to tell timing problems from real failures)
+"""
+
+import inspect
+import os
+import random
+import sys
+import traceback
+
+from exqui import main as exqui_main
+from gi.repository import Gdk, Gio, GLib
+
+from . import (
+    annotations,
+    clipboard,
+    data,
+    drawings,
+    editing,
+    files,
+    formatting,
+    formulas,
+    grid,
+    protection,
+    search,
+    structure,
+    toolbar,
+    util,
+    window,
+)
+from .context import configure, fresh
+
+# Run order; each step starts in a fresh window (context.fresh), so the order
+# does not matter (EXQUI_SMOKE_SHUFFLE checks that).
+STEPS = [
+    window.mixin_contracts,
+    editing.typing,
+    formatting.number_formats,
+    editing.selection_indicator,
+    formulas.spill,
+    formulas.external_links,
+    drawings.pictures,
+    drawings.charts,
+    drawings.chart_sheets,
+    clipboard.paste_extras,
+    formatting.table_styles_and_notes,
+    editing.formula_bar_locale,
+    editing.committing,
+    structure.insert_rows,
+    structure.sheets,
+    clipboard.internal_round_trip,
+    files.save_reload,
+    files.file_changed,
+    files.remote,
+    data.scenarios,
+    data.pivot_tables,
+    grid.scrolling,
+    grid.text_overflow,
+    grid.mouse,
+    clipboard.cut_paste,
+    grid.ctrl_arrows,
+    grid.excel_shortcuts,
+    grid.header_context_menu,
+    grid.context_menu,
+    structure.close_sheet_tab,
+    formatting.toolbar_styles,
+    files.pdf_export,
+    formulas.named_ranges,
+    clipboard.move_block,
+    structure.frozen_panes,
+    structure.merged_cells,
+    formatting.borders,
+    toolbar.layout,
+    structure.hidden,
+    formatting.conditional_formatting,
+    data.data_validation,
+    data.tables,
+    data.sort_and_filter,
+    annotations.links,
+    annotations.notes,
+    search.find_and_replace,
+    search.search_field_teardown,
+    protection.cells_sheet_workbook,
+    files.xlsx,
+    files.csv_save,
+    files.csv_import,
+    window.about_and_shortcuts,
+    toolbar.focus_and_view_menu,
+    toolbar.collapsible_sections,
+    grid.fill_counts_up,
+    window.pane_focus,
+    window.zoom,
+    window.dark_mode,
+    window.narrow_window,
+]
+
+# next step runs after the next painted frame, once idle;
+# EXQUI_SMOKE_STEP_MS forces a fixed pause per step instead
+STEP_MS = int(os.environ.get("EXQUI_SMOKE_STEP_MS", "0"))
+
+
+def step_name(step):
+    return f"{step.__module__.rsplit('.', 1)[-1]}.{step.__name__}"
+
+
+def selected_steps():
+    """STEPS, narrowed by EXQUI_SMOKE_ONLY (comma-separated `area.step` or
+    `area` names) and shuffled with EXQUI_SMOKE_SHUFFLE=<seed>."""
+    chosen = list(STEPS)
+    only = [n.strip() for n in os.environ.get("EXQUI_SMOKE_ONLY", "").split(",") if n.strip()]
+    if only:
+        chosen = [s for s in STEPS if step_name(s) in only or step_name(s).split(".")[0] in only]
+        unknown = [
+            n
+            for n in only
+            if not any(n in (step_name(s), step_name(s).split(".")[0]) for s in STEPS)
+        ]
+        if unknown:
+            raise SystemExit(f"EXQUI_SMOKE_ONLY: unknown steps {unknown}")
+    seed = os.environ.get("EXQUI_SMOKE_SHUFFLE")
+    if seed:
+        random.Random(seed).shuffle(chosen)
+        print(f"     order shuffled with seed {seed}")
+    return chosen
+
+
+def steps(app, outdir):
+    """The selected steps (yield from), each in a fresh window with the base
+    table; each yield continues after the next painted frame."""
+    configure()
+    for step in selected_steps():
+        ctx = yield from fresh(app, outdir)
+        print(f"---- {step_name(step)}")
+        try:
+            if inspect.isgeneratorfunction(step):
+                yield from step(ctx)
+            else:
+                step(ctx)
+        except Exception:  # noqa: BLE001  (the other steps still run)
+            traceback.print_exc()
+            util.check(False, f"{step_name(step)} raised an exception")
+
+
+def on_activate(app, outdir):
+    gen = steps(app, outdir)
+
+    def advance():
+        try:
+            next(gen)
+        except StopIteration:
+            app.quit()
+            return GLib.SOURCE_REMOVE
+        except Exception:
+            traceback.print_exc()
+            util.failures.append("exception")
+            app.quit()
+            return GLib.SOURCE_REMOVE
+        schedule()
+        return GLib.SOURCE_REMOVE
+
+    def schedule():
+        win = app.get_active_window()
+        clock = win.get_frame_clock() if win is not None and not STEP_MS else None
+        if clock is None:
+            GLib.timeout_add(STEP_MS or 50, advance)
+            return
+        handler = None
+
+        def painted(*_args):
+            clock.disconnect(handler)
+            # below GTK's resize and redraw priorities: those come first
+            GLib.idle_add(advance, priority=GLib.PRIORITY_LOW)
+
+        handler = clock.connect("after-paint", painted)
+        clock.request_phase(Gdk.FrameClockPhase.PAINT)
+
+    GLib.timeout_add(300, advance)
+
+
+def run(outdir):
+    """Run all steps; returns the exit status (1 if a check failed)."""
+    util.OUTDIR = outdir
+    sys.excepthook = util.record_exception
+    app = exqui_main.ExquiApplication("smoke")
+    app.set_flags(app.get_flags() | Gio.ApplicationFlags.NON_UNIQUE)
+    app.connect("activate", on_activate, outdir)
+    app.run([sys.argv[0]])
+    print(f"\n{len(util.failures)} failure(s)")
+    return 1 if util.failures else 0

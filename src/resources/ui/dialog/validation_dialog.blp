@@ -1,0 +1,188 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $ExquiValidationDialog: Adw.Dialog {
+  title: _("Data Validation");
+  content-width: 480;
+  content-height: 680;
+  // fits inside the smallest window (360x294)
+  width-request: 320;
+  height-request: 260;
+  default-widget: apply_button;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {
+      show-start-title-buttons: false;
+      show-end-title-buttons: false;
+
+      [start]
+      Button {
+        label: _("_Cancel");
+        use-underline: true;
+        clicked => $on_cancel();
+      }
+
+      [end]
+      Button apply_button {
+        label: _("_Apply");
+        use-underline: true;
+        clicked => $on_apply();
+
+        styles [
+          "suggested-action",
+        ]
+      }
+    }
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup criteria_group {
+        title: _("Allowed Values");
+        // order must match core.validation.KINDS
+        Adw.ComboRow kind_row {
+          title: _("Allow");
+          use-subtitle: true;
+          notify::selected => $on_kind_changed();
+
+          styles [
+            "property",
+          ]
+
+          model: StringList {
+            strings [
+              _("Any Value"),
+              _("Whole Number"),
+              _("Decimal"),
+              _("List"),
+              _("Date"),
+              _("Time"),
+              _("Text Length"),
+              _("Custom Formula"),
+            ]
+          };
+        }
+
+        // order must match core.validation.OPERATORS
+        Adw.ComboRow operator_row {
+          title: _("Data");
+          use-subtitle: true;
+          notify::selected => $on_kind_changed();
+
+          styles [
+            "property",
+          ]
+
+          model: StringList {
+            strings [
+              _("Between"),
+              _("Not Between"),
+              _("Equal To"),
+              _("Not Equal To"),
+              _("Greater Than"),
+              _("Less Than"),
+              _("Greater Than or Equal To"),
+              _("Less Than or Equal To"),
+            ]
+          };
+        }
+
+        Adw.EntryRow value_row {
+          title: _("Minimum");
+          changed => $on_changed();
+          entry-activated => $on_apply();
+        }
+
+        Adw.EntryRow value2_row {
+          title: _("Maximum");
+          changed => $on_changed();
+          entry-activated => $on_apply();
+        }
+
+        Adw.SwitchRow blank_row {
+          title: _("Ignore Blank Cells");
+          active: true;
+        }
+
+        Adw.SwitchRow dropdown_row {
+          title: _("Show Drop-Down in Cell");
+          active: true;
+        }
+      }
+
+      Adw.PreferencesGroup prompt_group {
+        title: _("Input Message");
+        description: _("Shown next to a selected cell");
+
+        Adw.SwitchRow prompt_switch {
+          title: _("Show Input Message");
+          active: true;
+        }
+
+        Adw.EntryRow prompt_title_row {
+          title: _("Title");
+          sensitive: bind prompt_switch.active;
+        }
+
+        Adw.EntryRow prompt_row {
+          title: _("Message");
+          sensitive: bind prompt_switch.active;
+        }
+      }
+
+      Adw.PreferencesGroup error_group {
+        title: _("Error Alert");
+        description: _("Shown when an invalid value is typed");
+
+        Adw.SwitchRow error_switch {
+          title: _("Show Error Alert");
+          subtitle: _("Without an alert, invalid values are accepted");
+          active: true;
+        }
+
+        // order must match core.validation.STYLES
+        Adw.ComboRow style_row {
+          title: _("Style");
+          use-subtitle: true;
+          sensitive: bind error_switch.active;
+
+          styles [
+            "property",
+          ]
+
+          model: StringList {
+            strings [
+              _("Stop – Reject the Value"),
+              _("Warning – Ask Whether to Keep It"),
+              _("Information – Keep It"),
+            ]
+          };
+        }
+
+        Adw.EntryRow error_title_row {
+          title: _("Title");
+          sensitive: bind error_switch.active;
+        }
+
+        Adw.EntryRow error_row {
+          title: _("Message");
+          sensitive: bind error_switch.active;
+        }
+      }
+
+      // shown while the selection has data validation
+      Adw.PreferencesGroup remove_group {
+        Button remove_button {
+          label: _("_Remove Data Validation");
+          use-underline: true;
+          halign: center;
+          clicked => $on_remove();
+
+          styles [
+            "pill",
+            "destructive-action",
+          ]
+        }
+      }
+    };
+  };
+}

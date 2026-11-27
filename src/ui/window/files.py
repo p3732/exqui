@@ -1,0 +1,584 @@
+"""Window mixin: open, save, export (CSV, Excel, PDF), print, unsaved-changes check on close."""
+
+import os
+import tempfile
+import threading
+from typing import TYPE_CHECKING, Any, Callable, Protocol
+
+from gi.repository import Adw, Gio, GLib, Gtk
+
+from ...core.fileio import csv_io, gfile, native, xlsx_io
+from ...core.fileio.formats import kind_of
+from ...core.source import SourceId
+from ..dialog.dialogs import (
+    CsvSaveDialog,
+    FileChangedDialog,
+    ImportReportDialog,
+    SaveChangesDialog,
+)
+from ..dialog.text_import_dialog import TextImportDialog
+from ..feedback import present_alert
+from ..grid.view import GridView
+from ..paint.printing import SheetPrinter
+
+LOADING_TOAST_DELAY_MS = 200  # fast loads finish without a toast
+
+if TYPE_CHECKING:
+    from ...core.model.sheet import Sheet
+    from ...core.model.workbook import Workbook
+    from ...core.presentation.localization import NumberLocale
+
+
+class FilesHost(Protocol):
+    """Host attributes FilesMixin uses beyond Adw.ApplicationWindow (checked by UI smoke test)."""
+
+    workbook: Workbook
+    locale: NumberLocale
+    file: Gio.File | None
+    _etag: str | None  # of `file` as last read or written
+    title_hint: str | None
+    csv_format: csv_io.CsvFormat | None
+    csv_sheet: Sheet | None
+    _csv_accepted: tuple
+    _loading: int  # files being opened in the background
+    _exporting: int  # PDFs being copied to other computers
+    _closed: bool  # the window was closed (set by _release)
+    toast_overlay: Adw.ToastOverlay
+    export_dialog: Gtk.FileDialog
+    open_dialog: Gtk.FileDialog
+    pdf_dialog: Gtk.FileDialog
+    save_dialog: Gtk.FileDialog
+    xlsx_dialog: Gtk.FileDialog
+    _base_font: Callable[[], Any]  # FormatMixin
+    _rebase_links: Callable[[], None]  # LinksMixin
+    current_sheet: Callable[[], Any]
+    grid: Callable[[], GridView | None]
+    is_pristine: Callable[[], bool]
+    set_workbook: Callable[..., None]
+    _update_title: Callable[[], None]
+    _release: Callable[[], None]
+    toast: Callable[..., None]
+
+
+class FilesMixin:
+    def _printer(self) -> SheetPrinter | None:
+        """Printer for the shown sheet (a chart sheet prints its chart)."""
+        grid = self.grid()
+        sheet = grid.sheet if grid is not None else self.current_sheet()
+        if sheet is None or (grid is None and sheet.chart is None):
+            return None
+        font = (
+            self._base_font(grid)
+            if grid is not None
+            else self.get_pango_context().get_font_description()
+        )
+        return SheetPrinter(
+            sheet,
+            self.locale,
+            font,
+            f"{self.title_hint or self._file_name('Workbook')} – {sheet.name}",
+            self._print_settings,
+            self._page_setup,
+            conditional=grid.conditional if grid is not None else None,
+            workbook=self.workbook,
+        )
+
+    def _file_name(self, untitled: str) -> str:
+        return gfile.basename(self.file) if self.file is not None else untitled
+
+    def print_sheet(self):
+        if not self._finish_edit():
+            return
+        printer = self._printer()
+        if printer is None:
+            return
+        try:
+            result = printer.run(self)
+        except GLib.Error as e:
+            self.toast(_("Could not print: {error}").format(error=e.message))
+            return
+        if result == Gtk.PrintOperationResult.APPLY:
+            self._print_settings = printer.op.get_print_settings()
+            self._page_setup = printer.op.get_default_page_setup()
+
+    def export_pdf(self, path: str) -> bool:
+        printer = self._printer()
+        if printer is None:
+            return False
+        try:
+            result = printer.run(self, pdf_path=path)
+        except GLib.Error as e:
+            self.toast(_("Could not export: {error}").format(error=e.message))
+            return False
+        return result != Gtk.PrintOperationResult.ERROR
+
+    def export_pdf_file(self, file: Gio.File, done: Callable[[], None]) -> None:
+        """Export to `file`, then done(). Printing writes PDFs by local path
+        only: other locations get a temporary local file copied there in the
+        background (errors as toasts)."""
+        path = file.get_path()
+        if path is not None:
+            if self.export_pdf(path):
+                done()
+            return
+        fd, tmp = tempfile.mkstemp(prefix="exqui-", suffix=".pdf")
+        os.close(fd)
+        try:
+            exported = self.export_pdf(tmp)
+            with open(tmp, "rb") as f:
+                data = f.read()
+        except OSError as e:
+            exported = False
+            self.toast(_("Could not export: {error}").format(error=_error_text(e)))
+        finally:
+            os.unlink(tmp)
+        if not exported:
+            return
+        self._exporting += 1
+
+        def copied(_file, result):
+            self._exporting -= 1
+            try:
+                file.replace_contents_finish(result)
+            except GLib.Error as e:
+                if not self._closed:
+                    error = _error_text(gfile.os_error(e))
+                    self.toast(_("Could not export: {error}").format(error=error))
+                return
+            if not self._closed:
+                done()
+
+        # replacing an existing file was confirmed in the file dialog
+        file.replace_contents_bytes_async(
+            GLib.Bytes.new(data), None, False, Gio.FileCreateFlags.NONE, None, copied
+        )
+
+    def _export_pdf_dialog(self):
+        sheet = self.current_sheet()
+        if sheet is None or not self._finish_edit():
+            return
+
+        def chosen(file):
+            self.export_pdf_file(
+                file, lambda: self.toast(_("Exported “{name}” as PDF").format(name=sheet.name))
+            )
+
+        self._ask_save_file(self.pdf_dialog, f"{sheet.name}.pdf", ".pdf", chosen)
+
+    def _ask_save_file(self, dialog: Gtk.FileDialog, initial_name: str, extension, on_file):
+        """Run a save dialog; on_file(Gio.File) with `extension` appended when
+        the user left it out (None: file as chosen). Cancelling does nothing."""
+        dialog.set_initial_name(initial_name)
+
+        def done(dlg, result):
+            try:
+                file = dlg.save_finish(result)
+            except GLib.Error:  # cancelled
+                return
+            parent = file.get_parent()
+            if (
+                extension
+                and parent is not None
+                and not file.get_basename().lower().endswith(extension)
+            ):
+                file = parent.get_child(file.get_basename() + extension)
+            on_file(file)
+
+        dialog.save(self, None, done)
+
+    def _finish_edit(self) -> bool:
+        grid = self.grid()
+        return grid is None or grid.commit_edit()
+
+    @staticmethod
+    def _filters(*filters: Gtk.FileFilter) -> Gio.ListStore:
+        store = Gio.ListStore.new(Gtk.FileFilter)
+        for f in filters:
+            store.append(f)
+        return store
+
+    def _open_dialog(self):
+        self._ask_open_file(
+            self.open_dialog, lambda file: self.get_application().open_file(file, self)
+        )
+
+    def _ask_open_file(self, dialog: Gtk.FileDialog, on_file) -> None:
+        """Run an open dialog; on_file(Gio.File) unless cancelled."""
+
+        def done(dlg, result):
+            try:
+                file = dlg.open_finish(result)
+            except GLib.Error:  # cancelled
+                return
+            on_file(file)
+
+        dialog.open(self, None, done)
+
+    def load_file_async(self, target: gfile.Target, on_failed=None) -> None:
+        """Open a file without blocking: files on other computers (not on a
+        local file system) are retrieved first ("Retrieving …" toast), Excel
+        workbooks load in a thread ("Opening … n %"). The toast appears only
+        after LOADING_TOAST_DELAY_MS; its Cancel button stops both (then like
+        a failure, without message)."""
+        file = gfile.as_file(target)
+        excel = kind_of(file) == "xlsx" and xlsx_io.can_import()
+        remote = not file.is_native()
+        if not remote and not excel:
+            if not self.load_file(file, on_failed) and on_failed is not None:
+                on_failed()
+            return
+        name = gfile.basename(file)
+        cancellable = Gio.Cancellable()
+        toast = Adw.Toast(
+            title=GLib.markup_escape_text(
+                (_("Retrieving “{name}”…") if remote else _("Opening “{name}”…")).format(name=name)
+            ),
+            button_label=_("_Cancel"),
+            timeout=0,
+        )
+        toast.connect("button-clicked", lambda _t: cancellable.cancel())
+        delay = SourceId()
+        delay.add_timeout(
+            LOADING_TOAST_DELAY_MS, lambda: self._closed or self.toast_overlay.add_toast(toast)
+        )
+        self._loading += 1
+        app = self.get_application()  # gone from a window closed meanwhile
+
+        def done() -> None:
+            self._loading -= 1
+            delay.remove()
+            toast.dismiss()
+
+        def target_window():
+            """This window, unless closed or holding work started while loading."""
+            win = self if not self._closed and self.is_pristine() else app.new_window()
+            win.present()
+            return win
+
+        def failed(error: Exception) -> None:
+            done()
+            if self._closed:
+                return
+            if not isinstance(error, gfile.Cancelled):
+                self.toast(
+                    _("Could not open “{name}”: {error}").format(
+                        name=name, error=_error_text(error)
+                    )
+                )
+            if on_failed is not None:
+                on_failed()
+
+        def show_progress(fraction):
+            def update():
+                toast.set_title(
+                    GLib.markup_escape_text(
+                        _("Opening “{name}”… {percent} %").format(
+                            name=name, percent=round(fraction * 100)
+                        )
+                    )
+                )
+                return GLib.SOURCE_REMOVE
+
+            GLib.idle_add(update)
+
+        def converted(result):
+            if isinstance(result, Exception):
+                failed(result)
+                return GLib.SOURCE_REMOVE
+            done()
+            wb, report = result
+            target_window()._show_imported(wb, report, name, file)
+            return GLib.SOURCE_REMOVE
+
+        def convert(data: bytes | None) -> None:
+            """Excel workbook in a thread (data None: read there)."""
+
+            def work():
+                try:
+                    if data is None:
+                        result = xlsx_io.load(file, show_progress, cancellable)
+                    else:
+                        result = xlsx_io.load_data(data, show_progress, cancellable)
+                except (OSError, xlsx_io.XlsxError, gfile.Cancelled) as e:
+                    result = e
+                except Exception as e:  # unexpected: still report instead of hanging
+                    result = xlsx_io.XlsxError(str(e) or type(e).__name__)
+                GLib.idle_add(converted, result)
+
+            threading.Thread(target=work, name="exqui-load", daemon=True).start()
+
+        def retrieved(_file, result):
+            try:
+                _ok, data, etag = file.load_contents_finish(result)
+            except GLib.Error as e:
+                failed(gfile.os_error(e))
+                return
+            if excel:
+                toast.set_title(GLib.markup_escape_text(_("Opening “{name}”…").format(name=name)))
+                convert(bytes(data))
+                return
+            done()
+            win = target_window()
+            give_up = on_failed if win is self else win.close  # drop a window opened for it
+            if not win._load_data(file, bytes(data), etag or None, give_up) and give_up:
+                give_up()
+
+        if remote:
+            file.load_contents_async(cancellable, retrieved)
+        else:
+            convert(None)
+
+    def is_loading(self) -> bool:
+        return bool(self._loading)
+
+    def load_file(self, target: gfile.Target, on_cancel=None) -> bool:
+        """Open a file. Ambiguous text files open after a format dialog
+        (on_cancel: dialog cancelled)."""
+        file = gfile.as_file(target)
+        try:
+            data, etag = gfile.read(file)
+        except OSError as e:
+            self._open_failed(file, e)
+            return False
+        return self._load_data(file, data, etag, on_cancel)
+
+    def _load_data(self, file: Gio.File, data: bytes, etag: str | None, on_cancel=None) -> bool:
+        """Open the contents of `file` (see load_file)."""
+        kind = kind_of(file)
+        try:
+            if kind == "xlsx":
+                if not xlsx_io.can_import():
+                    self.toast(_("Opening Excel workbooks requires the openpyxl Python module"))
+                    return False
+                wb, report = xlsx_io.load_data(data)
+                self._show_imported(wb, report, gfile.basename(file), file)
+            elif kind == "csv":
+                encoding = csv_io.detect(data)
+                text = csv_io.decode(data, encoding or csv_io.guesses(data)[0])
+                ranked, clear = csv_io.delimiters(text, self.locale)
+                if encoding is None or not clear:
+                    self._choose_text_format(file, data, etag, encoding, ranked, on_cancel)
+                    return True
+                self._open_csv(file, data, etag, encoding, ranked[0])
+            else:  # .exqui, or tried as one
+                self.set_workbook(native.loads(data), file, etag=etag)
+        except (UnicodeDecodeError, native.FileFormatError, xlsx_io.XlsxError) as e:
+            self._open_failed(file, e)
+            return False
+        return True
+
+    def _open_failed(self, file: Gio.File, error: Exception) -> None:
+        self.toast(
+            _("Could not open “{name}”: {error}").format(
+                name=gfile.basename(file), error=_error_text(error)
+            )
+        )
+
+    def _show_imported(self, wb, report, name: str, origin: Gio.File) -> None:
+        """Show an imported Excel workbook as an untitled copy (no file:
+        never written back to the .xlsx), then what could not be imported."""
+        self.set_workbook(wb, None, name, origin=origin)
+        if report:
+            self._show_import_report(name, report)
+
+    def _open_csv(
+        self, file: Gio.File, data: bytes, etag: str | None, encoding: str, delimiter: str
+    ) -> None:
+        # saved back to the CSV (asking first if lossy)
+        wb, csv_format = csv_io.parse(data, gfile.basename(file), self.locale, encoding, delimiter)
+        self.set_workbook(wb, file, csv_format=csv_format, etag=etag)
+
+    def _choose_text_format(
+        self,
+        file: Gio.File,
+        data: bytes,
+        etag: str | None,
+        encoding: str | None,
+        delimiters: list,
+        on_cancel=None,
+    ) -> None:
+        """Ask for the encoding (None: not clear) and the delimiter."""
+        dialog = TextImportDialog(gfile.basename(file), data, encoding, delimiters)
+        opened = []
+
+        def chosen(_dialog, encoding, delimiter):
+            opened.append(encoding)
+            self._open_csv(file, data, etag, encoding, delimiter)
+
+        def closed(_dialog):
+            if not opened and on_cancel is not None:
+                on_cancel()
+
+        dialog.connect("chosen", chosen)
+        dialog.connect("closed", closed)
+        dialog.present(self)
+
+    def save(self, then=None):
+        if not self._finish_edit():
+            return
+        if self.file is None:
+            self.save_as(then)
+            return
+        if self.csv_format is not None:
+            self._save_csv(then)
+            return
+        self._rebase_links()  # relative links follow the workbook to its new folder
+        self._write(lambda etag: native.save(self.workbook, self.file, etag), then)
+
+    def _write(self, writer: Callable[[str | None], str | None], then=None, check=True) -> None:
+        """Save through writer(etag) -> new etag. A file changed by another
+        program since it was read or written (check) is only overwritten
+        after asking."""
+        try:
+            self._etag = writer(self._etag if check else None)
+        except gfile.FileChangedError:
+            present_alert(
+                FileChangedDialog(gfile.basename(self.file)),
+                self,
+                {
+                    "overwrite": lambda: self._write(writer, then, check=False),
+                    "save-as": lambda: self.save_as(then),
+                },
+            )
+            return
+        except OSError as e:
+            self.toast(_("Could not save: {error}").format(error=_error_text(e)))
+            return
+        self.workbook.history.mark_saved()
+        if then is not None:
+            then()
+
+    def save_as(self, then=None):
+        if not self._finish_edit():
+            return
+        base = os.path.splitext(self.title_hint or "Untitled")[0] + native.EXTENSION
+        if self.file is not None and self.csv_format is not None:  # data.csv -> data.exqui
+            base = os.path.splitext(gfile.basename(self.file))[0] + native.EXTENSION
+        elif self.file is not None:
+            base = gfile.basename(self.file)
+
+        def chosen(file):
+            self.file = file
+            self._etag = None  # replacing an existing file was confirmed in the dialog
+            self.csv_format = None  # now an Exqui workbook
+            self._update_title()
+            self.save(then)
+
+        self._ask_save_file(self.save_dialog, base, native.EXTENSION, chosen)
+
+    def _csv_target(self):
+        """Sheet saved to the CSV: the one read, else the first visible."""
+        if self.csv_sheet in self.workbook.sheets:
+            return self.csv_sheet
+        return self.workbook.visible_sheets()[0]
+
+    def _save_csv(self, then=None):
+        sheet = self._csv_target()
+        lost = tuple(csv_io.lost_features(self.workbook, sheet, self.csv_format))
+        if not lost or set(lost) <= set(self._csv_accepted):
+            self._write_csv(sheet, then)
+            return
+        dialog = CsvSaveDialog(gfile.basename(self.file), list(lost))
+
+        def save_csv():
+            self._csv_accepted = lost  # not asked again for the same losses
+            self._write_csv(sheet, then)
+
+        present_alert(dialog, self, {"csv": save_csv, "exqui": lambda: self.save_as(then)})
+
+    def _write_csv(self, sheet, then=None):
+        self._write(
+            lambda etag: csv_io.save(sheet, self.file, self.locale, fmt=self.csv_format, etag=etag),
+            then,
+        )
+
+    def _export_csv_dialog(self):
+        grid = self.grid()
+        if grid is None or not self._finish_edit():
+            return
+
+        def chosen(file):
+            try:
+                csv_io.save(grid.sheet, file, self.locale)
+            except OSError as e:
+                self.toast(_("Could not export: {error}").format(error=_error_text(e)))
+                return
+            self.toast(_("Exported “{name}”").format(name=grid.sheet.name))
+
+        self._ask_save_file(self.export_dialog, f"{grid.sheet.name}.csv", None, chosen)
+
+    def _show_import_report(self, name: str, report):
+        toast = Adw.Toast(
+            title=GLib.markup_escape_text(
+                _("Some content of “{name}” was not imported").format(name=name)
+            ),
+            button_label="_Details",
+            timeout=8,
+        )
+        toast.connect("button-clicked", lambda _t: ImportReportDialog(name, report).present(self))
+        self.toast_overlay.add_toast(toast)
+
+    def _export_xlsx_dialog(self):
+        if not self._finish_edit():
+            return
+        base = os.path.splitext(self.title_hint or self._file_name("Untitled"))[0]
+        self._ask_save_file(self.xlsx_dialog, base + ".xlsx", ".xlsx", self.export_xlsx)
+
+    def export_xlsx(self, target: gfile.Target) -> bool:
+        try:
+            result = xlsx_io.save(self.workbook, target)
+        except FileExistsError:
+            self.toast(_("Existing Excel files are not overwritten – choose a new file name"))
+            return False
+        except OSError as e:
+            self.toast(_("Could not export: {error}").format(error=_error_text(e)))
+            return False
+        name = gfile.basename(target)
+        notes = []
+        if result.as_values:
+            notes.append(
+                ngettext(
+                    "{count} formula with links to other workbooks was saved as its value",
+                    "{count} formulas with links to other workbooks were saved as their values",
+                    result.as_values,
+                ).format(count=result.as_values)
+            )
+        if result.pictures_skipped:
+            notes.append(
+                ngettext(
+                    "{count} picture in a format Excel files cannot hold was left out",
+                    "{count} pictures in formats Excel files cannot hold were left out",
+                    result.pictures_skipped,
+                ).format(count=result.pictures_skipped)
+            )
+        if result.pivots_as_values:
+            notes.append(
+                ngettext(
+                    "{count} pivot table was saved as its values",
+                    "{count} pivot tables were saved as their values",
+                    result.pivots_as_values,
+                ).format(count=result.pivots_as_values)
+            )
+        message = _("Exported “{name}”").format(name=name)
+        self.toast(" – ".join([message, *notes]))
+        return True
+
+    def _on_close_request(self, _window):
+        if self._close_confirmed or not self.workbook.history.modified:
+            self._release()
+            return False
+        dialog = SaveChangesDialog()
+
+        def close_now():
+            self._close_confirmed = True
+            self.close()
+
+        present_alert(
+            dialog, self, {"discard": close_now, "save": lambda: self.save(then=close_now)}
+        )
+        return True
+
+
+def _error_text(e: Exception) -> str:
+    """Message of an error for the user (OSError: without the errno prefix)."""
+    return (e.strerror if isinstance(e, OSError) else None) or str(e)

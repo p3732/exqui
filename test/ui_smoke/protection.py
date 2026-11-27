@@ -1,0 +1,347 @@
+"""Smoke steps. Cell, sheet and workbook protection."""
+
+from exqui.core.model.address import Range
+from gi.repository import Adw, Gtk
+
+from .util import (
+    check,
+    check_eq,
+    context_labels,
+    find_buttons_in,
+    frames,
+    shot,
+    type_text,
+    undo,
+    undo_mark,
+    undo_to,
+)
+
+
+def cells_sheet_workbook(ctx):
+    """Protection: locked cells, the Sheet Protection dialog, passwords, editable ranges,
+    workbook structure."""
+    win = ctx.win
+    name_box_width = win.formula_bar.name_box.measure(Gtk.Orientation.HORIZONTAL, -1)[
+        1
+    ]  # no lock yet
+    from exqui.core.features import protection
+    from exqui.ui.dialog.protect_dialog import ProtectDialog, UnprotectDialog
+
+    grid = win.grid()
+    sheet = grid.sheet
+    history_before = undo_mark(win)
+    grid.select_range(Range.parse("U2"))
+    type_text(grid, "=1+1")
+    grid.select_range(Range.parse("U2"))
+    yield
+    check(
+        not win.lookup_action("lock-cells").get_state().get_boolean(),
+        "cells are not locked by default",
+    )
+    win.activate_action("win.lock-cells", None)
+    yield
+    check(
+        sheet.protection == protection.LOCK_CELLS
+        and sheet.style(1, 20).locked is True
+        and win.lookup_action("lock-cells").get_state().get_boolean(),
+        "Lock Cells locks and protects",
+    )
+    check(
+        any(
+            b.get_action_name() == "win.lock-cells"
+            for b in find_buttons_in(win.toolbar.borders_group)
+        ),
+        "lock toggle in the cells section of the toolbar",
+    )
+    check_eq(
+        win.formula_bar.name_box.get_icon_name(Gtk.EntryIconPosition.SECONDARY),
+        "exqui-lock-symbolic",
+        "lock indicator in the name box for a locked cell",
+    )
+    check_eq(
+        win.formula_bar.name_box.measure(Gtk.Orientation.HORIZONTAL, -1)[1],
+        name_box_width,
+        "name box keeps its width with the lock icon",
+    )
+    yield from shot(win, "24a-locked-cell")
+    grid._rebuild_context_menu()
+    check(
+        _("_Protect Cell") in context_labels(grid), "context menu: Protect Cell (the lock toggle)"
+    )
+    check(win._pages[sheet].get_icon() is not None, "lock icon on the tab")
+    check_eq(
+        win.formula_bar.formula_entry.get_text(), "=1+1", "a locked cell still shows its formula"
+    )
+    # whole columns: locked beyond the used area, and unlocked again
+    grid.selection.select_cols(22)
+    grid._selection_changed(scroll=False)
+    win.activate_action("win.lock-cells", None)
+    check(
+        protection.is_locked(sheet, 50000, 22) and not protection.is_locked(sheet, 50000, 23),
+        "locking a whole column locks it beyond the used area",
+    )
+    win.activate_action("win.lock-cells", None)
+    check(
+        not protection.is_locked(sheet, 50000, 22) and sheet.style(1, 20).locked is True,
+        "unlocking the column again",
+    )
+    grid.select_range(Range.parse("U2"))
+    check(
+        not any(
+            win.lookup_action(a).get_enabled()
+            for a in ("bold", "italic", "align", "valign", "wrap", "borders", "clear-style")
+        )
+        and not win.toolbar.numbers_group.get_sensitive()
+        and not win.toolbar.font_group.get_sensitive()
+        and not win.formula_bar.number_format.get_sensitive(),
+        "locked cell: no style, alignment, border, colour, font or number format changes",
+    )
+    grid.apply_style("Bold", bold=True)
+    check(not sheet.style(1, 20).bold, "bold refused for a locked cell")
+    grid.select_range(Range.parse("W2"))
+    check(
+        win.lookup_action("bold").get_enabled() and win.toolbar.font_group.get_sensitive(),
+        "unlocked cell: formatting possible",
+    )
+    grid.select_range(Range.parse("U2"))
+    check(
+        not win.lookup_action("create-table").get_enabled()
+        and protection.blocked(sheet, "table", Range.parse("W2:X3")) is None,
+        "tables only without locked cells",
+    )
+    check(
+        not win.lookup_action("clear").get_enabled()
+        and not win.formula_bar.formula_entry.get_editable(),
+        "locked cell cannot be cleared or edited in the formula bar",
+    )
+    type_text(grid, "x")
+    check(sheet.raw(1, 20) == "=1+1" and not grid.editing, "typing into a locked cell is refused")
+    grid.select_range(Range.parse("V2"))
+    yield
+    type_text(grid, "free")
+    check_eq(sheet.raw(1, 21), "free", "other cells stay editable")
+    grid.select_range(Range.parse("U2"))
+    yield from frames(2)
+    yield from shot(win, "24b-protected")
+    win.activate_action("win.lock-cells", None)  # unlock the last locked cell
+    yield
+    check(
+        sheet.style(1, 20).locked is False
+        and sheet.protection is None
+        and win._pages[sheet].get_icon() is None,
+        "nothing left to protect: protection removed",
+    )
+    # locked cells keep the protection on: the switch cannot be turned off
+    for rng in ("Y1", "Y3:Z4", "AB1", "AD1"):
+        grid.select_range(Range.parse(rng))
+        win.activate_action("win.lock-cells", None)
+    win.activate_action("win.sheet-protection", None)
+    yield
+    dialog = win.get_visible_dialog()
+    check(
+        isinstance(dialog, ProtectDialog)
+        and dialog.active_row.get_active()
+        and not dialog.active_row.get_sensitive()
+        and dialog.active_row.get_subtitle().endswith("Y1, AB1, AD1, …"),
+        f"locked cells: protection stays on ({dialog.active_row.get_subtitle() if dialog else None})",
+    )
+    if dialog is not None:
+        yield from frames(20)
+        yield from shot(dialog, "24d-protect-locked")
+        dialog.close()
+    yield
+    undo(win, 4)
+    check(sheet.protection is None and not protection.locked_ranges(sheet), "locks undone")
+    # Sheet Protection: Active switch and permissions, no password
+    grid.select_range(Range.parse("V2"))
+    grid._rebuild_context_menu()
+    labels = context_labels(grid)
+    check(
+        "_Sheet Protection…" not in labels
+        and _("_Protect Cell") in labels
+        and _("_Freeze Panes") not in labels,
+        f"context menu entries ({labels})",
+    )
+    win.activate_action("win.sheet-protection", None)
+    yield
+    dialog = win.get_visible_dialog()
+    check(
+        isinstance(dialog, ProtectDialog)
+        and not dialog.active_row.get_active()
+        and not dialog.permissions_group.get_sensitive()
+        and dialog.select_locked_cells.get_active()
+        and not dialog.format_cells.get_active()
+        and not hasattr(dialog, "password_row"),
+        "sheet protection dialog: inactive, Excel's defaults, no password",
+    )
+    if dialog is not None:
+        dialog.active_row.set_active(True)
+        check(
+            dialog.permissions_group.get_sensitive() and sheet.protection is not None,
+            "turning it on protects at once; permissions editable",
+        )
+        yield from frames(20)  # the dialog's opening animation
+        yield from shot(dialog, "24-protect-sheet")
+        dialog.close()
+    yield
+    check(
+        protection.cells_only(sheet)
+        and win.lookup_action("protect-sheet").get_state().get_boolean()
+        and not win.lookup_action("bold").get_enabled()
+        and not win.toolbar.borders_button.get_sensitive()
+        and win.lookup_action("freeze").get_enabled(),
+        "formatting forbidden, freezing allowed",
+    )
+    # protect-sheet opens the dialog too; permissions change at once
+    win.activate_action("win.protect-sheet", None)
+    yield
+    dialog = win.get_visible_dialog()
+    check(
+        isinstance(dialog, ProtectDialog) and dialog.active_row.get_active(),
+        "dialog shows the protection",
+    )
+    if dialog is not None:
+        dialog.format_cells.set_active(True)
+        check(
+            sheet.protection is not None
+            and sheet.protection.allows("format_cells")
+            and win.lookup_action("bold").get_enabled(),
+            "permissions changed at once",
+        )
+        dialog.active_row.set_active(False)  # no password: off at once
+        check(
+            sheet.protection is None and not dialog.permissions_group.get_sensitive(),
+            "unprotected at once",
+        )
+        dialog.close()
+    yield
+    # a protection with a password (from an Excel file): password or Skip
+    sheet.protection = protection.SheetProtection(password=protection.Password.make("pw"))
+    win._update_cell_ui()
+    win.activate_action("win.sheet-protection", None)
+    yield
+    protect_dialog = win.get_visible_dialog()
+    if isinstance(protect_dialog, ProtectDialog):
+        protect_dialog.active_row.set_active(False)
+    yield
+    dialog = win.get_visible_dialog()
+    check(isinstance(dialog, UnprotectDialog), "password asked to unprotect")
+    if dialog is not None:
+        yield from shot(dialog, "24c-unprotect")
+        dialog.password_row.set_text("wrong")
+        dialog.emit("response", "unprotect")
+        dialog.force_close()
+    yield
+    check(
+        sheet.protection is not None
+        and isinstance(protect_dialog, ProtectDialog)
+        and protect_dialog.active_row.get_active(),
+        "wrong password keeps the protection (switch back on)",
+    )
+    if isinstance(protect_dialog, ProtectDialog):
+        protect_dialog.active_row.set_active(False)
+    yield
+    dialog = win.get_visible_dialog()
+    if isinstance(dialog, UnprotectDialog):
+        dialog.emit("response", "skip")
+        dialog.force_close()
+    yield
+    check(
+        isinstance(protect_dialog, ProtectDialog) and not protect_dialog.active_row.get_active(),
+        "Skip: switch stays off",
+    )
+    if isinstance(protect_dialog, ProtectDialog):
+        protect_dialog.close()
+    yield
+    check(
+        sheet.protection is None and win.lookup_action("bold").get_enabled(),
+        "Skip removes the protection",
+    )
+    # insert/delete on whole rows follow the row permissions
+    grid = win.grid()
+    sheet.protection = protection.SheetProtection(
+        allowed=protection.DEFAULT_ALLOWED | {"insert_rows"}
+    )
+    grid.selection.select_rows(40)
+    win._update_cell_ui()
+    check(
+        win.lookup_action("insert-cells").get_enabled()
+        and win.lookup_action("insert-rows-above").get_enabled()
+        and not win.lookup_action("delete-cells").get_enabled(),
+        "protection allowing row inserts: Ctrl+plus enabled, Ctrl+minus not",
+    )
+    sheet.protection = None
+    # editable ranges: the dialog adds the selection; a password range asks before editing
+    from exqui.core.editing import sheet_ops
+    from exqui.core.editing.commands import SetEditRanges
+
+    grid.select_range(Range.parse("X5:Y6"))
+    dialog = ProtectDialog(win, sheet)
+    dialog.present(win)
+    dialog.on_add_range()
+    check(
+        [(e.name, e.ranges) for e in sheet.edit_ranges] == [("Range1", (Range.parse("X5:Y6"),))]
+        and len(dialog._range_rows) == 1,
+        "protection dialog adds the selection as an editable range",
+    )
+    yield from frames(20)
+    adj = dialog.edit_ranges_group.get_ancestor(Gtk.ScrolledWindow).get_vadjustment()
+    adj.set_value(adj.get_upper())
+    yield
+    yield from shot(dialog, "24d-editable-ranges")
+    dialog.force_close()
+    yield
+    sheet.protection = protection.SheetProtection()  # Excel's: everything locked
+    secret = protection.EditRange("Secret", (Range.parse("Z9"),), protection.Password.make("pw"))
+    win.workbook.execute(SetEditRanges(sheet, [*sheet.edit_ranges, secret]))
+    win.workbook.execute(sheet_ops.set_cell_protection(sheet, Range.parse("X5:Z9"), locked=True))
+    check(
+        protection.is_locked(sheet, 4, 23) and protection.is_locked(sheet, 8, 25),
+        "editable range test cells are locked",
+    )
+    grid.select_range(Range.parse("X5"))
+    grid.start_edit("1")
+    check(grid.editing, "an editable range's locked cell can be edited")
+    grid.cancel_edit()
+    grid.select_range(Range.parse("Z9"))
+    grid.start_edit("2")
+    yield
+    alert = win.get_visible_dialog()
+    check(
+        not grid.editing
+        and isinstance(alert, Adw.AlertDialog)
+        and alert.get_heading() == _("Edit “{name}”?").format(name="Secret"),
+        "a password range asks before the first edit",
+    )
+    if alert is not None:
+        alert.emit("response", "edit")
+        alert.force_close()
+    yield
+    check(
+        grid.editing and grid.editor.get_text() == "2" and "Secret" in sheet.opened_edit_ranges,
+        "confirmed: editing starts, the range stays open",
+    )
+    grid.cancel_edit()
+    sheet.protection = None
+    grid.select_range(Range.parse("A1"))
+    win._update_cell_ui()
+    # workbook structure: no dialog
+    win.activate_action("win.protect-workbook", None)
+    yield
+    sheets = len(win.workbook.sheets)
+    check(
+        win.workbook.protection is not None and not win.lookup_action("add-sheet").get_enabled(),
+        "workbook structure protected at once",
+    )
+    win.activate_action("win.add-sheet", None)
+    check_eq(len(win.workbook.sheets), sheets, "adding sheets refused")
+    win.activate_action("win.protect-workbook", None)
+    yield
+    check(
+        win.workbook.protection is None and win.lookup_action("add-sheet").get_enabled(),
+        "workbook unprotected",
+    )
+    undo_to(win, history_before)
+    check(sheet.raw(1, 20) == "" and sheet.protection is None, "undo protection steps")
+    yield
+    ctx.grid, ctx.sheet = grid, sheet
