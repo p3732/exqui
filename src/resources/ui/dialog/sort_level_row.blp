@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The Exqui Contributors
+using Gtk 4.0;
+using Adw 1;
+
+template $ExquiSortLevelRow: Adw.ComboRow {
+  selected: bind template.level as <$ExquiSortLevel>.column;
+  notify::selected => $on_selected();
+  use-markup: false; // column names are cell text
+  use-subtitle: true;
+  expression: expr item as <$ExquiSortColumn>.title;
+
+  [suffix]
+  Adw.ToggleGroup order {
+    valign: center;
+    active-name: bind $order_name(template.level as <$ExquiSortLevel>.descending) as <string>;
+    notify::active-name => $on_order_changed();
+
+    Adw.Toggle {
+      name: "ascending";
+
+      /* Translators: Alphabetical order */
+      label: _("A → Z");
+      tooltip: _("Ascending");
+    }
+
+    Adw.Toggle {
+      name: "descending";
+
+      /* Translators: Reverse alphabetical order */
+      label: _("Z → A");
+      tooltip: _("Descending");
+    }
+  }
+
+  [suffix]
+  Button remove_button {
+    icon-name: "edit-delete-symbolic";
+    valign: center;
+    tooltip-text: _("Remove Level");
+    clicked => $on_remove();
+
+    styles [
+      "flat",
+    ]
+  }
+
+  styles [
+    "property",
+  ]
+}

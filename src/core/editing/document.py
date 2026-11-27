@@ -1,0 +1,111 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 The Exqui Contributors
+
+"""Workbook being edited: recalculation, undo and change notification.
+
+The model only notes what its mutators changed; the document registers changed
+formulas with the engine, recalculates and emits "changed".
+"""
+
+from dataclasses import dataclass, field
+
+from gi.repository import GObject
+
+from ..evaluation.engine import CalcEngine, Key
+from ..model.workbook import Workbook
+from ..registry.position_binding import BINDINGS
+from .commands import Command, UndoStack
+
+
+@dataclass(slots=True)
+class ChangeSet:
+    cells: set[Key] = field(default_factory=set)
+    # sheets, names, row/col sizes, positions or other layout changed
+    structure: bool = False
+
+
+class Document(GObject.Object):
+    """Emits "changed" (ChangeSet) after each flush."""
+
+    __gtype_name__ = "ExquiDocument"
+    __gsignals__ = {"changed": (GObject.SignalFlags.RUN_FIRST, None, (object,))}
+
+    def __init__(self, workbook: Workbook | None = None):
+        """Calculates `workbook` (new one if None); undo history starts empty."""
+        super().__init__()
+        self.workbook = Workbook.new() if workbook is None else workbook
+        self.workbook.bindings = BINDINGS
+        self.workbook.changes.rebuild = True
+        self.calc = CalcEngine(self.workbook)
+        self.history = UndoStack()
+        self.flush()
+
+    # ---------------------------------------------------- commands
+
+    def execute(self, command: Command) -> None:
+        inverse = command.apply(self)
+        self.history.push(command.label, inverse)
+        self.flush()
+
+    def undo(self) -> bool:
+        ok = self.history.undo(self)
+        if ok:
+            self.flush()
+        return ok
+
+    def redo(self) -> bool:
+        ok = self.history.redo(self)
+        if ok:
+            self.flush()
+        return ok
+
+    # --------------------------------------------- recalc & notify
+
+    def settle(self) -> None:
+        """Recalculate before flush so commands see current values."""
+        changes = self.workbook.changes
+        changed = self._recalculate()
+        if changes.rebuild:
+            changes.rebuild = False
+            changes.layout = True
+        changes.touched |= changed | changes.pending
+        changes.pending = set()
+
+    def flush(self) -> ChangeSet:
+        """Recalculate pending changes and emit "changed"."""
+        changes = self.workbook.changes
+        changed = self._recalculate()
+        cs = ChangeSet(
+            changed | changes.touched | changes.pending, changes.rebuild or changes.layout
+        )
+        changes.pending = set()
+        changes.touched = set()
+        changes.layout = changes.rebuild = False
+        self.emit("changed", cs)
+        return cs
+
+    def _recalculate(self) -> set:
+        """Register changed formulas, recalculate pending and volatile cells
+        (all after a rebuild); returns changed cells."""
+        changes, calc = self.workbook.changes, self.calc
+        if changes.rebuild:
+            changes.formulas.clear()
+            changes.names.clear()
+            return calc.recalculate(calc.rebuild())
+        users = set()
+        for name in changes.names:
+            users |= calc.name_users(name)
+        for key in changes.formulas | users:
+            sheet, r, c = key
+            cell = sheet.cells.get((r, c))
+            if cell is None:
+                calc.unregister(key)
+            else:
+                calc.register(key, cell.formula)
+                if key in users:
+                    changes.pending.add(key)
+        changes.formulas.clear()
+        changes.names.clear()
+        if changes.pending or calc.volatile:
+            return calc.recalculate(changes.pending)
+        return set()

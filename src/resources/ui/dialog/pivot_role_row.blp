@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The Exqui Contributors
+using Gtk 4.0;
+using Adw 1;
+// role of a pivot source column (`item`), followed by its pivot_function_row; changes go
+// back to the item in on_selected (bindings through `template.item` are one-way)
+template $ExquiPivotRoleRow: Adw.ComboRow {
+  title: bind template.item as <$ExquiPivotField>.field;
+  use-markup: false; // column names are cell text
+  // ROLES in pivot_dialog.py; before `selected`: a new model resets it
+  model: StringList {
+    strings [
+      _("Not Used"),
+      _("Rows"),
+      _("Columns"),
+      _("Values"),
+      _("Filter"),
+    ]
+  };
+
+  selected: bind template.item as <$ExquiPivotField>.role-index;
+  notify::selected => $on_selected();
+
+  styles [
+    "property",
+  ]
+}

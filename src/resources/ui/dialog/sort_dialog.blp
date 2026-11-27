@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The Exqui Contributors
+using Gtk 4.0;
+using Gio 2.0;
+using Adw 1;
+// multi-column sort
+template $ExquiSortDialog: Adw.Dialog {
+  title: _("Sort");
+  content-width: 480;
+  content-height: 460;
+  // fits inside the smallest window (360x294)
+  width-request: 320;
+  height-request: 260;
+  default-widget: sort_button;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {
+      show-start-title-buttons: false;
+      show-end-title-buttons: false;
+
+      title-widget: Adw.WindowTitle window_title {};
+
+      [start]
+      Button {
+        label: _("_Cancel");
+        use-underline: true;
+        clicked => $on_cancel();
+      }
+
+      [end]
+      Button sort_button {
+        label: _("_Sort");
+        use-underline: true;
+        clicked => $on_sort();
+
+        styles [
+          "suggested-action",
+        ]
+      }
+    }
+
+    content: Adw.PreferencesPage {
+      // one $ExquiSortLevelRow per item of level_items; the last one cannot be removed
+      Adw.PreferencesGroup {
+        title: _("Sort By");
+        description: _("Rows that are equal so far are sorted by the next level");
+
+        ListBox levels {
+          selection-mode: none;
+
+          styles [
+            "boxed-list",
+          ]
+        }
+      }
+
+      // unused columns, one $ExquiSortColumnRow each; activating one adds a level
+      Adw.PreferencesGroup available_group {
+        title: _("Available Columns");
+        visible: bind available_columns.n-items as <bool>;
+
+        ListBox available {
+          selection-mode: none;
+          row-activated => $on_available_activated();
+
+          styles [
+            "boxed-list",
+          ]
+        }
+      }
+
+      Adw.PreferencesGroup {
+        Adw.SwitchRow header_switch {
+          title: _("First Row Contains Headers");
+          notify::active => $on_header_changed();
+        }
+
+        Adw.SwitchRow case_switch {
+          title: _("Case Sensitive");
+        }
+      }
+    };
+  };
+}
+
+// the region's columns, $ExquiSortColumn items (filled in Python)
+Gio.ListStore columns {
+  item-type: typeof<$ExquiSortColumn>;
+}
+
+// the sort levels, $ExquiSortLevel items; shown by the levels ListBox
+Gio.ListStore level_items {
+  item-type: typeof<$ExquiSortLevel>;
+}
+
+// columns no level uses; shown by the available ListBox
+FilterListModel available_columns {
+  model: columns;
+  watch-items: true;
+
+  filter: BoolFilter {
+    expression: expr item as <$ExquiSortColumn>.used;
+    invert: true;
+  };
+}

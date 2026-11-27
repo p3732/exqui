@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The Exqui Contributors
+using Gtk 4.0;
+using Adw 1;
+// external links dialog: a linked workbook that could not be read, and the path looked up
+template $ExquiLinkedFileRow: Adw.ActionRow {
+  title: bind template.item as <$ExquiListEntry>.title;
+  subtitle: bind template.item as <$ExquiListEntry>.subtitle;
+  use-markup: false; // file names and paths
+  title-lines: 1;
+  subtitle-selectable: true;
+}

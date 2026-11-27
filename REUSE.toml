@@ -1,0 +1,53 @@
+version = 1
+SPDX-PackageName = "Exqui"
+SPDX-PackageDownloadLocation = "https://github.com/p3732/exqui"
+
+# Files that cannot carry a comment header (data, translations, config)
+[[annotations]]
+path = [
+    ".gitignore",
+    "REUSE.toml",
+    "Readme.md",
+    "pytest.ini",
+    "io.github.p3732.exqui.json",
+    "build-aux/ruff.toml",
+    "data/io.github.p3732.exqui.desktop.in",
+    "data/io.github.p3732.exqui.gschema.xml",
+    "po/LINGUAS",
+    "po/POTFILES.in",
+    "po/*.po",
+    "src/resources/exqui.gresources.xml",
+    "data/icons/**/*.svg",
+    "src/resources/icons/**/exqui-*.svg",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The Exqui Contributors"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+# AppStream metadata: CC0, as declared by <metadata_license> in the file
+[[annotations]]
+path = "data/io.github.p3732.exqui.metainfo.xml.in"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The Exqui Contributors"
+SPDX-License-Identifier = "CC0-1.0"
+
+# Symbolic icons taken from the GNOME Icon Development Kit (CC0 per their SVG metadata)
+[[annotations]]
+path = [
+    "src/resources/icons/scalable/actions/calendar-symbolic.svg",
+    "src/resources/icons/scalable/actions/chain-link-symbolic.svg",
+    "src/resources/icons/scalable/actions/checkbox-symbolic.svg",
+    "src/resources/icons/scalable/actions/comment-symbolic.svg",
+    "src/resources/icons/scalable/actions/draggable-symbolic.svg",
+    "src/resources/icons/scalable/actions/eraser-symbolic.svg",
+    "src/resources/icons/scalable/actions/eye-closed-symbolic.svg",
+    "src/resources/icons/scalable/actions/image-symbolic.svg",
+    "src/resources/icons/scalable/actions/money-symbolic.svg",
+    "src/resources/icons/scalable/actions/padlock-closed-symbolic.svg",
+    "src/resources/icons/scalable/actions/reorder-symbolic.svg",
+    "src/resources/icons/scalable/actions/view-sort-ascending-symbolic.svg",
+    "src/resources/icons/scalable/actions/view-sort-descending-symbolic.svg",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "GNOME Icon Development Kit contributors"
+SPDX-License-Identifier = "CC0-1.0"

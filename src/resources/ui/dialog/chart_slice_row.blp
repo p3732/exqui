@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The Exqui Contributors
+using Gtk 4.0;
+using Adw 1;
+using Gdk 4.0;
+// pie/doughnut slice color; title is the category
+template $ExquiChartSliceRow: Adw.ActionRow {
+  use-markup: false;
+  activatable-widget: color_button;
+
+  [suffix]
+  Button {
+    label: _("_Automatic");
+    use-underline: true;
+    valign: center;
+    visible: bind $is_set(template.color) as <bool>;
+    clicked => $on_automatic();
+
+    styles [
+      "flat",
+    ]
+  }
+
+  [suffix]
+  ColorDialogButton color_button {
+    valign: center;
+    rgba: bind $shown_rgba(template.color, template.automatic) as <Gdk.RGBA>;
+    notify::rgba => $on_color();
+
+    dialog: ColorDialog {
+      with-alpha: false;
+    };
+  }
+}

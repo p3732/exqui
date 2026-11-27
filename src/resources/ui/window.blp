@@ -1,0 +1,436 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The Exqui Contributors
+using Gtk 4.0;
+using Adw 1;
+
+template $ExquiWindow: Adw.ApplicationWindow {
+  title: _("Exqui");
+  default-width: 1100;
+  default-height: 720;
+  width-request: 360;
+  height-request: 294;
+  close-request => $on_close_request();
+  notify::visible-dialog => $on_visible_dialog();
+  // narrow windows: compact header bar
+  Adw.Breakpoint {
+    condition ("max-width: 600sp")
+    apply => $on_narrow();
+    unapply => $on_wide();
+
+    setters {
+      // print button moves to the main menu
+      print_button.visible: false;
+      // sheets in the tab overview (tab button) instead of the tab bar
+      sheet_switcher.visible-child-name: "narrow";
+      open_content.label: "";
+      save_content.label: "";
+    }
+  }
+
+  content: Adw.ToastOverlay toast_overlay {
+    // all sheets as thumbnails
+    child: Adw.TabOverview tab_overview {
+      view: tab_view;
+      enable-new-tab: true;
+      create-tab => $on_create_tab();
+
+      child: Adw.ToolbarView {
+        top-bar-style: raised;
+
+        [top]
+        Adw.HeaderBar header_bar {
+          [start]
+          Button {
+            focus-on-click: false;
+            tooltip-text: _("Open a Workbook (Ctrl+O)");
+            action-name: "win.open";
+
+            child: Adw.ButtonContent open_content {
+              icon-name: "document-open-symbolic";
+              label: _("_Open");
+              use-underline: true;
+              can-shrink: true;
+            };
+          }
+
+          [end]
+          MenuButton {
+            focus-on-click: false;
+            primary: true;
+            icon-name: "open-menu-symbolic";
+            tooltip-text: _("Main Menu");
+            menu-model: primary_menu;
+          }
+
+          [end]
+          Button print_button {
+            focus-on-click: false;
+            icon-name: "printer-symbolic";
+            tooltip-text: _("Print Sheet (Ctrl+P)");
+            action-name: "win.print";
+          }
+
+          [end]
+          Button save_button {
+            focus-on-click: false;
+            tooltip-text: _("Save (Ctrl+S)");
+            action-name: "win.save";
+
+            child: Adw.ButtonContent save_content {
+              icon-name: "document-save-symbolic";
+              label: _("_Save");
+              use-underline: true;
+              can-shrink: true;
+            };
+          }
+        }
+
+        [top]
+        $ExquiToolbar toolbar {
+          font-family-changed => $on_font_family();
+          font-size-changed => $on_font_size();
+          color-changed => $on_color();
+        }
+
+        // cell reference, formula entry, cell type; the search bar replaces the formula
+        // entry while searching, with the replace row below
+
+        [top]
+        $ExquiFormulaBar formula_bar {
+          reference-entered => $on_name_box();
+          formula-edited => $on_formula_edited();
+          formula-confirmed => $on_formula_confirmed();
+          edit-canceled => $on_edit_canceled();
+          cell-type-chosen => $on_cell_type();
+          search-changed => $on_search_changed();
+          search-next => $on_search_next();
+          search-previous => $on_search_previous();
+          search-stop => $on_search_stop();
+          replace-activate => $on_replace_activate();
+        }
+
+        // shown while formulas refer to other workbooks whose values may be old
+
+        [top]
+        Adw.Banner links_banner {
+          title: _("Values from other workbooks are shown as last read");
+          button-label: _("_Update Links");
+          action-name: "win.update-links";
+        }
+
+        content: Adw.TabView tab_view {
+          shortcuts: control_page_up | control_page_down | alt_digits | alt_zero;
+          menu-model: tab_menu;
+          notify::selected-page => $on_page_selected();
+          close-page => $on_close_page();
+          page-reordered => $on_page_reordered();
+          setup-menu => $on_setup_menu();
+        };
+
+        [bottom]
+        Box {
+          $ExquiSelectionIndicator selection_indicator {
+            margin-start: 12;
+            margin-end: 6;
+          }
+
+          // tab bar, or in narrow windows the sheet's name and the overview's button
+          $ExquiSheetSwitcher sheet_switcher {
+            hexpand: true;
+          }
+
+          // sheet zoom, lower right corner
+          MenuButton zoom_button {
+            focus-on-click: false;
+            label: "100%";
+            tooltip-text: _("Zoom");
+            menu-model: zoom_menu;
+            direction: up;
+            valign: center;
+            margin-end: 6;
+
+            styles [
+              "flat",
+              "numeric",
+            ]
+          }
+        }
+      };
+    };
+  };
+}
+
+FileFilter exqui_filter {
+  name: _("Exqui Workbooks");
+
+  suffixes [
+    "exqui",
+  ]
+}
+
+FileFilter csv_filter {
+  name: _("CSV Files");
+
+  suffixes [
+    "csv",
+    "tsv",
+    "txt",
+  ]
+}
+
+FileFilter xlsx_filter {
+  name: _("Excel Workbooks");
+
+  suffixes [
+    "xlsx",
+    "xlsm",
+  ]
+}
+
+FileFilter supported_filter {
+  name: _("All Supported Files");
+
+  suffixes [
+    "exqui",
+    "csv",
+    "tsv",
+    "txt",
+    "xlsx",
+    "xlsm",
+  ]
+}
+
+FileFilter pdf_filter {
+  name: _("PDF Documents");
+
+  suffixes [
+    "pdf",
+  ]
+}
+
+FileFilter image_filter {
+  name: _("Pictures");
+
+  mime-types [
+    "image/*",
+  ]
+}
+
+FileDialog image_dialog {
+  title: _("Insert Picture");
+  default-filter: image_filter;
+}
+
+FileDialog open_dialog {
+  title: _("Open Workbook");
+  default-filter: supported_filter;
+}
+
+FileDialog save_dialog {
+  title: _("Save Workbook");
+  default-filter: exqui_filter;
+}
+
+FileDialog export_dialog {
+  title: _("Export Sheet as CSV");
+  default-filter: csv_filter;
+}
+
+FileDialog xlsx_dialog {
+  title: _("Export as Excel Workbook");
+  default-filter: xlsx_filter;
+}
+
+FileDialog pdf_dialog {
+  title: _("Export Sheet as PDF");
+  default-filter: pdf_filter;
+}
+
+menu primary_menu {
+  section {
+    item {
+      label: _("_New Window");
+      action: "app.new-window";
+    }
+
+    item {
+      label: _("Save _As…");
+      action: "win.save-as";
+    }
+
+    submenu {
+      label: _("_Export");
+
+      item {
+        label: _("Sheet as _CSV…");
+        action: "win.export-csv";
+      }
+
+      item {
+        label: _("_Excel Workbook…");
+        action: "win.export-xlsx";
+      }
+
+      item {
+        label: _("Sheet as _PDF…");
+        action: "win.export-pdf";
+      }
+    }
+  }
+
+  section {
+    // only while the header bar has no print button (narrow windows)
+    item {
+      label: _("_Print…");
+      action: "win.print-from-menu";
+      hidden-when: "action-disabled";
+    }
+  }
+
+  section {
+    item {
+      label: _("_Names…");
+      action: "win.names";
+    }
+
+    item {
+      label: _("_Conditional Formatting…");
+      action: "win.conditional";
+    }
+
+    item {
+      label: _("Data _Validation…");
+      action: "win.validation";
+    }
+
+    item {
+      label: _("_Scenarios…");
+      action: "win.scenarios";
+    }
+
+    item {
+      label: _("_Pivot Table…");
+      action: "win.pivot-table";
+    }
+
+    item {
+      label: _("C_ircle Invalid Data");
+      action: "win.circle-invalid";
+    }
+
+    item {
+      label: _("_Protect Workbook Structure");
+      action: "win.protect-workbook";
+    }
+  }
+
+  section {
+    item {
+      label: _("_Keyboard Shortcuts");
+      action: "app.shortcuts";
+    }
+
+    item {
+      label: _("_About Exqui");
+      action: "app.about";
+    }
+
+    item {
+      label: _("_Quit");
+      action: "app.quit";
+    }
+  }
+}
+
+menu view_menu {
+  section {
+    label: _("Show in Toolbar");
+
+    item {
+      label: _("_Edit Buttons");
+      action: "win.show-edit-buttons";
+    }
+
+    item {
+      label: _("_Alignment");
+      action: "win.show-alignment-buttons";
+    }
+
+    item {
+      label: _("_Font");
+      action: "win.show-font-buttons";
+    }
+  }
+}
+
+menu tab_menu {
+  section {
+    item {
+      label: _("_Rename…");
+      action: "win.rename-sheet";
+    }
+
+    item {
+      label: _("_Hide");
+      action: "win.hide-sheet";
+    }
+
+    item {
+      label: _("_Delete");
+      action: "win.delete-sheet";
+    }
+  }
+
+  section {
+    item {
+      label: _("Sheet _Protection…");
+      action: "win.sheet-protection";
+    }
+  }
+}
+
+menu zoom_menu {
+  section {
+    item {
+      label: "50%";
+      action: "win.zoom";
+      target: "50";
+    }
+
+    item {
+      label: "75%";
+      action: "win.zoom";
+      target: "75";
+    }
+
+    item {
+      label: "90%";
+      action: "win.zoom";
+      target: "90";
+    }
+
+    item {
+      label: "100%";
+      action: "win.zoom";
+      target: "100";
+    }
+
+    item {
+      label: "125%";
+      action: "win.zoom";
+      target: "125";
+    }
+
+    item {
+      label: "150%";
+      action: "win.zoom";
+      target: "150";
+    }
+
+    item {
+      label: "200%";
+      action: "win.zoom";
+      target: "200";
+    }
+  }
+}

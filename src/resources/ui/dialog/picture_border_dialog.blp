@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The Exqui Contributors
+using Gtk 4.0;
+using Adw 1;
+// picture border: on/off, color, width
+template $ExquiPictureBorderDialog: Adw.Dialog {
+  title: _("Picture Border");
+  content-width: 360;
+  // fits inside the smallest window (360x294)
+  width-request: 320;
+  default-widget: apply_button;
+  focus-widget: border_row;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup {
+        Adw.SwitchRow border_row {
+          title: _("_Border");
+          use-underline: true;
+          notify::active => $on_changed();
+        }
+
+        Adw.ActionRow color_row {
+          title: _("C_olor");
+          use-underline: true;
+          activatable-widget: color_button;
+
+          [suffix]
+          ColorDialogButton color_button {
+            valign: center;
+
+            dialog: ColorDialog {
+              with-alpha: false;
+            };
+          }
+        }
+
+        Adw.SpinRow width_row {
+          title: _("_Width (px)");
+          use-underline: true;
+          digits: 1;
+
+          adjustment: Adjustment {
+            lower: 0.5;
+            upper: 20;
+            step-increment: 0.5;
+            value: 1;
+          };
+        }
+      }
+
+      Adw.PreferencesGroup {
+        Button apply_button {
+          label: _("_Apply");
+          use-underline: true;
+          halign: center;
+          clicked => $on_apply();
+
+          styles [
+            "pill",
+            "suggested-action",
+          ]
+        }
+      }
+    };
+  };
+}

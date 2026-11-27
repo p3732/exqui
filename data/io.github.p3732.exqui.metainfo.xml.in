@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.p3732.exqui</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Exqui</name>
+  <summary>Edit spreadsheets</summary>
+  <description>
+    <p>A simple spreadsheet editor that supports Excel and CSV files</p>
+  </description>
+  <url type="homepage">https://github.com/p3732/exqui/</url>
+  <developer id="io.github.p3732">
+    <name>The Exqui Developers</name>
+  </developer>
+  <launchable type="desktop-id">io.github.p3732.exqui.desktop</launchable>
+  <content_rating type="oars-1.1" />
+  <releases>
+    <release version="@release-version@" type="snapshot"/>
+  </releases>
+</component>

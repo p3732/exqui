@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 The Exqui Contributors
+
+"""References to other workbooks: syntax, cached values, updating."""
+
+import os
+
+from exqui.core.base.address import Axis, Range
+from exqui.core.base.values import REF
+from exqui.core.editing.commands import InsertLines, RenameSheet, SetExternal
+from exqui.core.features import external
+from exqui.core.formula import parse_formula, refshift, to_formula
+from exqui.core.model.external_book import ExternalBook, value_sheet
+from helpers import make, raw, reload_native, val
+
+R = Range.parse
+
+
+def linked(name="Prices.xlsx", path="Prices.xlsx", values=None):
+    values = values if values is not None else {(0, 0): 5.0, (1, 0): 7.0}
+    return {name.casefold(): ExternalBook(name, path, {"Sheet1": value_sheet("Sheet1", values)})}
+
+
+def test_syntax():
+    for text in (
+        "=[Prices.xlsx]Sheet1!A1",
+        "=SUM('[My Prices.xlsx]Jan 1'!$A$1:B3)",
+        "='[it''s.xlsx]Sheet1'!A1",
+        "=[a.xlsx]S!A:A+[@Price]",
+    ):
+        assert to_formula(parse_formula(text)) == text
+    assert parse_formula("=[Prices.xlsx]Sheet1!A1").book == "Prices.xlsx"
+
+
+def test_cached_values_and_errors():
+    wb, sheet = make({
+        "A1": "=[Prices.xlsx]Sheet1!A1*2", "A2": "=SUM([Prices.xlsx]Sheet1!A1:A2)",
+        "A3": "=[Other.xlsx]Sheet1!A1", "A4": "=[Prices.xlsx]Nope!A1",
+    })  # fmt: skip
+    assert val(sheet, "A1") == REF  # nothing read yet
+    assert set(external.links(wb.workbook)) == {"prices.xlsx", "other.xlsx"}
+    wb.execute(SetExternal(linked()))
+    assert val(sheet, "A1") == 10 and val(sheet, "A2") == 12
+    assert val(sheet, "A3") == REF and val(sheet, "A4") == REF
+    wb.undo()
+    assert val(sheet, "A1") == REF
+
+
+def test_structure_changes_do_not_touch_other_workbooks():
+    tree = parse_formula("=[Prices.xlsx]Sheet1!A2+Sheet1!A2")
+    shifted = refshift.insert_lines(tree, "Sheet1", "Sheet1", Axis.ROW, 0, 1)
+    assert to_formula(shifted) == "=[Prices.xlsx]Sheet1!A2+Sheet1!A3"
+    assert (
+        to_formula(refshift.rename_sheet(tree, "Sheet1", "Data"))
+        == "=[Prices.xlsx]Sheet1!A2+Data!A2"
+    )
+    copied = refshift.shift_for_copy(tree, 1, 0)  # copying shifts like any reference
+    assert to_formula(copied) == "=[Prices.xlsx]Sheet1!A3+Sheet1!A3"
+    wb, sheet = make({"B1": "=[Prices.xlsx]Sheet1!A1"})
+    wb.execute(SetExternal(linked()))
+    wb.execute(InsertLines(sheet, Axis.ROW, 0, 1))
+    wb.execute(RenameSheet(sheet, "Data"))
+    assert raw(sheet, "B2") == "=[Prices.xlsx]Sheet1!A1" and val(sheet, "B2") == 5
+
+
+def test_native_roundtrip(tmp_path):
+    wb, _sheet = make({"A1": "=[Prices.xlsx]Sheet1!A2"})
+    wb.execute(SetExternal(linked(path="../data/Prices.xlsx", values={(1, 0): "x"})))
+    back = reload_native(wb.workbook, tmp_path)
+    assert val(back.workbook.sheets[0], "A1") == "x"
+    book = back.workbook.external["prices.xlsx"]
+    assert book.path == "../data/Prices.xlsx" and book.sheet("sheet1").value(1, 0) == "x"
+
+
+def test_refresh_from_loaded_workbook():
+    source, _src_sheet = make({"A1": "1", "A2": "=A1+1", "A5": "far", "C1": "unused"})
+    wb, sheet = make({"A1": "=SUM([Prices.xlsx]Sheet1!A1:A2)", "A2": "=[Prices.xlsx]Sheet1!A:A"})
+    needed = external.referenced(wb.workbook)["prices.xlsx"][1]
+    book = external.refreshed(
+        ExternalBook("Prices.xlsx", "Prices.xlsx"), source.workbook, needed, "p"
+    )
+    assert set(book.sheets["Sheet1"].cells) == {(0, 0), (1, 0), (4, 0)}  # referenced cells only
+    wb.execute(SetExternal({"prices.xlsx": book}))
+    assert val(sheet, "A1") == 3 and val(sheet, "A6") == "far"  # whole column spills
+
+
+def test_paths():
+    base = os.path.join(os.sep, "home", "u", "docs")
+    assert external.resolve("Prices.xlsx", base) == os.path.join(base, "Prices.xlsx")
+    assert external.resolve("/abs/x.xlsx", base) == "/abs/x.xlsx"
+    assert external.relative(os.path.join(base, "sub", "x.xlsx"), base) == os.path.join(
+        "sub", "x.xlsx"
+    )
+    assert external.relative("/far/away/x.xlsx", base) == "/far/away/x.xlsx"
+
+
+def test_unread_books():
+    wb, _sheet = make({"A1": "=[Prices.xlsx]Sheet1!A1", "A2": "=[New.xlsx]S!A1"})
+    wb.execute(SetExternal(linked()))
+    assert external.has_external_refs(wb.workbook) and external.unread(wb.workbook) == ["new.xlsx"]

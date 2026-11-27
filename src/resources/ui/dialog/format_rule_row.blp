@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The Exqui Contributors
+using Gtk 4.0;
+using Adw 1;
+// conditional formatting rule (title), its ranges (subtitle), a preview of its look and
+// the `moves` menu; activating the row edits the rule
+template $ExquiFormatRuleRow: Adw.ActionRow {
+  title: bind template.item as <$ExquiListEntry>.title;
+  subtitle: bind template.item as <$ExquiListEntry>.subtitle;
+  use-markup: false; // rule texts hold user values
+  activatable: true;
+  // prefixes are prepended: the drag handle ends up before the preview
+
+  [prefix]
+  $ExquiColorBlob preview {
+    valign: center;
+  }
+
+  [prefix]
+  Image {
+    icon-name: "exqui-drag-handle-symbolic";
+
+    styles [
+      "dim-label",
+    ]
+  }
+
+  [suffix]
+  Image {
+    // hint only: the row itself opens the editor
+    icon-name: "document-edit-symbolic";
+
+    styles [
+      "dim-label",
+    ]
+  }
+
+  [suffix]
+  Button {
+    icon-name: "user-trash-symbolic";
+    valign: center;
+    tooltip-text: _("Delete Rule");
+    clicked => $on_delete();
+
+    styles [
+      "flat",
+    ]
+  }
+
+  [suffix]
+  MenuButton {
+    icon-name: "view-more-symbolic";
+    valign: center;
+    tooltip-text: _("More");
+    menu-model: bind template.moves;
+    visible: bind $has_moves(template.moves) as <bool>;
+
+    styles [
+      "flat",
+    ]
+  }
+}

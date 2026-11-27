@@ -1,0 +1,195 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The Exqui Contributors
+using Gtk 4.0;
+using Adw 1;
+// insert/edit chart: type, data, titles, legend; live preview
+template $ExquiChartDialog: Adw.Dialog {
+  title: _("Chart");
+  content-width: 460;
+  content-height: 640;
+  // fits inside the smallest window (360x294)
+  width-request: 320;
+  height-request: 260;
+  default-widget: apply_button;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup {
+        DrawingArea preview {
+          height-request: 200;
+
+          styles [
+            "card",
+          ]
+        }
+      }
+
+      Adw.PreferencesGroup {
+        Adw.ComboRow type_row {
+          title: _("_Type");
+          use-underline: true;
+          use-subtitle: true;
+          notify::selected => $on_changed();
+
+          model: StringList {
+            strings [
+              _("Column"),
+              _("Bar"),
+              _("Line"),
+              _("Area"),
+              _("Pie"),
+              _("Donut"),
+              _("Scatter"),
+            ]
+          };
+
+          styles [
+            "property",
+          ]
+        }
+
+        Adw.ComboRow grouping_row {
+          title: _("_Grouping");
+          use-underline: true;
+          use-subtitle: true;
+          notify::selected => $on_changed();
+
+          model: StringList {
+            strings [
+              _("Clustered"),
+              _("Stacked"),
+              _("100 %"),
+            ]
+          };
+
+          styles [
+            "property",
+          ]
+        }
+      }
+
+      Adw.PreferencesGroup data_group {
+        title: _("Data");
+
+        Adw.EntryRow range_row {
+          title: _("Data _Range");
+          use-underline: true;
+          changed => $on_range_changed();
+          entry-activated => $on_apply();
+        }
+
+        Adw.SwitchRow transpose_row {
+          title: _("_Transpose");
+          subtitle: _("Series in columns");
+          use-underline: true;
+          notify::active => $on_transpose();
+        }
+      }
+
+      // a ChartSeriesRow per series
+      Adw.PreferencesGroup series_group {
+        title: _("Series");
+
+        header-suffix: Button {
+          icon-name: "list-add-symbolic";
+          tooltip-text: _("Add Series");
+          valign: center;
+          clicked => $on_add_series();
+
+          styles [
+            "flat",
+          ]
+        };
+      }
+
+      Adw.PreferencesGroup axes_group {
+        title: _("Axes");
+
+        $ExquiChartAxisRow value_axis_row {
+          title: _("Value Axis");
+          changed => $on_changed();
+        }
+
+        $ExquiChartAxisRow secondary_axis_row {
+          title: _("Secondary Value Axis");
+          changed => $on_changed();
+        }
+
+        $ExquiChartAxisRow x_axis_row {
+          title: _("Horizontal Value Axis");
+          changed => $on_changed();
+        }
+      }
+
+      Adw.PreferencesGroup {
+        title: _("Labels");
+
+        Adw.EntryRow title_row {
+          title: _("Ti_tle");
+          use-underline: true;
+          changed => $on_changed();
+        }
+
+        Adw.EntryRow x_title_row {
+          title: _("_Horizontal Axis Title");
+          use-underline: true;
+          changed => $on_changed();
+        }
+
+        Adw.EntryRow y_title_row {
+          title: _("_Vertical Axis Title");
+          use-underline: true;
+          changed => $on_changed();
+        }
+
+        Adw.ComboRow legend_row {
+          title: _("_Legend");
+          use-underline: true;
+          use-subtitle: true;
+          notify::selected => $on_changed();
+
+          model: StringList {
+            strings [
+              _("Right"),
+              _("Bottom"),
+              _("Top"),
+              _("Left"),
+              _("None"),
+            ]
+          };
+
+          styles [
+            "property",
+          ]
+        }
+
+        Adw.SwitchRow labels_row {
+          title: _("_Data Labels");
+          use-underline: true;
+          notify::active => $on_changed();
+        }
+      }
+    };
+
+    [bottom]
+    Box {
+      margin-top: 12;
+      margin-bottom: 18;
+      halign: center;
+
+      Button apply_button {
+        label: _("_Insert");
+        use-underline: true;
+        clicked => $on_apply();
+
+        styles [
+          "pill",
+          "suggested-action",
+        ]
+      }
+    }
+  };
+}

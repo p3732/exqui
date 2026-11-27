@@ -1,0 +1,608 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 The Exqui Contributors
+
+"""Smoke steps: window mixin contracts, dialogs, zoom, dark mode, smallest size."""
+
+import annotationlib
+import contextlib
+import gc
+import gettext
+import logging
+import os
+import weakref
+
+from exqui.core.base.address import Range
+from exqui.core.editing.commands import RenameSheet
+from gi.repository import Adw, GLib, Gtk
+
+from .util import (
+    check,
+    check_eq,
+    frames,
+    shot,
+    undo,
+    until,
+)
+
+
+def mixin_contracts(ctx):
+    """Window and grid provide what their mixins need."""
+    win, grid = ctx.win, ctx.grid
+    from exqui.ui.grid import drawings, editor, geometry, render
+    from exqui.ui.window import files, search, workbook_links
+    from exqui.ui.window import format as fmt  # not the builtin
+
+    for host, protocol in (
+        (grid, render.GridRenderHost),
+        (grid, editor.GridEditHost),
+        (grid, geometry.GridGeometryHost),
+        (win, files.FilesHost),
+        (win, fmt.FormatHost),
+        (win, search.SearchHost),
+        (win, workbook_links.LinksHost),
+        (grid, drawings.GridDrawingsHost),
+    ):
+        names = annotationlib.get_annotations(protocol, format=annotationlib.Format.FORWARDREF)
+        missing = [name for name in names if not hasattr(host, name)]
+        check(not missing, f"{type(host).__name__} provides {protocol.__name__} {missing or ''}")
+
+
+def about_and_shortcuts(ctx):
+    app, win = ctx.app, ctx.win
+    app.activate_action("about", None)
+    yield
+    dialog = win.get_visible_dialog()
+    check(dialog is not None and dialog.__class__.__name__ == "AboutDialog", "about dialog opens")
+    if dialog is not None:
+        dialog.close()
+    yield
+
+    # keyboard shortcuts dialog (Adw.Application, from resources)
+    check(app.lookup_action("shortcuts") is not None, "app.shortcuts action exists")
+    check(
+        "<Control>question" in app.get_accels_for_action("app.shortcuts"), "Ctrl+? opens shortcuts"
+    )
+    app.activate_action("shortcuts", None)
+    yield
+    dialog = win.get_visible_dialog()
+    check(
+        dialog is not None and dialog.__class__.__name__ == "ShortcutsDialog",
+        "shortcuts dialog opens",
+    )
+    yield from shot(win, "10-shortcuts")
+    if dialog is not None:
+        dialog.close()
+    yield
+
+
+def closed_dialogs_freed(ctx):
+    """Children's signals connect to dialog methods: a cycle through C only dispose breaks."""
+    app, win = ctx.app, ctx.win
+    refs = {}
+    for group, action in (
+        (win, "win.edit-note"),
+        (win, "win.names"),  # a DocumentDialog
+        (win, "win.conditional"),
+        (win, "win.validation"),
+        (win, "win.sort-dialog"),
+        (win, "win.insert-chart"),
+        (app, "about"),  # not an Exqui class
+    ):
+        group.activate_action(action, None)
+        yield
+        dialog = win.get_visible_dialog()
+        check(dialog is not None, f"{action} opens a dialog")
+        if dialog is None:
+            continue
+        refs[type(dialog).__name__] = weakref.ref(dialog)
+        dialog.close()
+        del dialog
+        yield
+    check(win.get_visible_dialog() is None, "all dialogs closed")
+
+    def all_freed():
+        gc.collect()
+        return all(ref() is None for ref in refs.values())
+
+    yield from until(all_freed, 30)
+    alive = [name for name, ref in refs.items() if ref() is not None]
+    check(not alive, f"closed dialogs freed {alive or ''}")
+
+
+def closed_window_freed(ctx):
+    """Including its grid, toolbar and workbook."""
+    app = ctx.app
+    win = app.new_window()
+    win.present()
+    yield
+    refs = {
+        "ExquiWindow": weakref.ref(win),
+        "GridView": weakref.ref(win.grid()),
+        "Toolbar": weakref.ref(win.toolbar),
+        "Workbook": weakref.ref(win.workbook),
+    }
+    win.close()  # pristine: closes without asking
+    del win
+
+    def all_freed():
+        gc.collect()
+        return all(ref() is None for ref in refs.values())
+
+    yield from until(all_freed, 30)
+    alive = [name for name, ref in refs.items() if ref() is not None]
+    check(not alive, f"closed window freed {alive or ''}")
+
+
+def closed_data_dialogs_freed(ctx):
+    """Own window: pivot and scenario dialogs (code-built rows connect to them), and a chart
+    sheet's page once the window goes."""
+    from exqui.core.editing.commands import SetCells
+    from exqui.core.model.sheet import DEFAULT_STYLE
+    from exqui.ui.dialog.chart_dialog import ChartDialog
+    from exqui.ui.dialog.pivot_dialog import ROLES, PivotDialog
+    from exqui.ui.dialog.scenario_dialog import ScenarioDialog
+
+    app = ctx.app
+    win = app.new_window()
+    win.present()
+    yield
+    data = {(0, 0): "Region", (0, 1): "Sales"}
+    for r, (region, sales) in enumerate((("North", "10"), ("South", "20"), ("North", "5")), 1):
+        data[(r, 0)], data[(r, 1)] = region, sales
+    win.document.execute(
+        SetCells(win.grid().sheet, {p: (v, DEFAULT_STYLE) for p, v in data.items()})
+    )
+    win.grid().select_range(Range.parse("A1:B4"))
+    refs = {}
+    for action, kind in (("win.pivot-table", PivotDialog), ("win.scenarios", ScenarioDialog)):
+        win.activate_action(action, None)
+        yield
+        dialog = win.get_visible_dialog()
+        check(isinstance(dialog, kind), f"{action} opens its dialog")
+        if not isinstance(dialog, kind):
+            continue
+        if isinstance(dialog, PivotDialog):
+            dialog.field_entries.get_item(0).role_index = ROLES.index("filter")
+            check(dialog._filter_rows, "a filter field gets its switches")
+        else:
+            check(dialog._value_rows, "the scenario's cells get value rows")
+        refs[kind.__name__] = weakref.ref(dialog)
+        dialog.close()
+        del dialog
+        yield
+
+    def freed(names):
+        gc.collect()
+        return all(refs[n]() is None for n in names)
+
+    dialogs = list(refs)
+    yield from until(lambda: freed(dialogs), 30)
+    alive = [n for n in dialogs if refs[n]() is not None]
+    check(not alive, f"closed pivot and scenario dialogs freed {alive or ''}")
+
+    win.activate_action("win.insert-chart", None)
+    yield
+    dialog = win.get_visible_dialog()
+    if isinstance(dialog, ChartDialog):
+        dialog.on_apply()
+    del dialog
+    yield
+    win.activate_action("win.chart-to-sheet", None)
+    yield
+    page = win._pages.get(win.current_sheet())
+    view = page.get_child() if page is not None else None
+    check(view is not None and win.grid() is None, "a chart sheet is shown")
+    refs["ChartSheetView"] = weakref.ref(view)
+    refs["ExquiWindow"] = weakref.ref(win)
+    del page, view
+    win.destroy()  # changed: close() would ask to save
+    del win
+    rest = ["ChartSheetView", "ExquiWindow"]
+    yield from until(lambda: freed(rest), 30)
+    alive = [n for n in rest if refs[n]() is not None]
+    check(not alive, f"a window with a chart sheet freed {alive or ''}")
+
+
+def removed_pages_freed(ctx):
+    """Window stays open: pages of a deleted sheet and of a chart sheet moved back."""
+    from exqui.core.editing.commands import SetCells
+    from exqui.core.model.sheet import DEFAULT_STYLE
+    from exqui.ui.dialog.chart_dialog import ChartDialog
+
+    app = ctx.app
+    win = app.new_window()
+    win.present()
+    yield
+    first = win.current_sheet()
+    win.activate_action("win.add-sheet", None)
+    yield
+    sheet = win.current_sheet()
+    check(sheet is not first and win.grid() is not None, "a sheet added")
+    refs = {
+        "SheetView": weakref.ref(win._pages[sheet].get_child()),
+        "GridView": weakref.ref(win.grid()),
+    }
+    win._delete_sheet(sheet)
+    yield
+
+    def freed(names):
+        gc.collect()
+        return all(refs[n]() is None for n in names)
+
+    names = ["SheetView", "GridView"]
+    yield from until(lambda: freed(names), 30)
+    alive = [n for n in names if refs[n]() is not None]
+    check(not alive, f"a deleted sheet's page freed {alive or ''}")
+
+    data = {(0, 0): "Name", (0, 1): "Value", (1, 0): "a", (1, 1): "1", (2, 0): "b", (2, 1): "2"}
+    win.document.execute(SetCells(first, {p: (v, DEFAULT_STYLE) for p, v in data.items()}))
+    win.grid().select_range(Range.parse("A1:B3"))
+    win.activate_action("win.insert-chart", None)
+    yield
+    dialog = win.get_visible_dialog()
+    if isinstance(dialog, ChartDialog):
+        dialog.on_apply()
+    del dialog
+    yield
+    win.activate_action("win.chart-to-sheet", None)
+    yield
+    chart_sheet = win.current_sheet()
+    refs["ChartSheetView"] = weakref.ref(win._pages[chart_sheet].get_child())
+    win.activate_action("win.chart-to-worksheet", GLib.Variant.new_string(first.name))
+    yield
+    check(chart_sheet not in win.workbook.sheets, "the chart moved back onto the worksheet")
+    del chart_sheet
+    yield from until(lambda: freed(["ChartSheetView"]), 30)
+    check(refs["ChartSheetView"]() is None, "a chart sheet's page freed once it is gone")
+    win.destroy()  # changed: close() would ask to save
+    del win
+    yield
+
+
+def printer_freed(ctx):
+    """After a PDF export, incl. the print operation (its handlers point back: a cycle
+    Python's GC must see)."""
+    win, outdir = ctx.win, ctx.outdir
+    printer = win._printer()
+    check(printer is not None, "the sheet has a printer")
+    if printer is None:
+        return
+    pdf = os.path.join(outdir, "printer-freed.pdf")
+    printer.run(win, pdf_path=pdf)
+    refs = {"SheetPrinter": weakref.ref(printer), "PrintOperation": weakref.ref(printer.op)}
+    del printer
+    yield
+
+    def freed():
+        gc.collect()
+        return all(ref() is None for ref in refs.values())
+
+    yield from until(freed, 30)
+    alive = [name for name, ref in refs.items() if ref() is not None]
+    check(not alive, f"printer freed after an export {alive or ''}")
+
+
+def other_dialogs_freed(ctx):
+    """Dialogs no other step opens, built directly on an own window (opening path doesn't
+    affect lifetime)."""
+    from collections import Counter
+    from types import SimpleNamespace
+
+    from exqui.core.editing import table_ops
+    from exqui.core.model.validation_rule import ValidationRule
+    from exqui.ui.dialog.alt_text_dialog import AltTextDialog
+    from exqui.ui.dialog.crop_dialog import CropDialog
+    from exqui.ui.dialog.custom_format_dialog import CustomFormatDialog
+    from exqui.ui.dialog.dialogs import (
+        CsvSaveDialog,
+        FileChangedDialog,
+        ImportReportDialog,
+        RenameDialog,
+        SaveChangesDialog,
+    )
+    from exqui.ui.dialog.external_links_dialog import ExternalLinksDialog
+    from exqui.ui.dialog.link_dialog import LinkDialog
+    from exqui.ui.dialog.picture_border_dialog import PictureBorderDialog
+    from exqui.ui.dialog.protect_dialog import ProtectDialog, UnprotectDialog
+    from exqui.ui.dialog.table_dialog import TableDialog, TableOptionsDialog
+    from exqui.ui.dialog.text_import_dialog import TextImportDialog
+    from exqui.ui.dialog.validation_alert import ValidationAlert
+
+    app = ctx.app
+    win = app.new_window()
+    win.present()
+    yield
+    sheet, grid = win.current_sheet(), win.grid()
+    for r, (item, qty) in enumerate((("Item", "Qty"), ("a", "1"), ("b", "2"))):
+        grid.set_cell_text(r, 0, item)
+        grid.set_cell_text(r, 1, qty)
+    rng = Range.parse("A1:B3")
+    win.document.execute(table_ops.create_table(win.workbook, sheet, rng, True)[0])
+    table = table_ops.tables.table_at(sheet, 0, 0)
+    check(table is not None, "a table for its options dialog")
+    rule = ValidationRule((Range.parse("C1"),), style="warning")
+    builds = (
+        lambda: ProtectDialog(win, sheet),
+        lambda: TableOptionsDialog(win, table),
+        lambda: ValidationAlert(rule),
+        lambda: UnprotectDialog("Sheet"),
+        lambda: LinkDialog(win),
+        lambda: TableDialog(win),
+        lambda: CustomFormatDialog("General", win.locale),
+        lambda: TextImportDialog("a.csv", b"a;b\n1;2\n", "utf-8", [";", ","]),
+        lambda: CropDialog((0.0, 0.0, 0.0, 0.0)),
+        lambda: PictureBorderDialog(None),
+        lambda: AltTextDialog(""),
+        lambda: ImportReportDialog("a.xlsx", SimpleNamespace(skipped=Counter({"Macros": 1}))),
+        lambda: ExternalLinksDialog([("b.xlsx", "/nowhere/b.xlsx")]),
+        lambda: RenameDialog("Sheet1"),
+        lambda: SaveChangesDialog(),
+        lambda: CsvSaveDialog("a.csv", ["Formatting"]),
+        lambda: FileChangedDialog("a.exqui"),
+    )
+    refs = {}
+    for build in builds:
+        dialog = build()
+        dialog.present(win)
+        yield
+        refs[type(dialog).__name__] = weakref.ref(dialog)
+        if isinstance(dialog, Adw.AlertDialog):
+            dialog.force_close()  # Escape without close response keeps it open
+        else:
+            dialog.close()
+        del dialog
+        yield
+    check(win.get_visible_dialog() is None, "all dialogs closed")
+
+    def freed():
+        gc.collect()
+        return all(ref() is None for ref in refs.values())
+
+    yield from until(freed, 30)
+    alive = [name for name, ref in refs.items() if ref() is not None]
+    check(not alive, f"{len(refs)} other closed dialogs freed {alive or ''}")
+    del table
+    win.destroy()  # changed: close() would ask to save
+    del win
+    yield
+
+
+def pane_focus(ctx):
+    """F6 / Shift+F6 cycle sheet, sheet tabs, toolbar and formula bar."""
+    win, grid = ctx.win, ctx.grid
+    app = win.get_application()
+    check_eq(app.get_accels_for_action("win.next-pane"), ["F6"], "F6 is win.next-pane")
+    check_eq(
+        app.get_accels_for_action("win.previous-pane"), ["<Shift>F6"], "Shift+F6 previous pane"
+    )
+
+    def pane():
+        focus = win.get_focus()
+        for name in ("tab_view", "sheet_switcher", "toolbar", "formula_bar"):
+            if focus is not None and focus.is_ancestor(getattr(win, name)):
+                return name
+        return None
+
+    grid.grab_focus()
+    yield
+    order = []
+    for _step in range(4):
+        win.activate_action("win.next-pane", None)
+        yield
+        order.append(pane())
+    check_eq(order, ["sheet_switcher", "toolbar", "formula_bar", "tab_view"], "F6 order")
+    check(win.get_focus() is grid, "F6 returns to the grid")
+    win.activate_action("win.previous-pane", None)
+    yield
+    check_eq(pane(), "formula_bar", "Shift+F6 goes backwards")
+    win.activate_action("win.next-pane", None)
+    yield
+    grid.start_edit()
+    yield
+    focus = win.get_focus()
+    win.activate_action("win.next-pane", None)
+    yield
+    check(grid.editing and win.get_focus() is focus, "F6 does nothing while editing a cell")
+    grid.cancel_edit()
+    yield
+
+
+def zoom(ctx):
+    """Menu levels, zoom steps."""
+    win = ctx.win
+    grid = win.grid()
+    section = win.zoom_button.get_menu_model().get_item_link(0, "section")
+    zoom_items = [
+        section.get_item_attribute_value(i, "label", None).get_string()
+        for i in range(section.get_n_items())
+    ]
+    check(
+        zoom_items == ["50%", "75%", "90%", "100%", "125%", "150%", "200%"]
+        and win.zoom_button.get_label() == "100%",
+        f"zoom levels ({zoom_items})",
+    )
+    width = grid.get_width()
+    win.activate_action("win.zoom", GLib.Variant.new_string("200"))
+    yield
+    check(
+        grid.zoom == 2
+        and win.zoom_button.get_label() == "200%"
+        and abs(grid.view_width() - width / 2) < 1,
+        f"zoomed to 200 % ({grid.zoom}, {grid.view_width()})",
+    )
+    grid.select_range(Range.parse("B2"))
+    x, y, w, h = grid.cell_rect(1, 1)
+    check_eq(grid.hit(x + w / 2, y + h / 2)[1:], (1, 1), "hit testing in unzoomed px")
+    grid.start_edit()
+    yield from frames(2)
+    bounds = grid.editor.compute_bounds(grid)[1]
+    check(
+        abs(bounds.get_x() - x * 2) < 2 and bounds.get_width() >= w * 2 - 2,
+        f"editor scaled with the grid ({bounds.get_x()}, {bounds.get_width()} for {x}, {w})",
+    )
+    yield from shot(win, "35-zoom-200")
+    grid.cancel_edit()
+    grid.emit("zoom-step", -1)
+    check_eq(win.zoom_button.get_label(), "150%", "zooming out one step")
+    win.activate_action("win.zoom", GLib.Variant.new_string("100"))
+    check_eq(grid.zoom, 1, "back to 100 %")
+
+
+def dark_mode(ctx):
+    win = ctx.win
+    Adw.StyleManager.get_default().set_color_scheme(Adw.ColorScheme.FORCE_DARK)
+    yield from frames(2)
+    yield from shot(win, "04-dark")
+    Adw.StyleManager.get_default().set_color_scheme(Adw.ColorScheme.DEFAULT)
+
+
+def _overview_texts(switcher) -> set:
+    """Visible texts of the overview's own widgets, not window content."""
+    texts = set()
+    for w in switcher.overview_internals():
+        for getter in ("get_label", "get_title", "get_placeholder_text", "get_tooltip_text"):
+            if w.get_mapped() and hasattr(w, getter):
+                value = getattr(w, getter)()
+                if isinstance(value, str) and value:
+                    texts.add(value)
+    return texts
+
+
+def narrow_window(ctx):
+    """HIG minimum size (360x294), standard scale."""
+    win, wb = ctx.win, ctx.wb
+    Gtk.Settings.get_default().props.gtk_xft_dpi = 96 * 1024
+    bottom_bar = win.sheet_switcher.get_parent()
+    yield from frames(2)
+    wide_height = bottom_bar.get_height()
+    win.set_default_size(360, 294)
+    yield from frames(2)
+    content = win.get_content()
+    min_w = content.measure(Gtk.Orientation.HORIZONTAL, -1)[0]
+    min_h = content.measure(Gtk.Orientation.VERTICAL, -1)[0]
+    check(min_w <= 360 and min_h <= 294, f"fits 360x294 (minimum {min_w}x{min_h})")
+    win.activate_action("win.find-replace", None)
+    yield from frames(2)
+    min_w = content.measure(Gtk.Orientation.HORIZONTAL, -1)[0]
+    min_h = content.measure(Gtk.Orientation.VERTICAL, -1)[0]
+    check(min_w <= 360 and min_h <= 294, f"fits 360x294 while searching (minimum {min_w}x{min_h})")
+    yield from shot(win, "09b-narrow-search")
+    check(not win.toolbar.get_visible(), "narrow + replace hides the formatting toolbar")
+    win.set_search(False)
+    check(
+        win.lookup_action("print-from-menu").get_enabled(), "narrow layout: print in the main menu"
+    )
+    check(
+        not win.print_button.get_visible() and win.save_content.get_label() == "",
+        "narrow layout: icon-only header buttons",
+    )
+    check(
+        win.selection_indicator.get_visible()
+        and win.sheet_switcher.get_visible_child_name() == "narrow",
+        "narrow layout: selection indicator kept, sheet name + tab button instead of the tab bar",
+    )
+    check_eq(bottom_bar.get_height(), wide_height, "narrow layout: bottom bar keeps its height")
+    check_eq(
+        win.sheet_switcher.sheet_label.get_text(),
+        wb.sheets[0].name,
+        "narrow layout: sheet name shown",
+    )
+    win.document.execute(RenameSheet(wb.sheets[0], "A rather long sheet name for a narrow window"))
+    yield from frames(2)
+    label = win.sheet_switcher.sheet_label
+    check(
+        label.get_text() == wb.sheets[0].name
+        and label.get_layout().is_ellipsized()
+        and label.get_width() < label.measure(Gtk.Orientation.HORIZONTAL, -1)[1],
+        "long sheet name follows renames, ellipsized at the end",
+    )
+    yield from shot(win, "09-narrow")
+    undo(win)
+    yield
+    # tab button opens the overview; its new-tab button adds a sheet
+    sheets = len(wb.sheets)
+    win.sheet_switcher.tab_button.activate()
+    yield from until(lambda: win.tab_overview.get_open(), 50)
+    yield from frames(3)
+    check(win.tab_overview.get_open(), "tab button opens the sheet overview")
+    # SheetSwitcher HACK replaces libadwaita's "tab" texts; failure here: libadwaita
+    # internals changed (app keeps working)
+    switcher = win.sheet_switcher
+    check(switcher.relabel_overview(), "overview: internal text widgets found")
+    check_eq(
+        win.sheet_switcher.tab_button.get_first_child().get_tooltip_text(),
+        _("Show Sheets"),
+        "tab button tooltip",
+    )
+    texts = _overview_texts(switcher)
+    check(
+        ngettext("{count} Sheet", "{count} Sheets", 1).format(count=1) in texts
+        and _("New _Sheet") in texts
+        and not texts & _libadwaita_tab_texts(),
+        f"overview speaks of sheets ({sorted(texts)})",
+    )
+    yield from shot(win, "09c-narrow-overview")
+    page = win.tab_overview.emit("create-tab")
+    check(
+        len(wb.sheets) == sheets + 1 and page is win.tab_view.get_selected_page(),
+        "overview: new sheet",
+    )
+    yield from frames(2)
+    check(
+        ngettext("{count} Sheet", "{count} Sheets", 2).format(count=2) in _overview_texts(switcher),
+        "overview title follows the count",
+    )
+
+    def broken():
+        raise RuntimeError("broken on purpose")
+
+    switcher.overview_internals = broken
+    with _captured_log("exqui.ui.controls.sheet_switcher") as records:
+        check(not switcher.relabel_overview(), "relabeling failures are caught")
+    check(
+        [r.getMessage() for r in records] == ["relabeling Adw.TabOverview failed"],
+        "the caught failure is logged as a warning",
+    )
+    del switcher.overview_internals
+    win.tab_overview.set_open(False)
+    undo(win)
+    yield from frames(2)
+    win.set_default_size(1000, 640)
+    yield from frames(2)
+    check(win.toolbar.get_visible(), "formatting toolbar back after search")
+    check(
+        win.print_button.get_visible()
+        and win.save_content.get_label() != ""
+        and win.sheet_switcher.get_visible_child_name() == "wide",
+        "wide layout restored",
+    )
+    check(
+        not win.lookup_action("print-from-menu").get_enabled(),
+        "wide layout: print not in the main menu",
+    )
+    win.document.history.mark_saved()
+
+
+@contextlib.contextmanager
+def _captured_log(name):
+    """Collect logger records instead of printing them (expected warnings)."""
+    logger = logging.getLogger(name)
+    records = []
+    handler = logging.Handler()
+    handler.emit = records.append
+    logger.addHandler(handler)
+    propagate, logger.propagate = logger.propagate, False
+    try:
+        yield records
+    finally:
+        logger.removeHandler(handler)
+        logger.propagate = propagate
+
+
+def _libadwaita_tab_texts() -> set:
+    """libadwaita's "tab" texts (overview, tab button) in the current language."""
+    own = ("New _Tab", "Close Tab", "No Open Tabs", "No Tabs Found", "Search Tabs", "Search tabs")
+    texts = {gettext.dgettext("libadwaita", t) for t in (*own, "View Open Tabs")}
+    for n in (1, 2):
+        texts.add(gettext.dngettext("libadwaita", "%u Tab", "%u Tabs", n).replace("%u", str(n)))
+    return texts

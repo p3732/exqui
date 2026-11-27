@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The Exqui Contributors
+using Gtk 4.0;
+using Adw 1;
+
+template $ExquiSaveChangesDialog: Adw.AlertDialog {
+  heading: _("Save Changes?");
+  body: _("The workbook has unsaved changes. Changes which are not saved will be permanently lost.");
+  default-response: "save";
+  close-response: "cancel";
+
+  responses [
+    cancel: _("_Cancel"),
+    discard: _("_Discard") destructive,
+    save: _("_Save") suggested,
+  ]
+}

@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The Exqui Contributors
+using Gtk 4.0;
+using Adw 1;
+// how a pivot values column (`item`) is summarized; shown while its role is "values";
+// changes go back to the item in on_selected
+template $ExquiPivotFunctionRow: Adw.ComboRow {
+  title: bind $summarize_title(template.item as <$ExquiPivotField>.field) as <string>;
+  use-markup: false; // column names are cell text
+  visible: bind $is_values(template.item as <$ExquiPivotField>.role-index) as <bool>;
+  // pivots.FUNCTIONS; before `selected`: a new model resets it
+  model: StringList {
+    strings [
+      _("Sum"),
+      _("Count"),
+      _("Average"),
+      _("Minimum"),
+      _("Maximum"),
+    ]
+  };
+
+  selected: bind template.item as <$ExquiPivotField>.function-index;
+  notify::selected => $on_selected();
+}

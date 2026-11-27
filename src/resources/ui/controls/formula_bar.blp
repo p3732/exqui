@@ -1,0 +1,288 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The Exqui Contributors
+using Gtk 4.0;
+using Adw 1;
+// name box and names button, formula entry, cell type menu, search toggle; while searching,
+// the search bar (replace row below) replaces the formula entry
+template $ExquiFormulaBar: Box {
+  styles [
+    "toolbar",
+  ]
+
+  ShortcutController {
+    Shortcut {
+      trigger: "<Alt>c";
+      action: "action(win.search-match-case)";
+    }
+
+    Shortcut {
+      trigger: "<Alt>w";
+      action: "action(win.search-whole-word)";
+    }
+
+    // Ctrl+G (Next Match) is win.go-to-cell, which checks the focus
+    Shortcut {
+      trigger: "<Shift><Control>g";
+      action: "action(win.find-previous)";
+    }
+  }
+
+  Box name_group {
+    visible: bind template.reference-visible;
+    valign: start;
+
+    styles [
+      "linked",
+    ]
+
+    Entry name_box {
+      width-chars: 5;
+      max-width-chars: 8;
+      tooltip-text: _("Cell Reference – type e.g. B5 or A1:C10 and press Enter");
+      activate => $on_name_activate();
+    }
+
+    // filled icon while the selection is a defined range
+    Button names_button {
+      focus-on-click: false;
+      icon-name: "exqui-range-symbolic";
+      tooltip-text: _("Names");
+      action-name: "win.names";
+    }
+  }
+
+  Stack formula_stack {
+    visible-child-name: bind $stack_page(template.searching) as <string>;
+    hexpand: true;
+    hhomogeneous: false;
+    vhomogeneous: false;
+
+    StackPage {
+      name: "formula";
+
+      child: Box {
+        spacing: 6;
+        valign: start;
+
+        Label {
+          label: "ƒx";
+
+          styles [
+            "dim-label",
+          ]
+        }
+
+        Entry formula_entry {
+          editable: bind template.editable;
+          hexpand: true;
+          width-chars: 3;
+          tooltip-text: _("Cell Content");
+          activate => $on_formula_activate();
+          changed => $on_formula_changed();
+          // capture: before the entry's own Return handling
+          EventControllerKey {
+            propagation-phase: capture;
+            key-pressed => $on_formula_key();
+          }
+        }
+      };
+    }
+
+    StackPage {
+      name: "search";
+
+      child: Box {
+        orientation: vertical;
+        spacing: 6;
+
+        Box {
+          spacing: 6;
+          // search entry with inline option toggles and a filter menu; styled as
+          // an entry in style.css (.exqui-search-field)
+          Box search_field {
+            hexpand: true;
+            spacing: 2;
+
+            styles [
+              "exqui-search-field",
+            ]
+
+            EventControllerKey {
+              propagation-phase: capture;
+              key-pressed => $on_search_key();
+            }
+
+            Image {
+              icon-name: "system-search-symbolic";
+
+              styles [
+                "dim-label",
+              ]
+            }
+
+            Text search_text {
+              hexpand: true;
+              width-chars: 3;
+              placeholder-text: _("Search cells");
+              changed => $on_search_text_changed();
+              activate => $on_search_text_activate();
+            }
+
+            ToggleButton {
+              focus-on-click: false;
+              tooltip-text: _("Match Case (Alt+C)");
+              action-name: "win.search-match-case";
+
+              child: Label {
+                label: "Aa";
+              };
+
+              styles [
+                "flat",
+              ]
+            }
+
+            ToggleButton {
+              focus-on-click: false;
+              tooltip-text: _("Match Whole Word (Alt+W)");
+              action-name: "win.search-whole-word";
+
+              child: Label {
+                label: "<u>ab</u>";
+                use-markup: true;
+              };
+
+              styles [
+                "flat",
+              ]
+            }
+
+            MenuButton filter_button {
+              focus-on-click: false;
+              icon-name: "exqui-filter-symbolic";
+              tooltip-text: _("Search Options");
+              menu-model: search_menu;
+
+              styles [
+                "flat",
+              ]
+            }
+          }
+
+          Box search_nav {
+            spacing: 6;
+            // explicit, so the spacer's hexpand does not propagate up
+            hexpand: false;
+            // takes the size group's extra width, keeping the buttons right-aligned
+            Box {
+              hexpand: true;
+            }
+
+            Box {
+              styles [
+                "linked",
+              ]
+
+              Button {
+                focus-on-click: false;
+                icon-name: "go-up-symbolic";
+                tooltip-text: _("Previous Match (Shift+Ctrl+G)");
+                action-name: "win.find-previous";
+              }
+
+              Button {
+                focus-on-click: false;
+                icon-name: "go-down-symbolic";
+                tooltip-text: _("Next Match (Ctrl+G)");
+                action-name: "win.find-next";
+              }
+            }
+
+            ToggleButton replace_toggle {
+              focus-on-click: false;
+              icon-name: "edit-find-replace-symbolic";
+              tooltip-text: _("Find and Replace (Ctrl+H)");
+              action-name: "win.search-replace";
+            }
+          }
+        }
+
+        // replace row; the size group keeps both entries aligned
+        Box replace_row {
+          visible: bind template.replace-visible;
+          spacing: 6;
+
+          Entry replace_entry {
+            hexpand: true;
+            width-chars: 3;
+            placeholder-text: _("Replace with");
+            activate => $on_replace_activate();
+          }
+
+          Adw.SplitButton replace_button {
+            focus-on-click: false;
+            label: _("_Replace");
+            use-underline: true;
+            tooltip-text: _("Replace in the Current Match and Go to the Next One");
+            action-name: "win.replace-one";
+            menu-model: replace_menu;
+          }
+        }
+      };
+    }
+  }
+
+  // order must match core.formatting.preset_formats()
+  $ExquiCellTypeButton number_format {
+    visible: bind template.searching inverted;
+    sensitive: bind template.format-sensitive;
+    valign: start;
+    focus-on-click: false;
+    chosen => $on_cell_type();
+  }
+
+  ToggleButton search_button {
+    valign: start;
+    focus-on-click: false;
+    icon-name: "system-search-symbolic";
+    tooltip-text: _("Find (Ctrl+F)");
+    action-name: "win.search";
+  }
+}
+
+SizeGroup {
+  mode: horizontal;
+
+  widgets [
+    search_nav,
+    replace_button,
+  ]
+}
+
+menu search_menu {
+  section {
+    item {
+      label: _("Match Whole _Cell");
+      action: "win.search-whole-cell";
+    }
+
+    item {
+      label: _("Search Displayed _Values");
+      action: "win.search-in-values";
+    }
+
+    item {
+      label: _("Current _Sheet Only");
+      action: "win.search-current-sheet";
+    }
+  }
+}
+
+menu replace_menu {
+  section {
+    item {
+      label: _("Replace _All");
+      action: "win.replace-all";
+    }
+  }
+}

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg gpa:rendering="symbolic" xmlns="http://www.w3.org/2000/svg" xmlns:gpa="https://www.gtk.org/grappa" width="16" height="16" gpa:version="1" gpa:state="0" gpa:state-names="outline">
+  <!-- ".0" with a left arrow below: show fewer decimal places -->
+  <circle cx="4" cy="8" r="1.25" fill="rgb(0,0,0)" stroke="none" gpa:states="outline" gpa:fill="foreground"/>
+  <rect x="7" y="1.75" width="3.5" height="7" rx="1.75" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="rgb(0,0,0)" fill="none" gpa:states="outline" gpa:stroke="foreground"/>
+  <path d="M 12.25 13 L 3.75 13 M 6 10.75 L 3.75 13 L 6 15.25" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="rgb(0,0,0)" fill="none" gpa:states="outline" gpa:stroke="foreground"/>
+</svg>

@@ -1,0 +1,158 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* SPDX-FileCopyrightText: 2026 The Exqui Contributors */
+
+/* loaded automatically by Adw.Application from the resource base path */
+
+.exqui-grid {
+  font-feature-settings: "tnum";
+}
+
+.exqui-cell-editor {
+  background-color: var(--view-bg-color);
+  color: var(--view-fg-color);
+  box-shadow: inset 0 0 0 2px var(--accent-bg-color);
+  padding: 0 5px;
+  min-height: 0;
+}
+
+/* search field: a box that looks like an entry and hosts option toggles */
+.exqui-search-field {
+  background-color: alpha(currentColor, 0.1);
+  border-radius: 6px;
+  min-height: 34px;
+  padding: 0 3px 0 9px;
+  outline: 0 solid transparent;
+  outline-offset: 2px;
+  transition: outline-color 200ms, outline-width 200ms, outline-offset 200ms;
+}
+
+.exqui-search-field:focus-within {
+  outline: 2px solid alpha(var(--accent-color), 0.5);
+  outline-offset: -2px;
+}
+
+.exqui-search-field.error {
+  color: var(--error-color);
+  background-color: alpha(var(--error-color), 0.1);
+}
+
+.exqui-search-field.error:focus-within {
+  outline-color: alpha(var(--error-color), 0.5);
+}
+
+.exqui-search-field > button {
+  min-height: 24px;
+  min-width: 24px;
+  padding: 0 4px;
+  margin: 5px 0;
+}
+
+.exqui-search-field > menubutton > button {
+  min-height: 24px;
+  min-width: 24px;
+  padding: 0 4px;
+  margin: 5px 0;
+}
+
+/* active search options use the accent color */
+.exqui-search-field > button:checked,
+.exqui-search-field > menubutton.active-filter > button {
+  color: var(--accent-color);
+}
+
+/* toolbar: fade buttons scrolled off at the sides (from Nautilus' path bar) */
+.exqui-toolbar > scrolledwindow undershoot.left {
+  background: linear-gradient(to right, var(--headerbar-shade-color) 6px, transparent 24px);
+  border-left: solid 1px var(--border-color);
+}
+
+.exqui-toolbar > scrolledwindow undershoot.right {
+  background: linear-gradient(to left, var(--headerbar-shade-color) 6px, transparent 24px);
+  border-right: solid 1px var(--border-color);
+}
+
+/* toolbar: horizontal scrollbar sits flush with the bottom edge */
+.exqui-toolbar > scrolledwindow > scrollbar.horizontal > range > trough,
+.exqui-toolbar > scrolledwindow > scrollbar.horizontal.overlay-indicator:not(.hovering) > range > trough {
+  margin-bottom: 0;
+}
+
+/* menus with flat icon buttons (context menu: cut/copy/paste/clear) */
+popover.menu.exqui-flat-buttons box.horizontal-buttons {
+  border-spacing: 3px;
+}
+
+/* GTK links these buttons; separate them again */
+popover.menu.exqui-flat-buttons box.horizontal-buttons > button.model {
+  background: none;
+  box-shadow: none;
+  border-radius: 6px;
+}
+
+popover.menu.exqui-flat-buttons box.horizontal-buttons > button.model:hover,
+popover.menu.exqui-flat-buttons box.horizontal-buttons > button.model:selected {
+  background-color: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+popover.menu.exqui-flat-buttons box.horizontal-buttons > button.model:active {
+  background-color: color-mix(in srgb, currentColor 19%, transparent);
+}
+
+/* borders menu: flat icon buttons like the context menu's */
+popover.menu.exqui-border-menu button.flat {
+  background: none;
+  box-shadow: none;
+  border-radius: 6px;
+  min-height: 32px;
+}
+
+popover.menu.exqui-border-menu button.flat:hover {
+  background-color: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+popover.menu.exqui-border-menu button.flat:active {
+  background-color: color-mix(in srgb, currentColor 19%, transparent);
+}
+
+/* selection indicator: count framed like a grid selection; fill handle: a square
+   background in the box's bottom-right corner, its padding overlapping the label border */
+.exqui-selection-frame {
+  padding: 0 3px 3px 0;
+  background-image: linear-gradient(currentColor, currentColor);
+  background-size: 7px 7px;
+  background-position: right bottom;
+  background-repeat: no-repeat;
+}
+
+.exqui-selection-frame > label {
+  border: 1px dashed currentColor;
+  border-radius: 2px;
+  padding: 0 3px;
+}
+
+/* toolbar: the button collapsing a section is half as wide as the others */
+.exqui-toolbar button.exqui-collapse-button {
+  min-width: 0;
+  padding-left: 0;
+  padding-right: 0;
+  -gtk-icon-size: 12px;
+}
+
+/* text buttons inside menus look like the menu items around them */
+popover.menu button.exqui-menu-text {
+  font-weight: normal;
+}
+
+/* cell type menu: entries without gaps, separators with little space */
+popover.menu.exqui-cell-type-menu list.navigation-sidebar {
+  padding: 0;
+}
+
+popover.menu.exqui-cell-type-menu list.navigation-sidebar > row {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+popover.menu.exqui-cell-type-menu separator {
+  margin: 3px 0;
+}

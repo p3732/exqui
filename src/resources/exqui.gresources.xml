@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gresources>
+  <gresource prefix="/io/github/p3732/exqui">
+    <!-- UI files generated from Blueprint -->
+    <file>ui/alt_text_dialog.ui</file>
+    <file>ui/cell_type_button.ui</file>
+    <file>ui/cell_type_row.ui</file>
+    <file>ui/chart_axis_row.ui</file>
+    <file>ui/chart_dialog.ui</file>
+    <file>ui/chart_series_row.ui</file>
+    <file>ui/chart_sheet_view.ui</file>
+    <file>ui/chart_slice_row.ui</file>
+    <file>ui/conditional_dialog.ui</file>
+    <file>ui/crop_dialog.ui</file>
+    <file>ui/csv_save_dialog.ui</file>
+    <file>ui/custom_format_dialog.ui</file>
+    <file>ui/defined_name_row.ui</file>
+    <file>ui/edit_range_row.ui</file>
+    <file>ui/external_links_dialog.ui</file>
+    <file>ui/file_changed_dialog.ui</file>
+    <file>ui/filter_popover.ui</file>
+    <file>ui/filter_value_check.ui</file>
+    <file>ui/format_rule_row.ui</file>
+    <file>ui/formula_bar.ui</file>
+    <file>ui/grid_view.ui</file>
+    <file>ui/import_report_dialog.ui</file>
+    <file>ui/link_dialog.ui</file>
+    <file>ui/linked_file_row.ui</file>
+    <file>ui/names_dialog.ui</file>
+    <file>ui/note_dialog.ui</file>
+    <file>ui/picture_border_dialog.ui</file>
+    <file>ui/pivot_dialog.ui</file>
+    <file>ui/pivot_function_row.ui</file>
+    <file>ui/pivot_role_row.ui</file>
+    <file>ui/protect_dialog.ui</file>
+    <file>ui/rename_dialog.ui</file>
+    <file>ui/save_changes_dialog.ui</file>
+    <file>ui/scenario_dialog.ui</file>
+    <file>ui/scenario_row.ui</file>
+    <file>ui/selection_indicator.ui</file>
+    <file>ui/sheet_switcher.ui</file>
+    <file>ui/sheet_view.ui</file>
+    <file>ui/sort_column_row.ui</file>
+    <file>ui/sort_dialog.ui</file>
+    <file>ui/sort_level_row.ui</file>
+    <file>ui/table_dialog.ui</file>
+    <file>ui/table_options_dialog.ui</file>
+    <file>ui/text_import_dialog.ui</file>
+    <file>ui/toolbar.ui</file>
+    <file>ui/unprotect_dialog.ui</file>
+    <file>ui/validation_alert.ui</file>
+    <file>ui/validation_dialog.ui</file>
+    <file>ui/window.ui</file>
+    <!-- Adw.Application loads the shortcuts dialog from this exact path -->
+    <file alias="shortcuts-dialog.ui">ui/shortcuts-dialog.ui</file>
+
+    <file>style.css</file>
+  </gresource>
+  <gresource prefix="/io/github/p3732/exqui/icons/scalable/actions">
+    <!-- Aliased upstream icons: themes cannot replace them, updating stays easy -->
+    <file preprocess="xml-stripblanks" alias="exqui-calendar-symbolic.svg">calendar-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="exqui-chain-link-symbolic.svg">chain-link-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="exqui-comment-symbolic.svg">comment-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="exqui-drag-handle-symbolic.svg">draggable-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="exqui-eraser-symbolic.svg">eraser-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="exqui-eye-closed-symbolic.svg">eye-closed-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="exqui-image-symbolic.svg">image-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="exqui-lock-symbolic.svg">padlock-closed-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="exqui-money-symbolic.svg">money-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="exqui-sort-ascending-symbolic.svg">view-sort-ascending-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="exqui-sort-descending-symbolic.svg">view-sort-descending-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="exqui-sort-symbolic.svg">reorder-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="exqui-validation-symbolic.svg">checkbox-symbolic.svg</file>
+
+    <!-- Non-upstream or modified icons -->
+    <file preprocess="xml-stripblanks">exqui-border-all-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-border-bottom-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-border-diagonal-cross-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-border-diagonal-down-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-border-diagonal-up-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-border-inside-horizontal-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-border-inside-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-border-inside-vertical-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-border-left-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-border-none-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-border-outside-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-border-right-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-border-top-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-borders-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-chart-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-comment-no-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-decimals-fewer-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-decimals-more-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-fill-color-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-filter-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-freeze-panes-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-insert-cols-left-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-insert-cols-right-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-insert-rows-above-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-insert-rows-below-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-merge-cells-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-numbers-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-protect-sheet-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-range-filled-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-range-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-table-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-text-color-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-valign-bottom-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-valign-center-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-valign-top-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-wrap-text-symbolic.svg</file>
+  </gresource>
+</gresources>

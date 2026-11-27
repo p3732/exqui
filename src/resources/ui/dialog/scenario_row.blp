@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The Exqui Contributors
+using Gtk 4.0;
+using Adw 1;
+// scenario manager: a scenario (title), its changing cells and comment (subtitle)
+template $ExquiScenarioRow: Adw.ActionRow {
+  title: bind template.item as <$ExquiListEntry>.title;
+  subtitle: bind template.item as <$ExquiListEntry>.subtitle;
+  use-markup: false; // names and comments
+
+  [suffix]
+  Button {
+    icon-name: "media-playback-start-symbolic";
+    valign: center;
+    tooltip-text: _("Show");
+    clicked => $on_show();
+
+    styles [
+      "flat",
+    ]
+  }
+
+  [suffix]
+  Button {
+    icon-name: "document-edit-symbolic";
+    valign: center;
+    tooltip-text: _("Edit");
+    clicked => $on_edit();
+
+    styles [
+      "flat",
+    ]
+  }
+
+  [suffix]
+  Button {
+    icon-name: "user-trash-symbolic";
+    valign: center;
+    tooltip-text: _("Delete");
+    clicked => $on_delete();
+
+    styles [
+      "flat",
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The Exqui Contributors
+using Gtk 4.0;
+using Adw 1;
+// sort dialog: a column no level uses yet (its `item`); activating it adds a level
+template $ExquiSortColumnRow: Adw.ActionRow {
+  title: bind template.item as <$ExquiSortColumn>.title;
+  use-markup: false; // column names are cell text
+  activatable: true;
+
+  [suffix]
+  Image {
+    icon-name: "list-add-symbolic";
+    tooltip-text: _("Add Level");
+  }
+}

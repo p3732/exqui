@@ -1,0 +1,13 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The Exqui Contributors
+using Gtk 4.0;
+using Adw 1;
+// tab page: a sheet's scrollable grid
+template $ExquiSheetView: Adw.Bin {
+  child: ScrolledWindow {
+    hexpand: true;
+    vexpand: true;
+
+    child: $ExquiGridView grid {};
+  };
+}

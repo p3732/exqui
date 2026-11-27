@@ -1,0 +1,10 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The Exqui Contributors
+using Gtk 4.0;
+// one value of the filtered column; checked values stay shown. Toggling goes back to the
+// item in on_toggled (bindings through `template.item` are one-way)
+template $ExquiFilterValueCheck: CheckButton {
+  label: bind template.item as <$ExquiFilterValue>.label;
+  active: bind template.item as <$ExquiFilterValue>.shown;
+  toggled => $on_toggled();
+}

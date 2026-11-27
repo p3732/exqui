@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The Exqui Contributors
+using Gtk 4.0;
+using Adw 1;
+// sheet tabs, or in narrow windows the sheet's name and the tab overview button;
+// vhomogeneous: keeps the tab bar's height
+template $ExquiSheetSwitcher: Stack {
+  vhomogeneous: true;
+  hhomogeneous: false;
+
+  StackPage {
+    name: "wide";
+
+    child: Adw.TabBar tab_bar {
+      view: bind template.view;
+      autohide: false;
+      hexpand: true;
+
+      end-action-widget: Box {
+        spacing: 6;
+        // only shown while sheets are hidden
+        MenuButton hidden_sheets_button {
+          visible: false;
+          focus-on-click: false;
+          icon-name: "exqui-eye-closed";
+          tooltip-text: _("Hidden Sheets");
+          menu-model: hidden_sheets_menu;
+          // the tab bar is at the bottom of the window
+          direction: up;
+
+          styles [
+            "flat",
+          ]
+        }
+
+        Button {
+          focus-on-click: false;
+          icon-name: "list-add-symbolic";
+          tooltip-text: _("Add Sheet");
+          action-name: "win.add-sheet";
+        }
+      };
+    };
+  }
+
+  StackPage {
+    name: "narrow";
+
+    child: Box {
+      spacing: 6;
+      // the selected sheet's name
+      Label sheet_label {
+        label: bind template.view as <Adw.TabView>.selected-page.title;
+        hexpand: true;
+        xalign: 1;
+        ellipsize: end;
+      }
+
+      // opens the tab overview
+      Adw.TabButton tab_button {
+        view: bind template.view;
+        focus-on-click: false;
+        action-name: "overview.open";
+        valign: center;
+      }
+    };
+  }
+}
+
+menu hidden_sheets_menu {
+  // one entry per hidden sheet, filled in Python
+  section hidden_sheets_section {
+    label: _("Hidden Sheets");
+  }
+}

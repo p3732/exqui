@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The Exqui Contributors
+using Gtk 4.0;
+using Adw 1;
+// create table: name, range, header row
+template $ExquiTableDialog: Adw.Dialog {
+  title: _("Create Table");
+  content-width: 420;
+  // fits inside the smallest window (360x294)
+  width-request: 320;
+  default-widget: create_button;
+  focus-widget: name_row;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup group {
+        Adw.EntryRow name_row {
+          title: _("Table Name");
+          changed => $on_changed();
+          entry-activated => $on_create();
+        }
+
+        Adw.EntryRow range_row {
+          title: _("Range");
+          changed => $on_changed();
+          entry-activated => $on_create();
+        }
+
+        Adw.SwitchRow header_switch {
+          title: _("First Row Contains Headers");
+          subtitle: _("Otherwise a header row is inserted above");
+          active: true;
+        }
+      }
+
+      Adw.PreferencesGroup {
+        Button create_button {
+          label: _("C_reate");
+          use-underline: true;
+          halign: center;
+          clicked => $on_create();
+
+          styles [
+            "pill",
+            "suggested-action",
+          ]
+        }
+      }
+    };
+  };
+}

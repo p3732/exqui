@@ -1,0 +1,167 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The Exqui Contributors
+using Gtk 4.0;
+using Adw 1;
+using Gio 2.0;
+// filter button popover: sort, condition, value checklist
+template $ExquiFilterPopover: Popover {
+  position: bottom;
+
+  child: Box {
+    orientation: vertical;
+    spacing: 6;
+    margin-top: 6;
+    margin-bottom: 6;
+    margin-start: 6;
+    margin-end: 6;
+    width-request: 260;
+
+    Box {
+      homogeneous: true;
+      spacing: 6;
+
+      Button {
+        focus-on-click: false;
+        clicked => $on_sort_ascending();
+
+        child: Adw.ButtonContent {
+          icon-name: "exqui-sort-ascending-symbolic";
+          label: _("Sort A–Z");
+        };
+
+        styles [
+          "flat",
+        ]
+      }
+
+      Button {
+        focus-on-click: false;
+        clicked => $on_sort_descending();
+
+        child: Adw.ButtonContent {
+          icon-name: "exqui-sort-descending-symbolic";
+          label: _("Sort Z–A");
+        };
+
+        styles [
+          "flat",
+        ]
+      }
+    }
+
+    Separator {}
+
+    // order must match CONDITIONS in filter_popover.py
+    DropDown condition_dropdown {
+      notify::selected => $on_condition_changed();
+
+      model: StringList {
+        strings [
+          _("Filter by Values"),
+          _("Equals"),
+          _("Does Not Equal"),
+          _("Greater Than"),
+          _("Greater Than or Equal To"),
+          _("Less Than"),
+          _("Less Than or Equal To"),
+          _("Between"),
+          _("Contains"),
+          _("Does Not Contain"),
+          _("Begins With"),
+          _("Ends With"),
+          _("Top Items"),
+          _("Bottom Items"),
+          _("Top Percent"),
+          _("Bottom Percent"),
+        ]
+      };
+    }
+
+    Box condition_box {
+      spacing: 6;
+      visible: false;
+
+      Entry operand_entry {
+        hexpand: true;
+        activate => $on_apply();
+      }
+
+      Entry operand2_entry {
+        hexpand: true;
+        placeholder-text: _("and");
+        activate => $on_apply();
+      }
+    }
+
+    Box values_box {
+      orientation: vertical;
+      spacing: 6;
+
+      SearchEntry search_entry {
+        placeholder-text: _("Search Values");
+      }
+
+      // checked while every value the search shows is
+      CheckButton all_check {
+        label: _("(Select All)");
+        active: bind $all_shown(found_values.n-items, shown_values.n-items) as <bool>;
+        toggled => $on_all_toggled();
+      }
+
+      ScrolledWindow {
+        hscrollbar-policy: never;
+        propagate-natural-height: true;
+        max-content-height: 240;
+        // one $ExquiFilterValueCheck per entry of found_values (bound in Python)
+        ListBox values_list {
+          selection-mode: none;
+        }
+      }
+    }
+
+    Box {
+      spacing: 6;
+      halign: end;
+
+      Button clear_button {
+        label: _("_Clear Filter");
+        use-underline: true;
+        clicked => $on_clear();
+      }
+
+      Button {
+        label: _("_Apply");
+        use-underline: true;
+        clicked => $on_apply();
+
+        styles [
+          "suggested-action",
+        ]
+      }
+    }
+  };
+}
+
+// the column's values; those the search finds; of these, the checked ones
+Gio.ListStore value_entries {
+  item-type: typeof<$ExquiFilterValue>;
+}
+
+FilterListModel found_values {
+  model: value_entries;
+
+  filter: StringFilter {
+    expression: expr item as <$ExquiFilterValue>.label;
+    ignore-case: true;
+    search: bind search_entry.text;
+  };
+}
+
+FilterListModel shown_values {
+  model: found_values;
+  watch-items: true;
+
+  filter: BoolFilter {
+    expression: expr item as <$ExquiFilterValue>.shown;
+  };
+}

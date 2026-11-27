@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The Exqui Contributors
+using Gtk 4.0;
+using Adw 1;
+// names dialog: a defined name (title), its definition, value and scope (subtitle)
+template $ExquiDefinedNameRow: Adw.ActionRow {
+  title: bind template.item as <$ExquiListEntry>.title;
+  subtitle: bind template.item as <$ExquiListEntry>.subtitle;
+  use-markup: false; // names and formulas
+  subtitle-selectable: true;
+
+  [suffix]
+  Button {
+    icon-name: "find-location-symbolic";
+    valign: center;
+    tooltip-text: _("Go To");
+    visible: bind $is_range(template.item) as <bool>;
+    clicked => $on_go_to();
+
+    styles [
+      "flat",
+    ]
+  }
+
+  [suffix]
+  Button {
+    icon-name: "document-edit-symbolic";
+    valign: center;
+    tooltip-text: _("Edit");
+    clicked => $on_edit();
+
+    styles [
+      "flat",
+    ]
+  }
+
+  [suffix]
+  Button {
+    icon-name: "user-trash-symbolic";
+    valign: center;
+    tooltip-text: _("Delete");
+    clicked => $on_delete();
+
+    styles [
+      "flat",
+    ]
+  }
+}

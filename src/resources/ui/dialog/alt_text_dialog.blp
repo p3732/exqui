@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The Exqui Contributors
+using Gtk 4.0;
+using Adw 1;
+// picture alt text (for screen readers, kept in Excel files)
+template $ExquiAltTextDialog: Adw.AlertDialog {
+  focus-widget: entry;
+  heading: _("Alt Text");
+  body: _("Describe the picture for people who cannot see it.");
+  default-response: "save";
+  close-response: "cancel";
+
+  responses [
+    cancel: _("_Cancel"),
+    save: _("_Save") suggested,
+  ]
+
+  extra-child: Entry entry {
+    activates-default: true;
+  };
+}

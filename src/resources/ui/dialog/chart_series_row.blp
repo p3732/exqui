@@ -1,0 +1,153 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The Exqui Contributors
+using Gtk 4.0;
+using Adw 1;
+using Gdk 4.0;
+// chart dialog series: name, values, categories, color, options; bindings show what
+// applies to the dialog's `chart-kind`
+template $ExquiChartSeriesRow: Adw.ExpanderRow {
+  use-markup: false;
+  subtitle: bind values_row.text;
+  notify::color => $on_changed();
+
+  Adw.EntryRow name_row {
+    title: _("_Name (text, or =cell)");
+    use-underline: true;
+    changed => $on_changed();
+  }
+
+  Adw.EntryRow values_row {
+    title: _("_Values");
+    use-underline: true;
+    changed => $on_changed();
+  }
+
+  Adw.EntryRow categories_row {
+    title: bind $categories_title(template.chart-kind) as <string>;
+    use-underline: true;
+    changed => $on_changed();
+  }
+
+  Adw.ActionRow {
+    title: _("C_olor");
+    use-underline: true;
+    activatable-widget: color_button;
+    visible: bind $not_pie(template.chart-kind) as <bool>;
+
+    [suffix]
+    Button {
+      label: _("_Automatic");
+      use-underline: true;
+      valign: center;
+      visible: bind $is_set(template.color) as <bool>;
+      tooltip-text: _("Use the next color of the palette");
+      clicked => $on_automatic();
+
+      styles [
+        "flat",
+      ]
+    }
+
+    [suffix]
+    ColorDialogButton color_button {
+      valign: center;
+      rgba: bind $shown_rgba(template.color, template.automatic) as <Gdk.RGBA>;
+      notify::rgba => $on_color();
+
+      dialog: ColorDialog {
+        with-alpha: false;
+      };
+    }
+  }
+
+  // column/line/area charts: per-series type and secondary axis
+  Adw.ComboRow type_row {
+    title: _("_Type");
+    visible: bind $combinable(template.chart-kind) as <bool>;
+    use-underline: true;
+    use-subtitle: true;
+    notify::selected => $on_changed();
+
+    model: StringList {
+      strings [
+        _("As the Chart"),
+        _("Column"),
+        _("Line"),
+        _("Area"),
+      ]
+    };
+
+    styles [
+      "property",
+    ]
+  }
+
+  Adw.SwitchRow secondary_row {
+    title: _("_Secondary Axis");
+    subtitle: _("Values against the axis on the right");
+    visible: bind $combinable(template.chart-kind) as <bool>;
+    use-underline: true;
+    notify::active => $on_changed();
+  }
+
+  Adw.ComboRow trend_row {
+    title: _("_Trendline");
+    visible: bind $not_pie(template.chart-kind) as <bool>;
+    use-underline: true;
+    use-subtitle: true;
+    notify::selected => $on_changed();
+
+    model: StringList {
+      strings [
+        _("None"),
+        _("Linear"),
+        _("Exponential"),
+        _("Logarithmic"),
+        _("Power"),
+        _("Polynomial"),
+        _("Moving Average"),
+      ]
+    };
+
+    styles [
+      "property",
+    ]
+  }
+
+  Adw.SpinRow trend_order_row {
+    title: bind $order_title(trend_row.selected) as <string>;
+    use-underline: true;
+    visible: bind $order_shown(template.chart-kind, trend_row.selected) as <bool>;
+    digits: 0;
+    notify::value => $on_changed();
+
+    adjustment: Adjustment {
+      lower: 2;
+      upper: bind $order_upper(trend_row.selected) as <double>;
+      step-increment: 1;
+      value: 2;
+    };
+  }
+
+  // pie/doughnut: a ChartSliceRow per slice, filled in Python
+  Adw.ActionRow slices_header {
+    title: _("Slice Colors");
+    use-markup: false;
+
+    styles [
+      "dim-label",
+    ]
+  }
+
+  // hidden for the only series
+  Adw.ButtonRow remove_row {
+    title: _("_Remove Series");
+    visible: bind template.removable;
+    use-underline: true;
+    activated => $on_remove();
+
+    styles [
+      "destructive-action",
+    ]
+  }
+}

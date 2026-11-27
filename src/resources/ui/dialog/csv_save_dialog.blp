@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The Exqui Contributors
+using Gtk 4.0;
+using Adw 1;
+// confirms a lossy CSV save; body (file name, what is lost) set in Python
+template $ExquiCsvSaveDialog: Adw.AlertDialog {
+  heading: _("Save as CSV?");
+  default-response: "csv";
+  close-response: "cancel";
+
+  responses [
+    cancel: _("_Cancel"),
+    exqui: _("Save as _Exqui Workbook…"),
+    csv: _("Save as _CSV") destructive,
+  ]
+}

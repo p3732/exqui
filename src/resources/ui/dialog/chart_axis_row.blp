@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The Exqui Contributors
+using Gtk 4.0;
+using Adw 1;
+// value axis bounds and number format (empty: automatic)
+template $ExquiChartAxisRow: Adw.ExpanderRow {
+  use-markup: false;
+  subtitle: bind $scale_kind(min_row.text, max_row.text, format_row.text) as <string>;
+
+  Adw.EntryRow min_row {
+    title: _("_Minimum (empty: automatic)");
+    use-underline: true;
+    changed => $on_changed();
+  }
+
+  Adw.EntryRow max_row {
+    title: _("Ma_ximum (empty: automatic)");
+    use-underline: true;
+    changed => $on_changed();
+  }
+
+  Adw.EntryRow format_row {
+    title: _("_Number Format (empty: as the data)");
+    use-underline: true;
+    changed => $on_changed();
+  }
+}

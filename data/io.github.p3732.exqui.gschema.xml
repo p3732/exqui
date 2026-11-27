@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist gettext-domain="exqui">
+  <schema id="io.github.p3732.exqui" path="/io/github/p3732/exqui/">
+    <key name="show-edit-buttons" type="b">
+      <default>true</default>
+      <summary>Show the text style buttons in the toolbar</summary>
+    </key>
+    <key name="show-alignment-buttons" type="b">
+      <default>true</default>
+      <summary>Show the alignment buttons in the toolbar</summary>
+    </key>
+    <key name="show-number-buttons" type="b">
+      <default>true</default>
+      <summary>Show the buttons for more or fewer decimal places in the toolbar</summary>
+    </key>
+    <key name="show-border-buttons" type="b">
+      <default>true</default>
+      <summary>Show the cell buttons (borders, freeze panes, merging, locking, sheet protection) in the toolbar</summary>
+    </key>
+    <key name="show-data-buttons" type="b">
+      <default>true</default>
+      <summary>Show the table, filter, sort and data validation buttons in the toolbar</summary>
+    </key>
+    <key name="show-insert-buttons" type="b">
+      <default>true</default>
+      <summary>Show the chart, image, link and note buttons in the toolbar</summary>
+    </key>
+    <key name="show-font-buttons" type="b">
+      <default>true</default>
+      <summary>Show the font family and size controls and the color buttons in the toolbar</summary>
+    </key>
+    <key name="collapse-edit-buttons" type="b">
+      <default>false</default>
+      <summary>Collapse the Text Style section of the toolbar</summary>
+      <description>A collapsed section shows a single button with an overview of its settings.</description>
+    </key>
+    <key name="collapse-alignment-buttons" type="b">
+      <default>false</default>
+      <summary>Collapse the Alignment section of the toolbar</summary>
+      <description>A collapsed section shows a single button with an overview of its settings.</description>
+    </key>
+    <key name="collapse-number-buttons" type="b">
+      <default>false</default>
+      <summary>Collapse the Numbers section of the toolbar</summary>
+      <description>A collapsed section shows a single button with an overview of its settings.</description>
+    </key>
+    <key name="collapse-border-buttons" type="b">
+      <default>false</default>
+      <summary>Collapse the Cells section of the toolbar</summary>
+      <description>A collapsed section shows a single button with an overview of its settings.</description>
+    </key>
+    <key name="collapse-data-buttons" type="b">
+      <default>false</default>
+      <summary>Collapse the Data Refinement section of the toolbar</summary>
+      <description>A collapsed section shows a single button with an overview of its settings.</description>
+    </key>
+    <key name="collapse-insert-buttons" type="b">
+      <default>false</default>
+      <summary>Collapse the Insert section of the toolbar</summary>
+      <description>A collapsed section shows a single button with an overview of its settings.</description>
+    </key>
+    <key name="collapse-font-buttons" type="b">
+      <default>false</default>
+      <summary>Collapse the Font and Colors section of the toolbar</summary>
+      <description>A collapsed section shows a single button with an overview of its settings.</description>
+    </key>
+    <key name="hide-active-note" type="b">
+      <default>false</default>
+      <summary>Hide notes</summary>
+      <description>When on, note icons, note tooltips and the note of the selected cell are hidden.</description>
+    </key>
+  </schema>
+</schemalist>

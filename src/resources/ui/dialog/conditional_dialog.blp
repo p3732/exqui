@@ -1,0 +1,325 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The Exqui Contributors
+using Gtk 4.0;
+using Adw 1;
+using Gio 2.0;
+
+template $ExquiConditionalDialog: $ExquiDocumentDialog {
+  title: _("Conditional Formatting");
+  content-width: 480;
+  content-height: 620;
+  // fits inside the smallest window (360x294)
+  width-request: 320;
+  height-request: 260;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {
+      title-widget: Adw.WindowTitle window_title {};
+    }
+
+    content: Adw.PreferencesPage {
+      Adw.PreferencesGroup new_group {
+        // order must match RULE_TYPES in conditional_dialog.py
+        Adw.ComboRow type_row {
+          use-subtitle: true;
+
+          styles [
+            "property",
+          ]
+
+          title: _("Format Cells If");
+          notify::selected => $on_type_changed();
+
+          model: StringList {
+            strings [
+              _("Greater Than"),
+              _("Greater Than or Equal To"),
+              _("Less Than"),
+              _("Less Than or Equal To"),
+              _("Equal To"),
+              _("Not Equal To"),
+              _("Between"),
+              _("Not Between"),
+              _("Text Contains"),
+              _("Text Does Not Contain"),
+              _("Text Begins With"),
+              _("Text Ends With"),
+              _("Formula Is True"),
+              _("Color Scale"),
+            ]
+          };
+        }
+
+        Adw.EntryRow value_row {
+          title: _("Value");
+          changed => $on_changed();
+          entry-activated => $on_add();
+        }
+
+        Adw.EntryRow value2_row {
+          title: _("And");
+          visible: false;
+          changed => $on_changed();
+          entry-activated => $on_add();
+        }
+
+        // order must match FORMATS in conditional_dialog.py
+        Adw.ComboRow format_row {
+          use-subtitle: true;
+
+          styles [
+            "property",
+          ]
+
+          title: _("Format");
+
+          model: StringList {
+            strings [
+              _("Failed"),
+              _("Warning"),
+              _("Passed"),
+              _("Red Background"),
+              _("Red Text"),
+              _("Bold Text"),
+              _("Custom Format"),
+            ]
+          };
+
+          notify::selected => $on_type_changed();
+        }
+
+        // custom format: text style and colors
+        Adw.ActionRow style_row {
+          title: _("Text Style");
+          visible: false;
+
+          [suffix]
+          Box {
+            valign: center;
+
+            styles [
+              "linked",
+            ]
+
+            ToggleButton bold_toggle {
+              icon-name: "format-text-bold-symbolic";
+              tooltip-text: _("Bold");
+              valign: center;
+              notify::active => $on_changed();
+            }
+
+            ToggleButton italic_toggle {
+              icon-name: "format-text-italic-symbolic";
+              tooltip-text: _("Italic");
+              valign: center;
+              notify::active => $on_changed();
+            }
+
+            ToggleButton underline_toggle {
+              icon-name: "format-text-underline-symbolic";
+              tooltip-text: _("Underline");
+              valign: center;
+              notify::active => $on_changed();
+            }
+
+            ToggleButton strikethrough_toggle {
+              icon-name: "format-text-strikethrough-symbolic";
+              tooltip-text: _("Strikethrough");
+              valign: center;
+              notify::active => $on_changed();
+            }
+          }
+        }
+
+        Adw.ActionRow colors_row {
+          title: _("Colors");
+          visible: false;
+
+          [suffix]
+          $ExquiColorButton text_color {
+            role: "fg";
+            valign: center;
+            icon-name: "exqui-text-color-symbolic";
+            tooltip-text: _("Text Color");
+            title: _("Text Color");
+            notify::rgba => $on_changed();
+          }
+
+          [suffix]
+          $ExquiColorButton fill_color {
+            role: "bg";
+            valign: center;
+            icon-name: "exqui-fill-color-symbolic";
+            tooltip-text: _("Fill Color");
+            title: _("Fill Color");
+            notify::rgba => $on_changed();
+          }
+        }
+
+        // order must match SCALES in conditional_dialog.py
+        Adw.ComboRow scale_row {
+          use-subtitle: true;
+
+          styles [
+            "property",
+          ]
+
+          title: _("Colors");
+          visible: false;
+
+          model: StringList {
+            strings [
+              _("Green – Yellow – Red"),
+              _("Red – Yellow – Green"),
+              _("White – Green"),
+              _("White – Red"),
+            ]
+          };
+
+          notify::selected => $on_type_changed();
+        }
+
+        // color scale thresholds; order must match the *_KINDS lists in conditional_dialog.py
+        Adw.ComboRow min_type_row {
+          title: _("Minimum");
+          visible: false;
+          notify::selected => $on_changed();
+
+          styles [
+            "property",
+          ]
+
+          model: StringList {
+            strings [
+              _("Lowest Value"),
+              _("Number"),
+              _("Percent"),
+              _("Percentile"),
+            ]
+          };
+        }
+
+        Adw.EntryRow min_value_row {
+          title: _("Minimum Value");
+          visible: false;
+          changed => $on_changed();
+        }
+
+        Adw.ComboRow mid_type_row {
+          title: _("Midpoint");
+          visible: false;
+          notify::selected => $on_changed();
+
+          styles [
+            "property",
+          ]
+
+          model: StringList {
+            strings [
+              _("Number"),
+              _("Percent"),
+              _("Percentile"),
+            ]
+          };
+        }
+
+        Adw.EntryRow mid_value_row {
+          title: _("Midpoint Value");
+          visible: false;
+          changed => $on_changed();
+        }
+
+        Adw.ComboRow max_type_row {
+          title: _("Maximum");
+          visible: false;
+          notify::selected => $on_changed();
+
+          styles [
+            "property",
+          ]
+
+          model: StringList {
+            strings [
+              _("Highest Value"),
+              _("Number"),
+              _("Percent"),
+              _("Percentile"),
+            ]
+          };
+        }
+
+        Adw.EntryRow max_value_row {
+          title: _("Maximum Value");
+          visible: false;
+          changed => $on_changed();
+        }
+
+        // non-row children go below the rows
+        Box {
+          halign: center;
+          spacing: 12;
+          margin-top: 12;
+          // while editing a listed rule
+          Button cancel_button {
+            label: _("_Cancel");
+            use-underline: true;
+            visible: false;
+            clicked => $on_cancel_edit();
+
+            styles [
+              "pill",
+            ]
+          }
+
+          Button add_button {
+            label: _("_Add Rule");
+            use-underline: true;
+            sensitive: false;
+            clicked => $on_add();
+
+            styles [
+              "pill",
+              "suggested-action",
+            ]
+          }
+        }
+      }
+
+      // shown when the sheet has rules
+      Adw.PreferencesGroup list_group {
+        visible: bind rule_entries.n-items as <bool>;
+        title: _("Rules on This Sheet");
+        description: _("Rules higher in the list take precedence");
+        // activating a rule loads it for editing
+        ListBox rules_list {
+          selection-mode: none;
+          row-activated => $on_rule_activated();
+
+          styles [
+            "boxed-list",
+          ]
+        }
+      }
+
+      // shown instead of the list while there are no rules
+      Adw.PreferencesGroup empty_group {
+        visible: bind list_group.visible inverted;
+
+        Adw.StatusPage {
+          icon-name: "exqui-fill-color-symbolic";
+          title: _("No Conditional Formatting");
+          description: _("Add a rule above to highlight the selected cells depending on their values");
+
+          styles [
+            "compact",
+          ]
+        }
+      }
+    };
+  };
+}
+
+Gio.ListStore rule_entries {
+  item-type: typeof<$ExquiListEntry>;
+}
