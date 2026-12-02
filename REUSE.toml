@@ -11,6 +11,7 @@ path = [
     "pytest.ini",
     "io.github.p3732.exqui.json",
     "build-aux/ruff.toml",
+    "build-aux/windows/README.md",
     "data/io.github.p3732.exqui.desktop.in",
     "data/io.github.p3732.exqui.gschema.xml",
     "po/LINGUAS",

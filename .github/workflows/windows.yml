@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 The Exqui Contributors
+
+name: Windows
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v7
+      # Git Bash: MSYS2 is not set up yet. Same parsing as install-deps.sh
+      - name: Read package list
+        id: packages
+        shell: bash
+        run: |
+          list=$(sed -e 's/#.*//' -e '/^\s*$/d' -e 's/^\s*/mingw-w64-ucrt-x86_64-/' \
+            build-aux/windows/packages.txt | tr -s '[:space:]' ' ')
+          echo "list=$list" >> "$GITHUB_OUTPUT"
+      # installed here to cache the downloads; `update: true` would defeat the cache
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          cache: true
+          install: ${{ steps.packages.outputs.list }}
+      - name: Unit tests
+        run: python -m pytest -q test
+      - name: Build bundle and installer
+        run: build-aux/windows/build.sh
+      # archive: false: no zip around the file
+      - uses: actions/upload-artifact@v7
+        with:
+          path: _windows/*-setup.exe
+          archive: false
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          path: _windows/*-portable.zip
+          archive: false
+          if-no-files-found: error

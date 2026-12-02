@@ -31,7 +31,7 @@ def _calls_underscore(node) -> bool:
 def test_underscore_not_shadowed_where_texts_are_translated():
     problems = []
     for path in sorted(SRC.rglob("*.py")):
-        tree = ast.parse(path.read_text())
+        tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if (
                 isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda))
@@ -44,10 +44,10 @@ def test_underscore_not_shadowed_where_texts_are_translated():
 
 
 def test_marked_files_are_in_potfiles():
-    listed = set((SRC.parent / "po" / "POTFILES.in").read_text().split())
+    listed = set((SRC.parent / "po" / "POTFILES.in").read_text(encoding="utf-8").split())
     missing = []
     for path in sorted(SRC.rglob("*.py")):
-        tree = ast.parse(path.read_text())
+        tree = ast.parse(path.read_text(encoding="utf-8"))
         if any(
             isinstance(c, ast.Call)
             and isinstance(c.func, ast.Name)

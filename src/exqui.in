@@ -2,12 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 The Exqui Contributors
 
-import gettext
-import locale
-import os
 import signal
 import sys
-from contextlib import suppress
 
 VERSION = "@VERSION@"
 pkgdatadir = "@pkgdatadir@"
@@ -15,36 +11,8 @@ localedir = "@localedir@"
 
 sys.path.insert(1, pkgdatadir)
 signal.signal(signal.SIGINT, signal.SIG_DFL)
-locale.bindtextdomain("exqui", localedir)
-locale.textdomain("exqui")
-gettext.install("exqui", localedir, names=["ngettext"])  # builtins _ and ngettext
-
-
-def main() -> int:
-    # user input follows locale number/date/currency conventions
-    try:
-        locale.setlocale(locale.LC_ALL, "")
-    except locale.Error:  # a category's locale is missing: set the others
-        for category in (
-            locale.LC_CTYPE,
-            locale.LC_NUMERIC,
-            locale.LC_TIME,
-            locale.LC_COLLATE,
-            locale.LC_MONETARY,
-            locale.LC_MESSAGES,
-        ):
-            with suppress(locale.Error):
-                locale.setlocale(category, "")
-
-    from gi.repository import Gio
-
-    resource = Gio.Resource.load(os.path.join(pkgdatadir, "exqui.gresource"))
-    resource._register()
-
-    from exqui.app import ExquiApplication
-
-    return ExquiApplication(VERSION).run(sys.argv)
-
 
 if __name__ == "__main__":
-    sys.exit(main())
+    from exqui import startup
+
+    sys.exit(startup.run(VERSION, pkgdatadir, localedir))

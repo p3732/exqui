@@ -28,9 +28,21 @@ configure_file(
     install_mode: 'r-xr-xr-x',
 )
 
+# Windows bundle entry point
+if host_machine.system() == 'windows'
+    configure_file(
+        input: 'exqui-windows.py.in',
+        output: 'exqui-windows.py',
+        configuration: conf,
+        install: true,
+        install_dir: pkgdatadir,
+    )
+endif
+
 exqui_sources = [
     '__init__.py',
     'app.py',
+    'startup.py',
 ]
 
 install_data(exqui_sources, install_dir: moduledir)

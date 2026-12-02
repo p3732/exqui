@@ -10,6 +10,7 @@ NumberLocale applies only at the UI boundary (input, editor text, display).
 import functools
 import locale
 import re
+import sys
 from dataclasses import dataclass
 
 
@@ -62,15 +63,42 @@ def _date_convention(d_fmt: str) -> tuple[str, str]:
     return order, seps[0]
 
 
+def _strftime_from_windows(pattern: str) -> str:
+    """E.g. "dd.MM.yyyy" → "%d.%m.%Y"; drops quoted literals and other fields."""
+    pattern = re.sub(r"'[^']*'?", "", pattern)
+    fields = {"d": "%d", "M": "%m", "y": "%Y"}
+    return re.sub(r"d+|M+|y+", lambda m: fields[m.group()[0]], pattern)
+
+
+def _windows_short_date_pattern() -> str:
+    """Raises OSError if unavailable."""
+    import ctypes
+
+    buffer = ctypes.create_unicode_buffer(80)
+    get_info = ctypes.windll.kernel32.GetLocaleInfoEx
+    if not get_info(None, 0x1F, buffer, len(buffer)):  # LOCALE_SSHORTDATE
+        raise OSError("GetLocaleInfoEx failed")
+    return buffer.value
+
+
+def _short_date_strftime() -> str:
+    if sys.platform == "win32":  # no nl_langinfo
+        return _strftime_from_windows(_windows_short_date_pattern())
+    return locale.nl_langinfo(locale.D_FMT)
+
+
 def from_system() -> NumberLocale:
     """Conventions of the process locale (call locale.setlocale first)."""
     try:
         conv = locale.localeconv()
         numeric = locale.setlocale(locale.LC_NUMERIC)
         time_locale = locale.setlocale(locale.LC_TIME)
-        d_fmt = locale.nl_langinfo(locale.D_FMT)
-    except locale.Error, AttributeError, ValueError:
+    except locale.Error, ValueError:
         return CANONICAL
+    try:
+        d_fmt = _short_date_strftime()
+    except OSError, AttributeError, ValueError:  # numbers and currency still apply
+        d_fmt = ""
     if numeric in _C_LOCALES:
         decimal, group = ".", ","
     else:

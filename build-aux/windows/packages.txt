@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 The Exqui Contributors
+
+# MSYS2 packages without the mingw-w64-ucrt-x86_64- prefix
+
+# build
+meson
+ninja
+blueprint-compiler
+gettext-tools
+glib2
+desktop-file-utils
+
+# runtime
+python
+python-gobject
+python-cairo
+gtk4
+libadwaita
+python-openpyxl
+python-xlsxwriter
+python-defusedxml
+
+# tests
+python-pytest
+
+# bundle and installer
+pyinstaller
+pyinstaller-hooks-contrib
+python-pillow
+librsvg
+nsis
