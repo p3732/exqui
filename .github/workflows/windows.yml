@@ -1,0 +1,48 @@
+name: Windows
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      # Package list for setup-msys2 (runs in Git Bash: MSYS2 is not set up yet).
+      # Same parsing as build-aux/windows/install-deps.sh, which stays for local use.
+      - name: Read package list
+        id: packages
+        shell: bash
+        run: |
+          list=$(sed -e 's/#.*//' -e '/^\s*$/d' -e 's/^\s*/mingw-w64-ucrt-x86_64-/' \
+            build-aux/windows/packages.txt | tr -s '[:space:]' ' ')
+          echo "list=$list" >> "$GITHUB_OUTPUT"
+      # Installed by the action so its cache (pacman package downloads) is
+      # keyed on the list. No `update: true`: a full upgrade on every run
+      # downloads new packages and defeats the cache.
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          cache: true
+          install: ${{ steps.packages.outputs.list }}
+      - name: Unit tests
+        run: python -m pytest -q test
+      - name: Build bundle and installer
+        run: build-aux/windows/build.sh
+      # archive: false uploads the file itself (no zip around it)
+      - uses: actions/upload-artifact@v7
+        with:
+          path: _windows/*-setup.exe
+          archive: false
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          path: _windows/*-portable.zip
+          archive: false
+          if-no-files-found: error

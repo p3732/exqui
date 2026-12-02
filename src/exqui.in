@@ -1,8 +1,5 @@
 #!@PYTHON@
 
-import gettext
-import locale
-import os
 import signal
 import sys
 
@@ -12,16 +9,8 @@ localedir = "@localedir@"
 
 sys.path.insert(1, pkgdatadir)
 signal.signal(signal.SIGINT, signal.SIG_DFL)
-locale.bindtextdomain("exqui", localedir)
-locale.textdomain("exqui")
-gettext.install("exqui", localedir, names=["ngettext"])  # builtins _ and ngettext
 
 if __name__ == "__main__":
-    from gi.repository import Gio
+    from exqui import startup
 
-    resource = Gio.Resource.load(os.path.join(pkgdatadir, "exqui.gresource"))
-    resource._register()
-
-    from exqui import main
-
-    sys.exit(main.main(VERSION))
+    sys.exit(startup.run(VERSION, pkgdatadir, localedir))

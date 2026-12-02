@@ -83,10 +83,13 @@ def resolve(path: str, base_dir: str | None) -> str:
 
 def relative(path: str, base_dir: str | None) -> str:
     """Path to store: relative to base_dir (survives moving folders together),
-    absolute if more than two levels up."""
+    absolute if more than two levels up or on another drive (Windows)."""
     if base_dir is None:
         return path
-    rel = os.path.relpath(path, base_dir)
+    try:
+        rel = os.path.relpath(path, base_dir)
+    except ValueError:  # no relative path between drives
+        return path
     return path if rel.split(os.sep).count("..") > 2 else rel
 
 

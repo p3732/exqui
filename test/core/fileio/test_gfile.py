@@ -1,10 +1,20 @@
 """File access through Gio: etag conflicts, create-only writes, error
 mapping, Gio.File targets and cancelled loading."""
 
+import os
+
 import pytest
 from exqui.core.fileio import csv_io, gfile, native, xlsx_io
 from gi.repository import Gio
 from helpers import make
+
+
+def later(path):
+    """GLib's etag is the modification time only; file systems with coarse
+    timestamps (NTFS: system clock tick, ~16 ms) can give a quick rewrite the
+    old time. Move it a second ahead, as a later write would."""
+    st = os.stat(path)
+    os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000_000))
 
 
 def test_replace_refuses_a_file_changed_since_reading(tmp_path):
@@ -14,9 +24,9 @@ def test_replace_refuses_a_file_changed_since_reading(tmp_path):
     assert etag
     data, read_etag = gfile.read(str(path))
     assert read_etag == etag and native.loads(data).sheets[0].raw(0, 0) == "1"
-    # another program writes the file (a different size changes the etag even
-    # when the modification time stays in the same second)
+    # another program writes the file
     path.write_bytes(b'{"other": "program", "changes": true}')
+    later(path)
     with pytest.raises(gfile.FileChangedError):
         native.save(wb, str(path), etag)
     assert path.read_bytes() == b'{"other": "program", "changes": true}'  # untouched
@@ -32,6 +42,7 @@ def test_csv_save_checks_the_etag(tmp_path):
     wb, fmt = csv_io.parse(data, "a.csv")
     assert wb.sheets[0].name == "a"
     path.write_bytes(b"changed elsewhere\n")
+    later(path)
     with pytest.raises(gfile.FileChangedError):
         csv_io.save(wb.sheets[0], str(path), fmt=fmt, etag=etag)
     assert path.read_bytes() == b"changed elsewhere\n"
@@ -59,7 +70,8 @@ def test_gio_file_targets_and_names(tmp_path):
     native.save(wb, file)
     assert native.load(file).sheets[0].value(0, 0) == 3
     assert gfile.basename(file) == "Book.exqui"
-    assert gfile.folder(file) == str(tmp_path)
+    # GLib's parse name uses native separators, Python's path may not (MSYS2)
+    assert Gio.File.new_for_path(gfile.folder(file)).equal(Gio.File.new_for_path(str(tmp_path)))
     assert gfile.basename("/x/y/data.csv") == "data.csv"
 
 

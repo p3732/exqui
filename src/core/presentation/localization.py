@@ -7,6 +7,7 @@ NumberLocale applies only at the UI boundary (input, editor text, display).
 import functools
 import locale
 import re
+import sys
 from dataclasses import dataclass
 
 
@@ -59,15 +60,46 @@ def _date_convention(d_fmt: str) -> tuple[str, str]:
     return order, seps[0]
 
 
+def _windows_date_format(pattern: str) -> str:
+    """Windows short date pattern ("dd.MM.yyyy", "M/d/yyyy") as a strftime
+    format ("%d.%m.%Y"); quoted literals and other fields are dropped."""
+    pattern = re.sub(r"'[^']*'?", "", pattern)
+    fields = {"d": "%d", "M": "%m", "y": "%Y"}
+    return re.sub(r"d+|M+|y+", lambda m: fields[m.group()[0]], pattern)
+
+
+def _windows_short_date() -> str:
+    """The user's short date pattern (LOCALE_SSHORTDATE of the user default
+    locale); OSError when unavailable."""
+    import ctypes
+
+    buffer = ctypes.create_unicode_buffer(80)
+    get_info = ctypes.windll.kernel32.GetLocaleInfoEx
+    if not get_info(None, 0x1F, buffer, len(buffer)):  # LOCALE_SSHORTDATE
+        raise OSError("GetLocaleInfoEx failed")
+    return buffer.value
+
+
+def _date_format() -> str:
+    """Short date format of LC_TIME as strftime codes. Windows has no
+    nl_langinfo: there the user's regional settings are asked."""
+    if sys.platform == "win32":
+        return _windows_date_format(_windows_short_date())
+    return locale.nl_langinfo(locale.D_FMT)
+
+
 def from_system() -> NumberLocale:
     """Conventions of the process locale (call locale.setlocale first)."""
     try:
         conv = locale.localeconv()
         numeric = locale.setlocale(locale.LC_NUMERIC)
         time_locale = locale.setlocale(locale.LC_TIME)
-        d_fmt = locale.nl_langinfo(locale.D_FMT)
-    except locale.Error, AttributeError, ValueError:
+    except locale.Error, ValueError:
         return CANONICAL
+    try:
+        d_fmt = _date_format()
+    except OSError, AttributeError, ValueError:  # numbers and currency still apply
+        d_fmt = ""
     if numeric in _C_LOCALES:
         decimal, group = ".", ","
     else:

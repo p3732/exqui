@@ -1,6 +1,8 @@
 """References to other workbooks: syntax, cached values, updating (core)."""
 
+import ntpath
 import os
+import types
 
 from exqui.core.editing.commands import InsertLines, RenameSheet, SetExternal
 from exqui.core.features import external
@@ -80,13 +82,28 @@ def test_refresh_from_loaded_workbook():
 
 
 def test_paths():
-    base = os.path.join(os.sep, "home", "u", "docs")
+    base = os.path.abspath(os.path.join(os.sep, "home", "u", "docs"))  # with drive on Windows
+    absolute = os.path.abspath(os.path.join(os.sep, "abs", "x.xlsx"))
+    far = os.path.abspath(os.path.join(os.sep, "far", "away", "x.xlsx"))
     assert external.resolve("Prices.xlsx", base) == os.path.join(base, "Prices.xlsx")
-    assert external.resolve("/abs/x.xlsx", base) == "/abs/x.xlsx"
+    assert external.resolve(absolute, base) == absolute
     assert external.relative(os.path.join(base, "sub", "x.xlsx"), base) == os.path.join(
         "sub", "x.xlsx"
     )
-    assert external.relative("/far/away/x.xlsx", base) == "/far/away/x.xlsx"
+    assert external.relative(far, base) == far
+
+
+def test_windows_paths(monkeypatch):
+    """Windows rules (ntpath) on any system: no relative path between drives."""
+    # MSYS2's Python sets ntpath.sep to "/" (MSYSTEM): compare normalized
+    monkeypatch.setattr(external, "os", types.SimpleNamespace(path=ntpath, sep=ntpath.sep))
+    n = ntpath.normpath
+    base = r"C:\Users\u\Documents"
+    assert n(external.relative(r"C:\Users\u\Documents\sub\x.xlsx", base)) == n(r"sub\x.xlsx")
+    assert n(external.relative(r"D:\Data\x.xlsx", base)) == n(r"D:\Data\x.xlsx")
+    assert n(external.relative(r"C:\x.xlsx", base)) == n(r"C:\x.xlsx")  # 3 levels up
+    assert n(external.resolve(r"..\x.xlsx", base)) == n(r"C:\Users\u\x.xlsx")
+    assert n(external.resolve(r"D:\Data\x.xlsx", base)) == n(r"D:\Data\x.xlsx")
 
 
 def test_unread_books():

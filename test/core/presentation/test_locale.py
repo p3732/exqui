@@ -6,6 +6,7 @@ from exqui.core.editing.commands import SetCells
 from exqui.core.fileio import csv_io
 from exqui.core.model.sheet import DEFAULT_STYLE
 from exqui.core.model.workbook import Workbook
+from exqui.core.presentation import localization
 from exqui.core.presentation.formatting import cell_type_format, format_value, parse_input
 from exqui.core.presentation.localization import CANONICAL, NumberLocale, _date_convention
 from exqui.core.presentation.userinput import edit_text, to_raw
@@ -25,6 +26,37 @@ def test_date_convention():
     assert DE.date_format == "dd.mm.yyyy" and US.date_format == "mm/dd/yyyy"
     assert DE.arg_sep == ";" and US.arg_sep == ","
     assert cell_type_format("date", DE) == "dd.mm.yyyy"
+
+
+@pytest.mark.parametrize("pattern,order,sep", [
+    ("dd.MM.yyyy", "dmy", "."), ("d.M.yy", "dmy", "."), ("M/d/yyyy", "mdy", "/"),
+    ("yyyy-MM-dd", "ymd", "-"), ("dd/MM/yyyy", "dmy", "/"), ("yyyy'年'M'月'd'日'", "ymd", "-"),
+])  # fmt: skip
+def test_windows_date_pattern(pattern, order, sep):
+    """Windows short date patterns (GetLocaleInfoEx) give the same conventions;
+    unusable ones (only literals between the fields) fall back to ISO."""
+    assert _date_convention(localization._windows_date_format(pattern)) == (order, sep)
+
+
+def test_from_system_without_date_format(monkeypatch):
+    """Without a short date format (no nl_langinfo, as on Windows, and no
+    replacement) numbers and currency still follow the locale."""
+    monkeypatch.setattr(localization.locale, "setlocale", lambda category, value=None: "de_DE")
+    monkeypatch.setattr(
+        localization.locale,
+        "localeconv",
+        lambda: {"decimal_point": ",", "thousands_sep": ".", "currency_symbol": "€",
+                 "p_cs_precedes": 0, "p_sep_by_space": 1},
+    )  # fmt: skip
+
+    def missing():
+        raise AttributeError("nl_langinfo")
+
+    monkeypatch.setattr(localization, "_date_format", missing)
+    loc = localization.from_system()
+    assert (loc.decimal, loc.group) == (",", ".")
+    assert (loc.currency_symbol, loc.currency_before) == ("€", False)
+    assert (loc.date_order, loc.date_sep) == (CANONICAL.date_order, CANONICAL.date_sep)
 
 
 @pytest.mark.parametrize("loc,text,value,fmt", [

@@ -1,0 +1,43 @@
+"""Exqui launcher for Windows.
+
+Finds its files relative to itself instead of the paths configured at build
+time, so the installed tree can be moved, and is the entry point of the
+PyInstaller bundle (build-aux/windows/). Installed as
+<prefix>/share/exqui/exqui-windows.py; also runs from an MSYS2 shell:
+`python <prefix>/share/exqui/exqui-windows.py`.
+"""
+
+import os
+import sys
+from pathlib import Path
+
+VERSION = "@VERSION@"
+
+
+def _prefix() -> Path:
+    if getattr(sys, "frozen", False):  # PyInstaller: the bundle's data directory
+        return Path(sys._MEIPASS)
+    return Path(__file__).resolve().parents[2]
+
+
+def _data_dirs(share: Path) -> None:
+    """Our GSettings schema and icons, when they are not next to GLib already
+    (a bundle sets these itself; a staging prefix of an MSYS2 build does not)."""
+    schemas = share / "glib-2.0" / "schemas"
+    if (schemas / "gschemas.compiled").exists():
+        os.environ.setdefault("GSETTINGS_SCHEMA_DIR", str(schemas))
+    if not getattr(sys, "frozen", False) and "XDG_DATA_DIRS" not in os.environ:
+        msys_share = Path(sys.executable).resolve().parents[1] / "share"
+        os.environ["XDG_DATA_DIRS"] = os.pathsep.join([str(share), str(msys_share)])
+
+
+if __name__ == "__main__":
+    prefix = _prefix()
+    share = prefix / "share"
+    pkgdatadir = share / "exqui"
+    sys.path.insert(1, str(pkgdatadir))
+    _data_dirs(share)
+
+    from exqui import startup
+
+    sys.exit(startup.run(VERSION, str(pkgdatadir), str(share / "locale")))

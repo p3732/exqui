@@ -134,7 +134,7 @@ def main(version: str) -> int:
             locale.LC_TIME,
             locale.LC_COLLATE,
             locale.LC_MONETARY,
-            locale.LC_MESSAGES,
+            *([locale.LC_MESSAGES] if hasattr(locale, "LC_MESSAGES") else []),  # not on Windows
         ):
             with suppress(locale.Error):
                 locale.setlocale(category, "")

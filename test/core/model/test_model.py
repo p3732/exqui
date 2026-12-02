@@ -1,4 +1,5 @@
 import datetime as dt
+import os
 
 import pytest
 from exqui.core import dates
@@ -86,9 +87,8 @@ def test_undo_depth_is_capped(monkeypatch):
     assert wb.history.modified
 
 
+@pytest.mark.skipif(os.name == "nt", reason="POSIX permission bits (Windows: read-only flag only)")
 def test_saves_keep_permissions(tmp_path):
-    import os
-
     wb, _sheet = make({"A1": "1"})
     path = tmp_path / "a.exqui"
     native.save(wb, str(path))
