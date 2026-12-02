@@ -1,7 +1,7 @@
 {
     "id": "io.github.p3732.exqui",
     "runtime": "org.gnome.Platform",
-    "runtime-version": "master",
+    "runtime-version": "51",
     "sdk": "org.gnome.Sdk",
     "command": "exqui",
     "finish-args": [

@@ -7,6 +7,7 @@
 __pycache__/
 *.pyc
 .*/
+!.github
 *~
 # binary blob examples generated during test
 test/examples/*
