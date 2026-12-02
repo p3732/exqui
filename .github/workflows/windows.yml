@@ -23,14 +23,38 @@ jobs:
           list=$(sed -e 's/#.*//' -e '/^\s*$/d' -e 's/^\s*/mingw-w64-ucrt-x86_64-/' \
             build-aux/windows/packages.txt | tr -s '[:space:]' ' ')
           echo "list=$list" >> "$GITHUB_OUTPUT"
-      # Installed by the action so its cache (pacman package downloads) is
-      # keyed on the list. No `update: true`: a full upgrade on every run
-      # downloads new packages and defeats the cache.
+          echo "image=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
+      # The whole installation is cached (setup-msys2 only caches package
+      # downloads, pacman still installs everything). It goes over the
+      # runner's preinstalled C:\msys64, so the key includes the image
+      # version: a cache from another image could leave two versions of a
+      # package in pacman's database. New image or new package list: one
+      # run installs and saves again.
+      - name: Restore MSYS2 installation
+        id: msys2-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: C:\msys64
+          key: msys2-ucrt64-${{ steps.packages.outputs.image }}-${{ hashFiles('build-aux/windows/packages.txt') }}
+      # release: false uses C:\msys64. On a cache hit `install` finds
+      # everything present (pacman --needed) and does nothing. No
+      # `update: true`: it would change the cached installation every run.
       - uses: msys2/setup-msys2@v2
         with:
           msystem: UCRT64
-          cache: true
+          release: false
+          cache: false
           install: ${{ steps.packages.outputs.list }}
+      - name: Drop downloaded packages before saving
+        if: steps.msys2-cache.outputs.cache-hit != 'true'
+        run: rm -rf /var/cache/pacman/pkg/*
+      # saved right away, so a failing test or build still keeps the cache
+      - name: Save MSYS2 installation
+        if: steps.msys2-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: C:\msys64
+          key: ${{ steps.msys2-cache.outputs.cache-primary-key }}
       - name: Unit tests
         run: python -m pytest -q test
       - name: Build bundle and installer
