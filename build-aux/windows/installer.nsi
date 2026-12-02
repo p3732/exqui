@@ -8,6 +8,7 @@ Unicode true
 !include "MUI2.nsh"
 
 !define APPNAME "Exqui"
+!define DEVELOPER "The Exqui Developers" ; as in the metainfo and About dialog
 !define PROGID "Exqui.Workbook"
 !define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\io.github.p3732.exqui"
 
@@ -22,6 +23,7 @@ VIAddVersionKey "ProductName" "${APPNAME}"
 VIAddVersionKey "FileDescription" "${APPNAME} Setup"
 VIAddVersionKey "ProductVersion" "${VERSION}"
 VIAddVersionKey "FileVersion" "${VERSION}"
+VIAddVersionKey "LegalCopyright" "Copyright (C) ${DEVELOPER}"
 
 !define MUI_ICON "${ICON}"
 !define MUI_UNICON "${ICON}"
