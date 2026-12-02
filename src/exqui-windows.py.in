@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 The Exqui Contributors
+
+"""Relocatable Windows launcher: finds its files relative to itself."""
+
+import os
+import sys
+from pathlib import Path
+
+VERSION = "@VERSION@"
+
+
+def _prefix() -> Path:
+    if getattr(sys, "frozen", False):  # PyInstaller bundle
+        return Path(sys._MEIPASS)
+    return Path(__file__).resolve().parents[2]
+
+
+def _add_schema_and_icon_dirs(share: Path) -> None:
+    schemas = share / "glib-2.0" / "schemas"
+    if (schemas / "gschemas.compiled").exists():
+        os.environ.setdefault("GSETTINGS_SCHEMA_DIR", str(schemas))
+    if not getattr(sys, "frozen", False) and "XDG_DATA_DIRS" not in os.environ:
+        msys_share = Path(sys.executable).resolve().parents[1] / "share"
+        os.environ["XDG_DATA_DIRS"] = os.pathsep.join([str(share), str(msys_share)])
+
+
+if __name__ == "__main__":
+    prefix = _prefix()
+    share = prefix / "share"
+    pkgdatadir = share / "exqui"
+    sys.path.insert(1, str(pkgdatadir))
+    _add_schema_and_icon_dirs(share)
+
+    from exqui import startup
+
+    sys.exit(startup.run(VERSION, str(pkgdatadir), str(share / "locale")))

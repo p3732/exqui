@@ -10,6 +10,7 @@ from exqui.core.editing.document import Document
 from exqui.core.fileio import csv_io
 from exqui.core.formula import ParseError
 from exqui.core.model.sheet import DEFAULT_STYLE
+from exqui.core.text import localization
 from exqui.core.text.formatting import cell_type_format, format_value, parse_input
 from exqui.core.text.localization import CANONICAL, NumberLocale, _date_convention
 from exqui.core.text.userinput import edit_text, to_raw
@@ -30,6 +31,35 @@ def test_date_convention():
     assert DE.date_format == "dd.mm.yyyy" and US.date_format == "mm/dd/yyyy"
     assert DE.arg_sep == ";" and US.arg_sep == ","
     assert cell_type_format("date", DE) == "dd.mm.yyyy"
+
+
+@pytest.mark.parametrize("pattern,order,sep", [
+    ("dd.MM.yyyy", "dmy", "."), ("d.M.yy", "dmy", "."), ("M/d/yyyy", "mdy", "/"),
+    ("yyyy-MM-dd", "ymd", "-"), ("dd/MM/yyyy", "dmy", "/"), ("yyyy'年'M'月'd'日'", "ymd", "-"),
+])  # fmt: skip
+def test_windows_date_pattern(pattern, order, sep):
+    """Unusable patterns (only literals between fields) fall back to ISO."""
+    assert _date_convention(localization._strftime_from_windows(pattern)) == (order, sep)
+
+
+def test_from_system_without_date_format(monkeypatch):
+    """Numbers and currency still follow the locale."""
+    monkeypatch.setattr(localization.locale, "setlocale", lambda category, value=None: "de_DE")
+    monkeypatch.setattr(
+        localization.locale,
+        "localeconv",
+        lambda: {"decimal_point": ",", "thousands_sep": ".", "currency_symbol": "€",
+                 "p_cs_precedes": 0, "p_sep_by_space": 1},
+    )  # fmt: skip
+
+    def missing():
+        raise AttributeError("nl_langinfo")
+
+    monkeypatch.setattr(localization, "_short_date_strftime", missing)
+    loc = localization.from_system()
+    assert (loc.decimal, loc.group) == (",", ".")
+    assert (loc.currency_symbol, loc.currency_before) == ("€", False)
+    assert (loc.date_order, loc.date_sep) == (CANONICAL.date_order, CANONICAL.date_sep)
 
 
 @pytest.mark.parametrize("loc,text,value,fmt", [
