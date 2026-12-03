@@ -61,6 +61,7 @@
     <file preprocess="xml-stripblanks" alias="exqui-calendar-symbolic.svg">calendar-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="exqui-chain-link-symbolic.svg">chain-link-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="exqui-comment-symbolic.svg">comment-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="exqui-crop-symbolic.svg">crop-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="exqui-drag-handle-symbolic.svg">draggable-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="exqui-eraser-symbolic.svg">eraser-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="exqui-eye-closed-symbolic.svg">eye-closed-symbolic.svg</file>

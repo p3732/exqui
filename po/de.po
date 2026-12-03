@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: exqui\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 13:31+0100\n"
+"POT-Creation-Date: 2026-12-03 14:48+0100\n"
 "PO-Revision-Date: 2026-12-01 03:30+0100\n"
 "Last-Translator: \n"
 "Language-Team: German <gnome-de@gnome.org>\n"
@@ -2796,16 +2796,16 @@ msgid "_Freeze Panes"
 msgstr "_Fixieren"
 
 #: src/resources/ui/grid_view.blp
+msgid "Crop"
+msgstr "Zuschneiden"
+
+#: src/resources/ui/grid_view.blp
 msgid "_Alt Text…"
 msgstr "_Alternativtext…"
 
 #: src/resources/ui/grid_view.blp
 msgid "_Reset Size"
 msgstr "_Größe zurücksetzen"
-
-#: src/resources/ui/grid_view.blp
-msgid "_Crop"
-msgstr "_Zuschneiden"
 
 #: src/resources/ui/grid_view.blp
 msgid "Crop _Exactly…"

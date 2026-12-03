@@ -38,6 +38,7 @@ path = [
     "src/resources/icons/scalable/actions/chain-link-symbolic.svg",
     "src/resources/icons/scalable/actions/checkbox-symbolic.svg",
     "src/resources/icons/scalable/actions/comment-symbolic.svg",
+    "src/resources/icons/scalable/actions/crop-symbolic.svg",
     "src/resources/icons/scalable/actions/draggable-symbolic.svg",
     "src/resources/icons/scalable/actions/eraser-symbolic.svg",
     "src/resources/icons/scalable/actions/eye-closed-symbolic.svg",
