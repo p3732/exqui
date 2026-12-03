@@ -1932,8 +1932,8 @@ msgid "_Bottom"
 msgstr "_Unten"
 
 #: src/resources/ui/dialog/crop_dialog.blp
-msgid "Remove Cropping"
-msgstr "Zuschnitt entfernen"
+msgid "Remove _Cropping"
+msgstr "_Zuschnitt entfernen"
 
 #: src/resources/ui/dialog/csv_save_dialog.blp
 msgid "Save as CSV?"

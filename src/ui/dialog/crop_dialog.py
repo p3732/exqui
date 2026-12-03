@@ -21,6 +21,7 @@ class CropDialog(Adw.Dialog):
     top_row: Adw.SpinRow = Gtk.Template.Child()
     right_row: Adw.SpinRow = Gtk.Template.Child()
     bottom_row: Adw.SpinRow = Gtk.Template.Child()
+    remove_button: Gtk.Button = Gtk.Template.Child()
     apply_button: Gtk.Button = Gtk.Template.Child()
 
     def __init__(self, crop, **kwargs):
@@ -48,9 +49,9 @@ class CropDialog(Adw.Dialog):
         )
 
     @Gtk.Template.Callback()
-    def on_reset(self, *_args):
-        for row in self._rows():
-            row.set_value(0)
+    def on_remove(self, *_args):
+        self.emit("cropped", 0.0, 0.0, 0.0, 0.0)
+        self.close()
 
     @Gtk.Template.Callback()
     def on_apply(self, *_args):

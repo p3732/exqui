@@ -148,6 +148,18 @@ def pictures(ctx):
         and round(after[0]) == round(before[0] + before[2] * 0.6),
         f"cropping keeps the image in place ({before} -> {after})",
     )
+    win.activate_action("win.drawing-crop", None)
+    yield
+    dialog = win.get_visible_dialog()
+    if isinstance(dialog, CropDialog):
+        dialog.remove_button.emit("clicked")
+    yield
+    check(
+        sheet.drawings[0].crop == (0.0, 0.0, 0.0, 0.0) and win.get_visible_dialog() is None,
+        "Remove Cropping uncrops the picture and closes the dialog",
+    )
+    undo(win, 1)
+    check_eq(sheet.drawings[0].crop, (0.6, 0.0, 0.0, 0.0), "removing the cropping undone")
     check(not win.lookup_action("drawing-open-link").get_enabled(), "no link: Open Link disabled")
     win.activate_action("win.drawing-link", None)
     yield

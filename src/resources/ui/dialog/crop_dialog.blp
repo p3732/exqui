@@ -73,23 +73,31 @@ template $ExquiCropDialog: Adw.Dialog {
       }
 
       Adw.PreferencesGroup {
-        Adw.ButtonRow {
-          title: _("Remove Cropping");
-          activated => $on_reset();
-        }
-      }
-
-      Adw.PreferencesGroup {
-        Button apply_button {
-          label: _("_Apply");
-          use-underline: true;
+        Box {
           halign: center;
-          clicked => $on_apply();
+          spacing: 12;
 
-          styles [
-            "pill",
-            "suggested-action",
-          ]
+          Button remove_button {
+            label: _("Remove _Cropping");
+            use-underline: true;
+            clicked => $on_remove();
+
+            styles [
+              "pill",
+              "destructive-action",
+            ]
+          }
+
+          Button apply_button {
+            label: _("_Apply");
+            use-underline: true;
+            clicked => $on_apply();
+
+            styles [
+              "pill",
+              "suggested-action",
+            ]
+          }
         }
       }
     };
