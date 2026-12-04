@@ -111,13 +111,21 @@ def read_source(wb, pivot: PivotTable) -> Source | None:
 
 def items(source: Source, field: str) -> list[str]:
     """Distinct values of a field as texts, sorted."""
-    i = source.fields.index(field)
-    return [item_text(k) for k in sorted({_key(r[i]) for r in source.records}, key=_order)]
+    labels = _make_labels(source.records, source.fields.index(field))
+    return [labels[k] for k in sorted(labels, key=_order)]
 
 
 def item_text(value) -> str:
-    """Field value as filters list and compare it ("(blank)" for none)."""
-    return _text(_key(value)) or BLANK
+    """Field value as filters list it."""
+    return _text(value.strip() if isinstance(value, str) else value) or BLANK
+
+
+def _make_labels(records, i) -> dict:
+    """Grouping key -> item text of its first occurrence (texts keep their case)."""
+    labels: dict = {}
+    for r in records:
+        labels.setdefault(_key(r[i]), item_text(r[i]))
+    return labels
 
 
 def _text(value) -> str:
@@ -185,9 +193,11 @@ def compute(wb, pivot: PivotTable) -> dict[tuple[int, int], Content] | None:
     index = {f: i for i, f in enumerate(source.fields)}
     records = source.records
     for field, shown in pivot.filters:
-        allowed = set(shown)
+        allowed = {s.casefold() for s in shown}
         i = index[field]
-        records = [r for r in records if item_text(r[i]) in allowed]
+        records = [r for r in records if item_text(r[i]).casefold() in allowed]
+
+    labels = {f: _make_labels(source.records, index[f]) for f in (*pivot.rows, *pivot.cols)}
 
     def key_of(record, fields):
         return tuple(_key(record[index[f]]) for f in fields)
@@ -228,7 +238,7 @@ def compute(wb, pivot: PivotTable) -> dict[tuple[int, int], Content] | None:
         for field, fn in values:
             columns.append((None, field, fn))
     for j, (ck, field, fn) in enumerate(columns):
-        parts = [] if ck is None else [_text(x) or BLANK for x in ck]
+        parts = [] if ck is None else [labels[f][x] for f, x in zip(pivot.cols, ck)]
         if ck is None:
             parts = [GRAND_TOTAL]
         if len(values) > 1 or not parts:
@@ -243,8 +253,8 @@ def compute(wb, pivot: PivotTable) -> dict[tuple[int, int], Content] | None:
 
     dr = 1
     for rk in row_keys if pivot.rows else [()]:
-        for j, x in enumerate(rk):
-            put(dr, j, _text(x) or BLANK)
+        for j, (f, x) in enumerate(zip(pivot.rows, rk)):
+            put(dr, j, labels[f][x])
         for j, (ck, field, fn) in enumerate(columns):
             if ck is None:
                 rows_in = [r for (a, _b), rs in groups.items() if a == rk for r in rs]
