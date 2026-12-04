@@ -549,7 +549,7 @@ class FilesMixin:
             return
         dialog = CsvSaveDialog(gfile.basename(file), list(lost))
         present_alert(
-            dialog, self, {"csv": lambda: write(True), "exqui": lambda: self.save_as(then)}
+            dialog, self, {"csv": lambda: write(True), "save-as": lambda: self.save_as(then)}
         )
 
     def _export_csv_dialog(self):

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: exqui\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 15:02+0100\n"
+"POT-Creation-Date: 2026-12-04 15:17+0100\n"
 "PO-Revision-Date: 2026-12-01 03:30+0100\n"
 "Last-Translator: \n"
 "Language-Team: German <gnome-de@gnome.org>\n"
@@ -1940,8 +1940,9 @@ msgid "Save as CSV?"
 msgstr "Als CSV speichern?"
 
 #: src/resources/ui/dialog/csv_save_dialog.blp
-msgid "Save as _Exqui Workbook…"
-msgstr "Als _Exqui-Arbeitsmappe speichern…"
+#: src/resources/ui/dialog/file_changed_dialog.blp src/resources/ui/window.blp
+msgid "Save _As…"
+msgstr "Speichern _unter…"
 
 #: src/resources/ui/dialog/csv_save_dialog.blp
 msgid "Save as _CSV"
@@ -2051,10 +2052,6 @@ msgstr "_Alle öffnen"
 #: src/resources/ui/dialog/file_changed_dialog.blp
 msgid "File Changed on Disk"
 msgstr "Datei auf dem Datenträger geändert"
-
-#: src/resources/ui/dialog/file_changed_dialog.blp src/resources/ui/window.blp
-msgid "Save _As…"
-msgstr "Speichern _unter…"
 
 #: src/resources/ui/dialog/file_changed_dialog.blp
 msgid "_Overwrite"
@@ -3877,6 +3874,11 @@ msgstr "„{name}“ als PDF exportiert"
 
 #: src/ui/window/files.py
 #, python-brace-format
+msgid "“{name}” already exists – choose a new file name"
+msgstr "„{name}“ existiert bereits – wählen Sie einen neuen Dateinamen"
+
+#: src/ui/window/files.py
+#, python-brace-format
 msgid "Retrieving “{name}”…"
 msgstr "„{name}“ wird abgerufen…"
 
@@ -3914,11 +3916,6 @@ msgstr "„{name}“ exportiert"
 #, python-brace-format
 msgid "Some content of “{name}” was not imported"
 msgstr "Einige Inhalte von „{name}“ wurden nicht importiert"
-
-#: src/ui/window/files.py
-#, python-brace-format
-msgid "“{name}” already exists – choose a new file name"
-msgstr "„{name}“ existiert bereits – wählen Sie einen neuen Dateinamen"
 
 #: src/ui/window/files.py
 #, python-brace-format
@@ -4112,6 +4109,9 @@ msgstr[1] "{count} verknüpfte Arbeitsmappen aktualisiert"
 #, python-brace-format
 msgid "Open “{name}”"
 msgstr "„{name}“ öffnen"
+
+#~ msgid "Save as _Exqui Workbook…"
+#~ msgstr "Als _Exqui-Arbeitsmappe speichern…"
 
 #~ msgid "Existing Excel files are not overwritten – choose a new file name"
 #~ msgstr ""
