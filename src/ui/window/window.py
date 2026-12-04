@@ -63,6 +63,7 @@ from ..grid.modes import ProtectedCells
 from ..grid.view import GridView
 from ..pages.chart_sheet import ChartSheetView
 from ..pages.sheet_view import SheetView
+from ..paint import images
 from ..util.feedback import present_alert
 from ..util.lifetime import dispose_later, weak_callback
 from .files import FilesMixin
@@ -687,8 +688,11 @@ class ExquiWindow(SearchMixin, FilesMixin, FormatMixin, LinksMixin, Adw.Applicat
                 return
             data = bytes(data)
             kind = image_type(data)
-            if kind is None or not grid.insert_image(Image(data, kind)):
+            image, converted = images.insertable(Image(data, kind)) if kind else (None, False)
+            if image is None or not grid.insert_image(image):
                 self.toast(_("“{name}” is not a picture Exqui can show").format(name=name))
+            elif converted:
+                self.toast(_("Inserted image was converted to PNG").format(name=name))
 
         self._ask_open_file(self.image_dialog, lambda file: file.load_contents_async(None, loaded))
 

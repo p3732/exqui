@@ -10,6 +10,7 @@ from collections.abc import Callable
 import cairo
 from gi.repository import Gdk, GLib
 
+from ...core.fileio.xlsx_io import XLSX_PICTURE_TYPES
 from ...core.model.drawing import Image
 
 
@@ -91,3 +92,12 @@ def release_print_cache() -> None:
 def png_image(tex: Gdk.Texture) -> Image:
     """Texture as PNG image data."""
     return Image(tex.save_to_png_bytes().get_data(), "png")
+
+
+def insertable(image: Image) -> tuple[Image | None, bool]:
+    """The image and, whether it was converted to PNG because Excel files cannot
+    " hold its format; None if GTK cannot read it."""
+    if image.extension in XLSX_PICTURE_TYPES:
+        return image, False
+    tex = _texture(image)  # uncached: the original is not kept
+    return (None, False) if tex is None else (png_image(tex), True)

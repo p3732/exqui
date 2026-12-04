@@ -33,6 +33,19 @@ def pictures(ctx):
         w_px, h_px, Gdk.MemoryFormat.R8G8B8A8, GLib.Bytes.new(pixels), w_px * 4
     )
     png = tex.save_to_png_bytes().get_data()
+    from exqui.ui.paint import images
+
+    svg = b"<svg xmlns='http://www.w3.org/2000/svg' width='30' height='20'/>"
+    as_png, converted = images.insertable(Image(svg, "svg"))
+    same, kept = images.insertable(Image(png, "png"))
+    check(
+        converted
+        and as_png.extension == "png"
+        and images.natural_size(as_png) == (30, 20)
+        and same.data == png
+        and not kept,
+        "SVG and WebP become PNG on insert, PNG stays as is",
+    )
     grid.select_range(Range.parse("B12"))
     check(
         grid.insert_image(Image(png, "png"))

@@ -77,6 +77,9 @@ from . import gfile
 
 XLSX_EXTENSIONS = (".xlsx", ".xlsm")
 
+# picture formats XlsxWriter can write
+XLSX_PICTURE_TYPES = ("png", "jpeg", "gif", "bmp")
+
 # Excel prefixes: newer functions (_xlfn., _xlws.), LET/LAMBDA params (_xlpm.)
 _FUTURE_PREFIX = re.compile(r"_xl(?:fn|ws|pm)\.", re.IGNORECASE)
 
@@ -2614,7 +2617,6 @@ class _SheetWriter:
 
     # core.model.drawing behavior -> XlsxWriter object_position
     _OBJECT_POSITION = {"move_and_size": 1, "move": 2, "fixed": 3}
-    _PICTURE_TYPES = ("png", "jpeg", "gif", "bmp")
 
     def write_pictures(self) -> None:
         from xlsxwriter.image import Image as XlsxImage
@@ -2625,7 +2627,7 @@ class _SheetWriter:
                 continue
             if d.image is None:
                 continue
-            if d.image.extension not in self._PICTURE_TYPES:
+            if d.image.extension not in XLSX_PICTURE_TYPES:
                 self.pictures_skipped += 1
                 continue
             data = io.BytesIO(d.image.data)
