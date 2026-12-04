@@ -2456,17 +2456,23 @@ class ExportResult(NamedTuple):
     as_values: int  # formulas written as values (external links)
     pictures_skipped: int  # formats XlsxWriter cannot write (SVG, WebP)
     pivots_as_values: int = 0  # pivot tables written as their output values
+    etag: str | None = None  # of the written file (overwrite only)
 
 
-def save(wb: Workbook, target: gfile.Target) -> ExportResult:
-    """Write a new file: FileExistsError if it exists (Excel files are never
-    overwritten). Built in memory first, so failures leave no file."""
+def save(
+    wb: Workbook, target: gfile.Target, overwrite: bool = False, etag: str | None = None
+) -> ExportResult:
+    """Write a new file: FileExistsError if it exists, unless overwrite specified. Built in memory
+    first, so failures leave no file."""
     import xlsxwriter
 
-    if gfile.exists(target):  # fail before the work; create() checks again
+    if not overwrite and gfile.exists(target):  # fail before the work; create() checks again
         raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST), gfile.basename(target))
     result, data = _write_book(xlsxwriter, wb)
-    gfile.create(target, data)
+    if overwrite:
+        return result._replace(etag=gfile.replace(target, data, etag))
+    else:
+        gfile.create(target, data)
     return result
 
 

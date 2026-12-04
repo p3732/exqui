@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: exqui\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 06:27+0100\n"
+"POT-Creation-Date: 2026-12-04 15:02+0100\n"
 "PO-Revision-Date: 2026-12-01 03:30+0100\n"
 "Last-Translator: \n"
 "Language-Team: German <gnome-de@gnome.org>\n"
@@ -3916,10 +3916,9 @@ msgid "Some content of “{name}” was not imported"
 msgstr "Einige Inhalte von „{name}“ wurden nicht importiert"
 
 #: src/ui/window/files.py
-msgid "Existing Excel files are not overwritten – choose a new file name"
-msgstr ""
-"Vorhandene Excel-Dateien werden nicht überschrieben – wählen Sie einen neuen "
-"Dateinamen"
+#, python-brace-format
+msgid "“{name}” already exists – choose a new file name"
+msgstr "„{name}“ existiert bereits – wählen Sie einen neuen Dateinamen"
 
 #: src/ui/window/files.py
 #, python-brace-format
@@ -3993,7 +3992,6 @@ msgid "“{name}” is not a picture Exqui can show"
 msgstr "„{name}“ ist kein Bild, das Exqui anzeigen kann"
 
 #: src/ui/window/window.py
-#, python-brace-format
 msgid "Inserted image was converted to PNG"
 msgstr "Eingefügtes Bild wurde in PNG umgewandelt"
 
@@ -4114,6 +4112,11 @@ msgstr[1] "{count} verknüpfte Arbeitsmappen aktualisiert"
 #, python-brace-format
 msgid "Open “{name}”"
 msgstr "„{name}“ öffnen"
+
+#~ msgid "Existing Excel files are not overwritten – choose a new file name"
+#~ msgstr ""
+#~ "Vorhandene Excel-Dateien werden nicht überschrieben – wählen Sie einen "
+#~ "neuen Dateinamen"
 
 #~ msgid ""
 #~ "Exqui is a simple spreadsheet editor: enter values and formulas, format "

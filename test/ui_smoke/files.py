@@ -17,6 +17,13 @@ from .util import (
 )
 
 
+def xlsx_value(path: str, sheet: str, cell: str):
+    from exqui.core.fileio import xlsx_io
+
+    at = Range.parse(cell)
+    return xlsx_io.load(path)[0].sheet_by_name(sheet).value(at.top, at.left)
+
+
 def _has_handlers(obj, signal: str) -> bool:
     signal_id = GObject.signal_lookup(signal, obj.__gtype__)
     return GObject.signal_has_handler_pending(obj, signal_id, 0, True)
@@ -288,7 +295,31 @@ def xlsx(ctx):
     size = os.path.getsize(out_x)
     check(
         not xwin.export_xlsx(out_x) and os.path.getsize(out_x) == size,
-        "existing xlsx not overwritten",
+        "existing xlsx not overwritten unless confirmed",
+    )
+    check(xwin.export_xlsx(out_x, overwrite=True), "confirmed overwrite of an xlsx")
+    check(
+        xwin._with_extension(Gio.File.new_for_path(out_x[: -len(".xlsx")]), ".xlsx") is None,
+        "an appended extension never overwrites an existing file",
+    )
+    saved_x = os.path.join(outdir, "excel-saved.xlsx")
+    if os.path.exists(saved_x):
+        os.unlink(saved_x)
+    xwin._save_xlsx(Gio.File.new_for_path(saved_x), new=True)
+    check(
+        xwin.local_path == saved_x and not xwin.document.history.modified,
+        "Save As xlsx makes it the window's file",
+    )
+    xgrid = xwin.grid()
+    xgrid.select_range(Range.parse("Z1"))
+    type_text(xgrid, "again")
+    xwin.save()
+    yield
+    check(
+        xwin.get_visible_dialog() is None
+        and not xwin.document.history.modified
+        and xlsx_value(saved_x, xgrid.sheet.name, "Z1") == "again",
+        "saving again writes the xlsx without asking",
     )
     check(xwin.lookup_action("export-xlsx").get_enabled(), "export action enabled")
     xwin.document.history.mark_saved()
@@ -344,6 +375,41 @@ def csv_save(ctx):
     cwin.save()
     yield
     check(cwin.get_visible_dialog() is None, "the same losses are not asked about again")
+    # Save As: the window shows a chosen file only once it is written
+    missing = Gio.File.new_for_path(os.path.join(outdir, "missing-folder", "x.exqui"))
+    cwin._save_native(missing, new=True)
+    check(
+        cwin.local_path == cpath and cwin.csv_format is not None,
+        "failed Save As keeps the window's file",
+    )
+    copy = os.path.join(outdir, "smoke-copy.tsv")
+    if os.path.exists(copy):
+        os.remove(copy)
+    copy_file = Gio.File.new_for_path(copy)
+    tsv = cwin.csv_format.__class__(delimiter="\t")
+    cwin._save_csv(copy_file, tsv, cwin.csv_sheet, new=True)
+    yield
+    dialog = cwin.get_visible_dialog()
+    check(dialog is not None, "Save As CSV asks again about losses for the new file")
+    if dialog is not None:
+        dialog.emit("response", "cancel")
+        dialog.close()
+    yield
+    check(
+        cwin.local_path == cpath and not os.path.exists(copy),
+        "canceled Save As CSV keeps the window's file",
+    )
+    cwin._save_csv(copy_file, tsv, cwin.csv_sheet, new=True)
+    yield
+    dialog = cwin.get_visible_dialog()
+    if dialog is not None:
+        dialog.emit("response", "csv")
+        dialog.close()
+    yield
+    check(
+        cwin.local_path == copy and cwin.csv_format == tsv and os.path.exists(copy),
+        "confirmed Save As CSV switches to the new file",
+    )
     cwin.document.history.mark_saved()
     cwin.destroy()
     yield

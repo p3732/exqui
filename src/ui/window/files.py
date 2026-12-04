@@ -56,7 +56,7 @@ class FilesHost(Protocol):
     save_dialog: Gtk.FileDialog
     xlsx_dialog: Gtk.FileDialog
     _base_font: Callable[[], Any]  # FormatMixin
-    _rebase_links: Callable[[], None]  # LinksMixin
+    _rebase_links: Callable[[str | None], Callable[[], None]]  # LinksMixin
     current_sheet: Callable[[], Any]
     grid: Callable[[], GridView | None]
     is_pristine: Callable[[], bool]
@@ -180,16 +180,24 @@ class FilesMixin:
                 file = dlg.save_finish(result)
             except GLib.Error:  # canceled
                 return
-            parent = file.get_parent()
-            if (
-                extension
-                and parent is not None
-                and not file.get_basename().lower().endswith(extension)
-            ):
-                file = parent.get_child(file.get_basename() + extension)
-            on_file(file)
+            file = self._with_extension(file, extension) if extension else file
+            if file is not None:
+                on_file(file)
 
         dialog.save(self, None, done)
+
+    def _with_extension(self, file: Gio.File, extension: str) -> Gio.File | None:
+        """extension appended if missing; None (toast) if that file exists: the dialog
+        confirmed only the chosen name."""
+        parent = file.get_parent()
+        if file.get_basename().lower().endswith(extension) or parent is None:
+            return file
+        file = parent.get_child(file.get_basename() + extension)
+        if gfile.exists(file):
+            name = file.get_basename()
+            self.toast(_("“{name}” already exists – choose a new file name").format(name=name))
+            return None
+        return file
 
     def _finish_edit(self) -> bool:
         grid = self.grid()
@@ -420,24 +428,48 @@ class FilesMixin:
             return
         if self.file is None:
             self.save_as(then)
-            return
-        if self.csv_format is not None:
-            self._save_csv(then)
-            return
-        self._rebase_links()  # relative links follow the workbook to its new folder
-        self._write(lambda etag: native.save(self.workbook, self.file, etag), then)
+        elif self.csv_format is not None:
+            self._save_csv(self.file, self.csv_format, self._csv_target(), then)
+        elif kind_of(self.file) == "xlsx":
+            self._save_xlsx(self.file, then)
+        else:
+            self._save_native(self.file, then)
 
-    def _write(self, writer: Callable[[str | None], str | None], then=None, check=True) -> None:
-        """Save via writer(etag) -> new etag. A file changed by another program since last
-        read/written (check) is only overwritten after asking."""
+    def _save_native(self, file: Gio.File, then=None, new: bool = False) -> None:
+        """new: switch to file once written."""
+
+        def write(etag):
+            # relative links follow to the new folder
+            undo_rebase = self._rebase_links(file.get_path())
+            try:
+                return native.save(self.workbook, file, etag)
+            except Exception:
+                undo_rebase()
+                raise
+
+        def adopt():
+            self.file, self.csv_format, self.csv_sheet = file, None, None
+
+        self._write(file, write, then, check=not new, adopt=adopt if new else None)
+
+    def _write(
+        self,
+        file: Gio.File,
+        writer: Callable[[str | None], str | None],
+        then=None,
+        check=True,
+        adopt: Callable[[], None] | None = None,
+    ) -> None:
+        """writer(etag) -> new etag; adopt() on success. check: ask before overwriting
+        external changes."""
         try:
-            self._etag = writer(self._etag if check else None)
+            etag = writer(self._etag if check else None)
         except gfile.FileChangedError:
             present_alert(
-                FileChangedDialog(gfile.basename(self.file)),
+                FileChangedDialog(gfile.basename(file)),
                 self,
                 {
-                    "overwrite": lambda: self._write(writer, then, check=False),
+                    "overwrite": lambda: self._write(file, writer, then, False, adopt),
                     "save-as": lambda: self.save_as(then),
                 },
             )
@@ -445,7 +477,11 @@ class FilesMixin:
         except OSError as e:
             self.toast(_("Could not save: {error}").format(error=_error_text(e)))
             return
+        if adopt is not None:
+            adopt()
+        self._etag = etag
         self.document.history.mark_saved()
+        self._update_title()
         if then is not None:
             then()
 
@@ -461,30 +497,23 @@ class FilesMixin:
             base = gfile.basename(self.file)
 
         def chosen(file):
+            # overwrite confirmed by the dialog
             name = gfile.basename(file).lower()
             kind = kind_of(file)
             if name.endswith(".xlsx") and xlsx_io.can_export():
-                # an export: Excel files are never written back, the window keeps its file
-                if self.export_xlsx(file) and then is not None:
-                    then()
-                return
-            if kind == "csv":
+                self._save_xlsx(file, then, new=True)
+            elif kind == "csv":
                 tsv = name.endswith(".tsv")
                 delimiter = "\t" if tsv else csv_io.default_delimiter(self.locale)
-                self.csv_format = csv_io.CsvFormat(delimiter=delimiter)
                 sheet = self.current_sheet()
-                visible = self.workbook.visible_sheets()
-                self.csv_sheet = sheet if sheet is not None and sheet.chart is None else visible[0]
-                self._csv_accepted = ()
-            else:
-                parent = file.get_parent()
-                if kind != "native" and parent is not None:  # .xlsm and unknown: .exqui
-                    file = parent.get_child(file.get_basename() + native.EXTENSION)
-                self.csv_format = None  # now an Exqui workbook
-            self.file = file
-            self._etag = None  # overwriting was confirmed in the dialog
-            self._update_title()
-            self.save(then)
+                if sheet is None or sheet.chart is not None:
+                    sheet = self.workbook.visible_sheets()[0]
+                fmt = csv_io.CsvFormat(delimiter=delimiter)
+                self._save_csv(file, fmt, sheet, then, new=True)
+            else:  # .xlsm and unknown: .exqui
+                file = self._with_extension(file, native.EXTENSION)
+                if file is not None:
+                    self._save_native(file, then, new=True)
 
         self._ask_save_file(self.save_dialog, base, None, chosen)
 
@@ -494,24 +523,33 @@ class FilesMixin:
             return self.csv_sheet
         return self.workbook.visible_sheets()[0]
 
-    def _save_csv(self, then=None):
-        sheet = self._csv_target()
-        lost = tuple(csv_io.lost_features(self.workbook, sheet, self.csv_format))
-        if not lost or set(lost) <= set(self._csv_accepted):
-            self._write_csv(sheet, then)
+    def _save_csv(self, file: Gio.File, fmt, sheet, then=None, new: bool = False) -> None:
+        """Asks first if content is lost; new: switch to file once written."""
+        accepted = () if new else self._csv_accepted
+        lost = tuple(csv_io.lost_features(self.workbook, sheet, fmt))
+
+        def write(confirmed: bool):
+            def adopt():
+                if new:
+                    self.file, self.csv_format, self.csv_sheet = file, fmt, sheet
+                    self._csv_accepted = ()
+                if confirmed:
+                    self._csv_accepted = lost  # not asked again for the same losses
+
+            self._write(
+                file,
+                lambda etag: csv_io.save(sheet, file, self.locale, fmt=fmt, etag=etag),
+                then,
+                check=not new,
+                adopt=adopt,
+            )
+
+        if not lost or set(lost) <= set(accepted):
+            write(False)
             return
-        dialog = CsvSaveDialog(gfile.basename(self.file), list(lost))
-
-        def save_csv():
-            self._csv_accepted = lost  # not asked again for the same losses
-            self._write_csv(sheet, then)
-
-        present_alert(dialog, self, {"csv": save_csv, "exqui": lambda: self.save_as(then)})
-
-    def _write_csv(self, sheet, then=None):
-        self._write(
-            lambda etag: csv_io.save(sheet, self.file, self.locale, fmt=self.csv_format, etag=etag),
-            then,
+        dialog = CsvSaveDialog(gfile.basename(file), list(lost))
+        present_alert(
+            dialog, self, {"csv": lambda: write(True), "exqui": lambda: self.save_as(then)}
         )
 
     def _export_csv_dialog(self):
@@ -544,43 +582,42 @@ class FilesMixin:
         if not self._finish_edit():
             return
         base = os.path.splitext(self.title_hint or self._file_name("Untitled"))[0]
-        self._ask_save_file(self.xlsx_dialog, base + ".xlsx", ".xlsx", self.export_xlsx)
 
-    def export_xlsx(self, target: gfile.Target) -> bool:
+        self._ask_save_file(
+            self.xlsx_dialog,
+            base + ".xlsx",
+            ".xlsx",
+            lambda file: self.export_xlsx(file, overwrite=True),
+        )
+
+    def _save_xlsx(self, file: Gio.File, then=None, new: bool = False) -> None:
+        """Replaces file; new: switch to file once written."""
+
+        def write(etag):
+            result = xlsx_io.save(self.workbook, file, overwrite=True, etag=etag)
+            notes = _export_losses(result)
+            if notes:
+                self.toast(" – ".join(notes))
+            return result.etag
+
+        def adopt():
+            self.file, self.csv_format, self.csv_sheet = file, None, None
+
+        self._write(file, write, then, check=not new, adopt=adopt if new else None)
+
+    def export_xlsx(self, target: gfile.Target, overwrite: bool = False) -> bool:
+        """overwrite: replace an existing file."""
         try:
-            result = xlsx_io.save(self.workbook, target)
+            result = xlsx_io.save(self.workbook, target, overwrite)
         except FileExistsError:
-            self.toast(_("Existing Excel files are not overwritten – choose a new file name"))
+            name = gfile.basename(target)
+            self.toast(_("“{name}” already exists – choose a new file name").format(name=name))
             return False
         except OSError as e:
             self.toast(_("Could not export: {error}").format(error=_error_text(e)))
             return False
         name = gfile.basename(target)
-        notes = []
-        if result.as_values:
-            notes.append(
-                ngettext(
-                    "{count} formula with links to other workbooks was saved as its value",
-                    "{count} formulas with links to other workbooks were saved as their values",
-                    result.as_values,
-                ).format(count=result.as_values)
-            )
-        if result.pictures_skipped:
-            notes.append(
-                ngettext(
-                    "{count} picture in a format Excel files cannot hold was left out",
-                    "{count} pictures in formats Excel files cannot hold were left out",
-                    result.pictures_skipped,
-                ).format(count=result.pictures_skipped)
-            )
-        if result.pivots_as_values:
-            notes.append(
-                ngettext(
-                    "{count} pivot table was saved as its values",
-                    "{count} pivot tables were saved as their values",
-                    result.pivots_as_values,
-                ).format(count=result.pivots_as_values)
-            )
+        notes = _export_losses(result)
         message = _("Exported “{name}”").format(name=name)
         self.toast(" – ".join([message, *notes]))
         return True
@@ -599,6 +636,35 @@ class FilesMixin:
             dialog, self, {"discard": close_now, "save": lambda: self.save(then=close_now)}
         )
         return True
+
+
+def _export_losses(result: xlsx_io.ExportResult) -> list[str]:
+    notes = []
+    if result.as_values:
+        notes.append(
+            ngettext(
+                "{count} formula with links to other workbooks was saved as its value",
+                "{count} formulas with links to other workbooks were saved as their values",
+                result.as_values,
+            ).format(count=result.as_values)
+        )
+    if result.pictures_skipped:
+        notes.append(
+            ngettext(
+                "{count} picture in a format Excel files cannot hold was left out",
+                "{count} pictures in formats Excel files cannot hold were left out",
+                result.pictures_skipped,
+            ).format(count=result.pictures_skipped)
+        )
+    if result.pivots_as_values:
+        notes.append(
+            ngettext(
+                "{count} pivot table was saved as its values",
+                "{count} pivot tables were saved as their values",
+                result.pivots_as_values,
+            ).format(count=result.pivots_as_values)
+        )
+    return notes
 
 
 def _error_text(e: Exception) -> str:

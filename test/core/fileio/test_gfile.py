@@ -75,7 +75,7 @@ def test_gio_file_targets_and_names(tmp_path):
     assert gfile.basename("/x/y/data.csv") == "data.csv"
 
 
-def test_xlsx_export_writes_only_new_files(tmp_path):
+def test_xlsx_export_overwrites_only_when_asked(tmp_path):
     path = tmp_path / "out.xlsx"
     wb, _sheet = make({"A1": "5"})
     xlsx_io.save(wb.workbook, Gio.File.new_for_path(str(path)))
@@ -84,6 +84,8 @@ def test_xlsx_export_writes_only_new_files(tmp_path):
         xlsx_io.save(wb.workbook, str(path))
     assert path.stat().st_size == size
     assert open_xlsx(str(path))[0].workbook.sheets[0].value(0, 0) == 5
+    xlsx_io.save(make({"A1": "6"})[0].workbook, str(path), overwrite=True)
+    assert open_xlsx(str(path))[0].workbook.sheets[0].value(0, 0) == 6
 
 
 def test_xlsx_loading_can_be_canceled(tmp_path):

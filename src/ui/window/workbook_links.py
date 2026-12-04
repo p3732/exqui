@@ -53,17 +53,24 @@ class LinksMixin:
         else:
             self.links_banner.set_revealed(external.has_external_refs(wb))
 
-    def _rebase_links(self) -> None:
-        """Rewrite relative link paths for a new workbook folder."""
-        new_base = host_dir(self.local_path)
-        if new_base == self._link_base:
-            return
-        for book in self.workbook.external.values():
+    def _rebase_links(self, path: str | None) -> Callable[[], None]:
+        """Rebase relative links onto path's folder; returns an undo."""
+        old_base, new_base = self._link_base, host_dir(path)
+        if new_base == old_base:
+            return lambda: None
+        books = list(self.workbook.external.values())
+        old_paths = [book.path for book in books]
+        for book in books:
             if not os.path.isabs(book.path):
-                book.path = external.relative(
-                    external.resolve(book.path, self._link_base), new_base
-                )
+                book.path = external.relative(external.resolve(book.path, old_base), new_base)
         self._link_base = new_base
+
+        def undo() -> None:
+            for book, old in zip(books, old_paths, strict=True):
+                book.path = old
+            self._link_base = old_base
+
+        return undo
 
     def update_links(self) -> None:
         """Re-read linked workbooks; ask to locate unreadable ones."""
