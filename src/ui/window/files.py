@@ -452,20 +452,41 @@ class FilesMixin:
     def save_as(self, then=None):
         if not self._finish_edit():
             return
-        base = os.path.splitext(self.title_hint or "Untitled")[0] + native.EXTENSION
-        if self.file is not None and self.csv_format is not None:  # data.csv -> data.exqui
-            base = os.path.splitext(gfile.basename(self.file))[0] + native.EXTENSION
+        # new, imported and CSV workbooks default to Excel; Exqui workbooks keep their name
+        extension = ".xlsx" if xlsx_io.can_export() else native.EXTENSION
+        base = os.path.splitext(self.title_hint or "Untitled")[0] + extension
+        if self.file is not None and self.csv_format is not None:  # data.csv -> data.xlsx
+            base = os.path.splitext(gfile.basename(self.file))[0] + extension
         elif self.file is not None:
             base = gfile.basename(self.file)
 
         def chosen(file):
+            name = gfile.basename(file).lower()
+            kind = kind_of(file)
+            if name.endswith(".xlsx") and xlsx_io.can_export():
+                # an export: Excel files are never written back, the window keeps its file
+                if self.export_xlsx(file) and then is not None:
+                    then()
+                return
+            if kind == "csv":
+                tsv = name.endswith(".tsv")
+                delimiter = "\t" if tsv else csv_io.default_delimiter(self.locale)
+                self.csv_format = csv_io.CsvFormat(delimiter=delimiter)
+                sheet = self.current_sheet()
+                visible = self.workbook.visible_sheets()
+                self.csv_sheet = sheet if sheet is not None and sheet.chart is None else visible[0]
+                self._csv_accepted = ()
+            else:
+                parent = file.get_parent()
+                if kind != "native" and parent is not None:  # .xlsm and unknown: .exqui
+                    file = parent.get_child(file.get_basename() + native.EXTENSION)
+                self.csv_format = None  # now an Exqui workbook
             self.file = file
             self._etag = None  # overwriting was confirmed in the dialog
-            self.csv_format = None  # now an Exqui workbook
             self._update_title()
             self.save(then)
 
-        self._ask_save_file(self.save_dialog, base, native.EXTENSION, chosen)
+        self._ask_save_file(self.save_dialog, base, None, chosen)
 
     def _csv_target(self):
         """Sheet saved to the CSV: the one read, else the first visible."""

@@ -333,7 +333,11 @@ class ExquiWindow(SearchMixin, FilesMixin, FormatMixin, LinksMixin, Adw.Applicat
             open_filters.append(self.xlsx_filter)
         self.open_dialog.set_filters(self._filters(*open_filters))
         self.xlsx_dialog.set_filters(self._filters(self.xlsx_filter))
-        self.save_dialog.set_filters(self._filters(self.exqui_filter))
+        save_filters = [self.exqui_filter, self.csv_filter]
+        if xlsx_io.can_export():
+            save_filters.insert(0, self.xlsx_filter)
+            self.save_dialog.set_default_filter(self.xlsx_filter)
+        self.save_dialog.set_filters(self._filters(*save_filters))
         self.export_dialog.set_filters(self._filters(self.csv_filter))
         self.pdf_dialog.set_filters(self._filters(self.pdf_filter))
         self._print_settings: Gtk.PrintSettings | None = None
