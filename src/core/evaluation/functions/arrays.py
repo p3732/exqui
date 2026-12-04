@@ -254,7 +254,8 @@ def _stack(ctx, arrays, vertical: bool) -> ArrayValue:
         parts = [_transpose(p) for p in parts]
     width = max(len(p[0]) for p in parts)
     out = [row + [NA] * (width - len(row)) for p in parts for row in p]
-    if len(out) > MAX_ROWS or width > MAX_COLS:
+    rows, cols = (len(out), width) if vertical else (width, len(out))
+    if rows > MAX_ROWS or cols > MAX_COLS:
         raise FormulaError(NUM)
     return ArrayValue(out if vertical else _transpose(out))
 

@@ -60,7 +60,7 @@ def _right(ctx, s, n=1.0):
     if k < 0:
         raise FormulaError(VALUE)
     t = text(ctx, s)
-    return t[len(t) - k :] if k else ""
+    return t[max(len(t) - k, 0) :] if k else ""
 
 
 @fn(F.MID, 3, 3)

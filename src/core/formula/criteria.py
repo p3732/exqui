@@ -61,7 +61,9 @@ def make_criterion(crit) -> Callable[[object], bool]:
         return pred
     if operand.upper() in ("TRUE", "FALSE"):
         b = operand.upper() == "TRUE"
-        return lambda v: (isinstance(v, bool) and v == b) == (op == "=")
+        if op == "<>":
+            return lambda v: v is not b
+        return lambda v: isinstance(v, bool) and COMPARISONS[op](compare(v, b))
     if op in ("=", "<>"):
         if operand == "":
             empty = lambda v: v is None or v == ""

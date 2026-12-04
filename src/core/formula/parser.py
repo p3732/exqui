@@ -96,7 +96,7 @@ def array_separators(loc: NumberLocale) -> tuple[str, str]:
     return ("." if loc.decimal == "," else ","), ";"
 
 
-def tokenize(src: str, loc: NumberLocale = CANONICAL) -> list[Token]:
+def tokenize(src: str, loc: NumberLocale = CANONICAL, keep_order: bool = False) -> list[Token]:
     num_re = _num_re(loc.decimal)
     separators = ";" if loc.decimal == "," else ",;"
     col_sep, row_sep = array_separators(loc)
@@ -158,7 +158,7 @@ def tokenize(src: str, loc: NumberLocale = CANONICAL) -> list[Token]:
             continue
         m = _REF_RE.match(src, i) if ch == "[" else None
         if m and m.group("sheet") and (m.group("cols") or m.group("rows") or m.group("cell")):
-            add(_ref_token(m, i))  # [Prices.xlsx]Sheet1!A1
+            add(_ref_token(m, i, keep_order))  # [Prices.xlsx]Sheet1!A1
             i = m.end()
             continue
         if ch == "[":  # structured reference without table name: [@Price]
@@ -168,7 +168,7 @@ def tokenize(src: str, loc: NumberLocale = CANONICAL) -> list[Token]:
             continue
         m = _REF_RE.match(src, i)
         if m and (m.group("cols") or m.group("rows") or m.group("cell")):
-            add(_ref_token(m, i))
+            add(_ref_token(m, i, keep_order))
             i = m.end()
             continue
         if m is None and src.startswith("'", i):
@@ -243,7 +243,7 @@ def _function_name(word: str) -> str:
     return upper if upper in FunctionName else word
 
 
-def _ref_token(m: re.Match, pos: int) -> Token:
+def _ref_token(m: re.Match, pos: int, keep_order: bool = False) -> Token:
     sheet = _unquote_sheet(m.group("sheet"))
     sheet_end = book = None
     external = _BOOK_PREFIX.fullmatch(sheet) if sheet is not None else None
@@ -264,7 +264,7 @@ def _ref_token(m: re.Match, pos: int) -> Token:
         if not (c1 < MAX_COLS and c2 < MAX_COLS):
             raise ParseError(_("reference out of bounds"), pos)
         a1, a2 = bool(m.group("c1a")), bool(m.group("c2a"))
-        if c1 > c2:
+        if _swap_corners(c1, c2, a1, a2, keep_order):
             c1, c2, a1, a2 = c2, c1, a2, a1
         node = Area(sheet, 0, c1, MAX_ROWS - 1, c2, True, a1, True, a2, "cols", sheet_end, book)
         return Token("REF", m.group(), pos, node)
@@ -272,7 +272,7 @@ def _ref_token(m: re.Match, pos: int) -> Token:
     if not (0 <= r1 < MAX_ROWS and 0 <= r2 < MAX_ROWS):
         raise ParseError(_("reference out of bounds"), pos)
     a1, a2 = bool(m.group("r1a")), bool(m.group("r2a"))
-    if r1 > r2:
+    if _swap_corners(r1, r2, a1, a2, keep_order):
         r1, r2, a1, a2 = r2, r1, a2, a1
     node = Area(sheet, r1, 0, r2, MAX_COLS - 1, a1, True, a2, True, "rows", sheet_end, book)
     return Token("REF", m.group(), pos, node)
@@ -415,8 +415,9 @@ _POSTFIX_BP = 70
 
 
 class _Parser:
-    def __init__(self, src: str, loc: NumberLocale):
-        self.tokens = tokenize(src, loc)
+    def __init__(self, src: str, loc: NumberLocale, keep_order: bool = False):
+        self.tokens = tokenize(src, loc, keep_order)
+        self.keep_order = keep_order
         self.i = 0
 
     def peek(self) -> Token:
@@ -492,7 +493,7 @@ class _Parser:
                     (node.sheet or "").casefold() != end.sheet.casefold() or node.book != end.book
                 ):
                     raise ParseError(_("range spans several sheets"), t2.pos)
-                return _make_area(node, end)
+                return _make_area(node, end, self.keep_order)
             if self.peek().kind == "SPILL":
                 spill = self.next()
                 if not isinstance(node, Ref) or node.sheet_end is not None or node.book:
@@ -609,22 +610,28 @@ def _is_reference(node) -> bool:
     return isinstance(node, (Ref, Area, Name, Union, StructRef, SpillRef))
 
 
-def _make_area(a: Ref, b: Ref) -> Area:
+def _swap_corners(first: int, last: int, first_abs: bool, last_abs: bool, keep_order: bool) -> bool:
+    """keep_order keeps those with a relative corner."""
+    return first > last and not (keep_order and not (first_abs and last_abs))
+
+
+def _make_area(a: Ref, b: Ref, keep_order: bool = False) -> Area:
     top, ta, bottom, ba = a.row, a.row_abs, b.row, b.row_abs
-    if top > bottom:
+    if _swap_corners(top, bottom, ta, ba, keep_order):
         top, ta, bottom, ba = bottom, ba, top, ta
     left, la, right, ra = a.col, a.col_abs, b.col, b.col_abs
-    if left > right:
+    if _swap_corners(left, right, la, ra, keep_order):
         left, la, right, ra = right, ra, left, la
     return Area(a.sheet, top, left, bottom, right, ta, la, ba, ra, "cells", a.sheet_end, a.book)
 
 
-def parse_formula(text: str, loc: NumberLocale = CANONICAL):
-    """Parse a formula written in the conventions of `loc`; '=' is optional."""
+def parse_formula(text: str, loc: NumberLocale = CANONICAL, keep_order: bool = False):
+    """Parse a formula written in the conventions of `loc`; '=' is optional. keep_order:
+    keep relative corners as written (stored name targets)."""
     text = text.removeprefix("=")
     if not text.strip():
         raise ParseError(_("empty formula"), 0)
-    return _Parser(text, loc).parse()
+    return _Parser(text, loc, keep_order).parse()
 
 
 # ---------------------------------------------------------------- printing

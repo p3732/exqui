@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 The Exqui Contributors
+
+"""LAMBDA and the functions applying one."""
+
+import pytest
+from exqui.core.base.values import CALC, NUM, VALUE
+from helpers import make, val
+
+
+def ev(formula, **cells):
+    _doc, sheet = make({**cells, "H1": formula})
+    return val(sheet, "H1")
+
+
+@pytest.mark.parametrize(("formula", "expected"), [
+    ("=LAMBDA(A1,1)", VALUE),  # parameter not a name
+    ("=LAMBDA(x,X,x)(1,2)", VALUE),  # names are case-insensitive
+    ("=LAMBDA(x,ISOMITTED(1))(2)", False),  # not a parameter
+    ("=MAP({1,2},1)", VALUE),  # no LAMBDA
+    ("=MAP({1,2},LAMBDA(x,LAMBDA(y,y)))", CALC),  # function as element
+    ("=MAKEARRAY(0,1,LAMBDA(r,c,r))", VALUE),
+    ("=MAKEARRAY(1048577,1,LAMBDA(r,c,r))", NUM),
+    ("=MAKEARRAY(1000,1001,LAMBDA(r,c,r))", NUM),
+])  # fmt: skip
+def test_lambda_functions(formula, expected):
+    assert ev(formula) == expected
+
+
+def test_map_repeats_a_single_value():
+    _doc, sheet = make({"H1": "=MAP({1,2},5,LAMBDA(a,b,a+b))"})
+    assert [val(sheet, "H1"), val(sheet, "I1")] == [6, 7]

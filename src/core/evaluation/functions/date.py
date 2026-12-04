@@ -91,6 +91,8 @@ def _weekday(ctx, d, kind=1.0):
         return float(wd)  # Mon=1..Sun=7
     if k == 3:
         return float(wd - 1)  # Mon=0..Sun=6
+    if 11 <= k <= 17:
+        return float((wd - (k - 10)) % 7 + 1)  # 11: Mon=1 … 17: Sun=1
     raise FormulaError(NUM)
 
 

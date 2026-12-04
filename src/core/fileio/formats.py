@@ -27,7 +27,7 @@ def kind_of(target: gfile.Target) -> Kind | None:
 
 
 def read_workbook(target: gfile.Target) -> Workbook:
-    """Read non-interactively, with calculated values; raises OSError/ValueError."""
+    """Non-interactive read with calculated values; raises OSError, ValueError, XlsxError."""
     kind = kind_of(target)
     if kind == "xlsx":
         wb = xlsx_io.load(target)[0]

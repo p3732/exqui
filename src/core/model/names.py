@@ -147,10 +147,8 @@ def _shift_area(area: Area, shift):
     )
 
 
-def at_cell(tree, row: int, col: int):
-    """Target as used in (row, col): relative refs moved, wrapping at edges."""
-    if not (row or col) or not has_relative(tree):
-        return tree
+def _moved(tree, row: int, col: int):
+    """Relative refs moved, wrapping at edges; corners unordered."""
 
     def fn(node):
         if isinstance(node, Ref):
@@ -167,12 +165,42 @@ def at_cell(tree, row: int, col: int):
             if node.kind != "rows":
                 left = left if node.left_abs else (left + col) % MAX_COLS
                 right = right if node.right_abs else (right + col) % MAX_COLS
-            if top > bottom or left > right:
-                return ErrorLit(REF)  # wrapped apart
             return replace(node, top=top, bottom=bottom, left=left, right=right)
         return None
 
     return transform(tree, fn)
+
+
+def _ordered(area: Area):
+    """A relative corner past an absolute one swaps; relative corners wrapped apart: #REF!."""
+    top, top_abs, bottom, bottom_abs = area.top, area.top_abs, area.bottom, area.bottom_abs
+    left, left_abs, right, right_abs = area.left, area.left_abs, area.right, area.right_abs
+    if top > bottom:
+        if not (top_abs or bottom_abs):
+            return ErrorLit(REF)
+        top, top_abs, bottom, bottom_abs = bottom, bottom_abs, top, top_abs
+    if left > right:
+        if not (left_abs or right_abs):
+            return ErrorLit(REF)
+        left, left_abs, right, right_abs = right, right_abs, left, left_abs
+    return replace(
+        area,
+        top=top,
+        top_abs=top_abs,
+        bottom=bottom,
+        bottom_abs=bottom_abs,
+        left=left,
+        left_abs=left_abs,
+        right=right,
+        right_abs=right_abs,
+    )
+
+
+def at_cell(tree, row: int, col: int):
+    """Target as used in (row, col): relative refs moved, wrapping at edges."""
+    if not has_relative(tree):
+        return tree
+    return transform(_moved(tree, row, col), lambda n: _ordered(n) if isinstance(n, Area) else None)
 
 
 def qualified(tree, sheet_name: str):
@@ -187,18 +215,23 @@ def qualified(tree, sheet_name: str):
 
 
 def parse_definition(
-    text: str, sheet_name: str, row: int = 0, col: int = 0, loc: NumberLocale = CANONICAL
+    text: str,
+    sheet_name: str,
+    row: int = 0,
+    col: int = 0,
+    loc: NumberLocale = CANONICAL,
+    stored: bool = False,
 ):
-    """Definition text typed with (row, col) of sheet_name active -> target
-    AST (sheet-qualified, relative to A1). Raises ValueError."""
+    """Text typed at (row, col) of sheet_name (stored: from a file, relative to A1) ->
+    target AST, sheet-qualified, relative to A1. Raises ValueError."""
     text = text.strip()
     if not text or text == "=":
         raise ValueError("the definition is empty")
     try:
-        tree = parse_formula(text if text.startswith("=") else "=" + text, loc)
+        tree = parse_formula(text if text.startswith("=") else "=" + text, loc, stored)
     except ParseError as e:
         raise ValueError(str(e)) from e
-    return at_cell(qualified(tree, sheet_name), -row, -col)
+    return _moved(qualified(tree, sheet_name), -row, -col)
 
 
 def definition_text(defined: DefinedName, row: int = 0, col: int = 0, loc=CANONICAL) -> str:

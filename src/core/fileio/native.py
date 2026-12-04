@@ -364,7 +364,7 @@ def from_dict(data: dict, media: dict[str, bytes] | None = None) -> Workbook:
                     raise ValueError(f"invalid name {name!r}")
                 details = entry if isinstance(entry, dict) else {"ref": entry}
                 try:
-                    target = parse_formula("=" + str(details["ref"]))
+                    target = parse_formula("=" + str(details["ref"]), keep_order=True)
                 except ParseError:
                     target = ErrorLit(REF)
                 hidden, comment = bool(details.get("hidden")), str(details.get("comment", ""))

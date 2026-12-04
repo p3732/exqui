@@ -171,8 +171,27 @@ def _floor(ctx, x, significance=None):
     return _round_to_multiple(ctx, x, significance, up=False)
 
 
-alias(F.CEILING_MATH, F.CEILING)
-alias(F.FLOOR_MATH, F.FLOOR)
+def _round_to_multiple_math(ctx, x, significance, mode, up: bool) -> float:
+    """Significance sign ignored; mode reverses the direction for negative numbers."""
+    v = num(ctx, x)
+    s = abs(num(ctx, significance)) if significance is not None else 1.0
+    if s == 0:
+        return 0.0
+    if v < 0 and mode is not None and num(ctx, mode) != 0:
+        up = not up
+    q = v / s
+    q = math.ceil(round(q, 9)) if up else math.floor(round(q, 9))
+    return q * s
+
+
+@fn(F.CEILING_MATH, 1, 3)
+def _ceiling_math(ctx, x, significance=None, mode=None):
+    return _round_to_multiple_math(ctx, x, significance, mode, up=True)
+
+
+@fn(F.FLOOR_MATH, 1, 3)
+def _floor_math(ctx, x, significance=None, mode=None):
+    return _round_to_multiple_math(ctx, x, significance, mode, up=False)
 
 
 @fn(F.MROUND, 2, 2)

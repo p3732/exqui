@@ -1926,7 +1926,9 @@ def _read_names(book, wb: Workbook, report: ImportReport) -> None:
             home = scope.name if scope is not None else wb.sheets[0].name
             try:
                 # relative refs are relative to A1
-                target = parse_definition(_FUTURE_PREFIX.sub("", dn.attr_text or ""), home)
+                target = parse_definition(
+                    _FUTURE_PREFIX.sub("", dn.attr_text or ""), home, stored=True
+                )
             except ValueError:
                 target = None
             if target is None or not is_valid_name(name):
