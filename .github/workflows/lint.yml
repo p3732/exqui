@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 The Exqui Contributors
 
 # Locally:
-#   reuse:  meson test -C _build --suite lint
+#   reuse:  build-aux/lint-reuse.sh
 #   format: build-aux/format.sh (CI fails if it changes any file)
 
 name: Lint
