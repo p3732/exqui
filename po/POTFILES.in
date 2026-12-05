@@ -15,6 +15,9 @@ src/core/features/scenarios.py
 src/core/features/validation.py
 src/core/fileio/csv_io.py
 src/core/fileio/formats.py
+src/core/fileio/ods/charts.py
+src/core/fileio/ods/reader.py
+src/core/fileio/ods/writer.py
 src/core/fileio/xlsx_io.py
 src/core/formula/parser.py
 src/core/model/tables.py

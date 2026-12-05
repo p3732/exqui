@@ -5,6 +5,7 @@
 
 import pytest
 from exqui.core.fileio import formats, native, xlsx_io
+from exqui.core.fileio.ods import writer as ods_writer
 from gi.repository import Gio
 from helpers import make
 
@@ -20,7 +21,8 @@ from helpers import make
         ("a.TXT", "csv"),
         ("a.exqui", "native"),
         ("a.Exqui", "native"),
-        ("a.ods", None),
+        ("a.ods", "ods"),
+        ("a.ODS", "ods"),
         ("a.xls", None),
         ("xlsx", None),
         ("a.xlsx.bak", None),
@@ -45,6 +47,7 @@ def test_kind_of_ignores_the_folder_name():
     [
         ("book.exqui", lambda wb, path: native.save(wb, path)),
         ("book.xlsx", lambda wb, path: xlsx_io.save(wb, path)),
+        ("book.ods", lambda wb, path: ods_writer.save(wb, path)),
     ],
 )
 def test_read_workbook_returns_calculated_values(tmp_path, name, save):

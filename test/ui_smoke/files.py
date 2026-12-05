@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 The Exqui Contributors
 
-"""Smoke steps: save & reload, PDF, Excel and CSV import/export."""
+"""Smoke steps: save & reload, PDF, Excel, OpenDocument and CSV import/export."""
 
 import os
 
@@ -324,6 +324,71 @@ def xlsx(ctx):
     check(xwin.lookup_action("export-xlsx").get_enabled(), "export action enabled")
     xwin.document.history.mark_saved()
     xwin.destroy()
+    yield
+
+
+def ods_value(path: str, sheet: str, cell: str):
+    from exqui.core.editing.document import Document
+    from exqui.core.fileio.ods import reader
+
+    at = Range.parse(cell)
+    with open(path, "rb") as f:
+        wb = reader.load_data(f.read())[0]
+    Document(wb)  # calculate formulas
+    return wb.sheet_by_name(sheet).value(at.top, at.left)
+
+
+def ods(ctx):
+    """Export, background import as a copy, Save As .ods, save again."""
+    app, outdir = ctx.app, ctx.outdir
+    path = os.path.join(outdir, "ods-out.ods")
+    saved = os.path.join(outdir, "ods-saved.ods")
+    for p in (path, saved):
+        if os.path.exists(p):
+            os.unlink(p)
+    owin = app.new_window()
+    owin.present()
+    yield
+    ogrid = owin.grid()
+    ogrid.set_cell_text(0, 0, "21")
+    ogrid.set_cell_text(1, 0, "=A1*2")
+    yield
+    name = ogrid.sheet.name
+    check(owin.lookup_action("export-ods").get_enabled(), "ods export action enabled")
+    check(owin.export_ods(path) and ods_value(path, name, "A2") == 42, "export ods")
+    check(not owin.export_ods(path), "existing ods not overwritten unless confirmed")
+    owin.document.history.mark_saved()
+    owin.destroy()
+    iwin = app.new_window()
+    iwin.present()
+    iwin.load_file_async(path)
+    check(iwin.is_loading(), "ods loads in the background")
+    yield from until(lambda: not iwin.is_loading(), 20)
+    check(
+        iwin.file is None
+        and iwin.title_hint == "ods-out.ods"
+        and iwin.workbook.sheets[0].raw(1, 0) == "=A1*2"
+        and iwin.workbook.sheets[0].value(1, 0) == 42,
+        "ods opens as an untitled copy with its formulas",
+    )
+    iwin._save_ods(Gio.File.new_for_path(saved), new=True)
+    check(
+        iwin.local_path == saved and not iwin.document.history.modified,
+        "Save As ods makes it the window's file",
+    )
+    igrid = iwin.grid()
+    igrid.select_range(Range.parse("B1"))
+    type_text(igrid, "again")
+    iwin.save()
+    yield
+    check(
+        iwin.get_visible_dialog() is None
+        and not iwin.document.history.modified
+        and ods_value(saved, igrid.sheet.name, "B1") == "again",
+        "saving again writes the ods without asking",
+    )
+    iwin.document.history.mark_saved()
+    iwin.destroy()
     yield
 
 

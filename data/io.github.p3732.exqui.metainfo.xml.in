@@ -6,7 +6,7 @@
   <name>Exqui</name>
   <summary>Edit spreadsheets</summary>
   <description>
-    <p>A simple spreadsheet editor that supports Excel and CSV files</p>
+    <p>A simple spreadsheet editor that supports Excel, OpenDocument and CSV files</p>
   </description>
   <url type="homepage">https://github.com/p3732/exqui/</url>
   <developer id="io.github.p3732">

@@ -91,6 +91,7 @@ STEPS = [
     search.search_field_teardown,
     protection.cells_sheet_workbook,
     files.xlsx,
+    files.ods,
     files.csv_save,
     files.csv_import,
     window.about_and_shortcuts,

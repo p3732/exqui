@@ -14,6 +14,8 @@ from gi.repository import Adw, Gio, GLib, Gtk
 from ...core.editing.document import Document
 from ...core.fileio import csv_io, gfile, native, xlsx_io
 from ...core.fileio.formats import kind_of
+from ...core.fileio.ods import reader as ods_reader
+from ...core.fileio.ods import writer as ods_writer
 from ...core.util.mainloop import SourceId
 from ..dialog.dialogs import (
     CsvSaveDialog,
@@ -228,11 +230,11 @@ class FilesMixin:
         dialog.open(self, None, done)
 
     def load_file_async(self, target: gfile.Target, on_failed=None) -> None:
-        """Open a file without blocking: non-local files are retrieved first ("Retrieving …"
-        toast), Excel workbooks load in a thread ("Opening … n %"). The toast appears after
-        LOADING_TOAST_DELAY_MS; its Cancel stops both (like a failure, without message)."""
+        """Open without blocking: non-local files are retrieved, xlsx/ods load in
+        a thread; a cancelable toast shows after LOADING_TOAST_DELAY_MS."""
         file = gfile.as_file(target)
-        excel = kind_of(file) == "xlsx" and xlsx_io.can_import()
+        importer = _importer(kind_of(file))
+        excel = importer is not None
         remote = not file.is_native()
         if not remote and not excel:
             if not self.load_file(file, on_failed) and on_failed is not None:
@@ -302,19 +304,20 @@ class FilesMixin:
             return GLib.SOURCE_REMOVE
 
         def convert(data: bytes | None) -> None:
-            """Excel workbook in a thread (data None: read there)."""
+            """Load in a thread (data None: read there)."""
+            load, load_data, error = importer
 
             def work():
                 try:
                     if data is None:
-                        wb, report = xlsx_io.load(file, show_progress, cancellable)
+                        wb, report = load(file, show_progress, cancellable)
                     else:
-                        wb, report = xlsx_io.load_data(data, show_progress, cancellable)
+                        wb, report = load_data(data, show_progress, cancellable)
                     result = Document(wb), report  # calculated here, not in the UI thread
-                except (OSError, xlsx_io.XlsxError, gfile.Canceled) as e:
+                except (OSError, error, gfile.Canceled) as e:
                     result = e
                 except Exception as e:  # unexpected: still report instead of hanging
-                    result = xlsx_io.XlsxError(str(e) or type(e).__name__)
+                    result = error(str(e) or type(e).__name__)
                 GLib.idle_add(converted, result)
 
             threading.Thread(target=work, name="exqui-load", daemon=True).start()
@@ -362,6 +365,9 @@ class FilesMixin:
                     return False
                 wb, report = xlsx_io.load_data(data)
                 self._show_imported(Document(wb), report, gfile.basename(file), file)
+            elif kind == "ods":
+                wb, report = ods_reader.load_data(data)
+                self._show_imported(Document(wb), report, gfile.basename(file), file)
             elif kind == "csv":
                 encoding = csv_io.detect(data)
                 text = csv_io.decode(data, encoding or csv_io.guesses(data)[0])
@@ -372,7 +378,12 @@ class FilesMixin:
                 self._open_csv(file, data, etag, encoding, ranked[0])
             else:  # .exqui, or tried as one
                 self.set_document(Document(native.loads(data)), file, etag=etag)
-        except (UnicodeDecodeError, native.FileFormatError, xlsx_io.XlsxError) as e:
+        except (
+            UnicodeDecodeError,
+            native.FileFormatError,
+            xlsx_io.XlsxError,
+            ods_reader.OdsError,
+        ) as e:
             self._open_failed(file, e)
             return False
         return True
@@ -385,8 +396,7 @@ class FilesMixin:
         )
 
     def _show_imported(self, doc, report, name: str, origin: Gio.File) -> None:
-        """Show an imported Excel workbook as an untitled copy (never written back to the
-        .xlsx), then what could not be imported."""
+        """Show as an untitled copy, then what was not imported."""
         self.set_document(doc, None, name, origin=origin)
         if report:
             self._show_import_report(name, report)
@@ -432,6 +442,8 @@ class FilesMixin:
             self._save_csv(self.file, self.csv_format, self._csv_target(), then)
         elif kind_of(self.file) == "xlsx":
             self._save_xlsx(self.file, then)
+        elif kind_of(self.file) == "ods":
+            self._save_ods(self.file, then)
         else:
             self._save_native(self.file, then)
 
@@ -502,6 +514,8 @@ class FilesMixin:
             kind = kind_of(file)
             if name.endswith(".xlsx") and xlsx_io.can_export():
                 self._save_xlsx(file, then, new=True)
+            elif kind == "ods":
+                self._save_ods(file, then, new=True)
             elif kind == "csv":
                 tsv = name.endswith(".tsv")
                 delimiter = "\t" if tsv else csv_io.default_delimiter(self.locale)
@@ -590,11 +604,31 @@ class FilesMixin:
             lambda file: self.export_xlsx(file, overwrite=True),
         )
 
+    def _export_ods_dialog(self):
+        if not self._finish_edit():
+            return
+        base = os.path.splitext(self.title_hint or self._file_name("Untitled"))[0]
+
+        self._ask_save_file(
+            self.ods_dialog,
+            base + ".ods",
+            ".ods",
+            lambda file: self.export_ods(file, overwrite=True),
+        )
+
     def _save_xlsx(self, file: Gio.File, then=None, new: bool = False) -> None:
         """Replaces file; new: switch to file once written."""
+        self._save_workbook(file, xlsx_io.save, then, new)
+
+    def _save_ods(self, file: Gio.File, then=None, new: bool = False) -> None:
+        """new: switch to file once written."""
+        self._save_workbook(file, ods_writer.save, then, new)
+
+    def _save_workbook(self, file: Gio.File, save, then=None, new: bool = False) -> None:
+        """Write via save (xlsx/ods), toasting losses; new: switch to file once written."""
 
         def write(etag):
-            result = xlsx_io.save(self.workbook, file, overwrite=True, etag=etag)
+            result = save(self.workbook, file, overwrite=True, etag=etag)
             notes = _export_losses(result)
             if notes:
                 self.toast(" – ".join(notes))
@@ -607,8 +641,15 @@ class FilesMixin:
 
     def export_xlsx(self, target: gfile.Target, overwrite: bool = False) -> bool:
         """overwrite: replace an existing file."""
+        return self._export(target, xlsx_io.save, overwrite)
+
+    def export_ods(self, target: gfile.Target, overwrite: bool = False) -> bool:
+        """overwrite: replace an existing file."""
+        return self._export(target, ods_writer.save, overwrite)
+
+    def _export(self, target: gfile.Target, save, overwrite: bool) -> bool:
         try:
-            result = xlsx_io.save(self.workbook, target, overwrite)
+            result = save(self.workbook, target, overwrite)
         except FileExistsError:
             name = gfile.basename(target)
             self.toast(_("“{name}” already exists – choose a new file name").format(name=name))
@@ -638,7 +679,16 @@ class FilesMixin:
         return True
 
 
-def _export_losses(result: xlsx_io.ExportResult) -> list[str]:
+def _importer(kind: str | None):
+    """(load, load_data, error) for formats loaded in a thread, else None."""
+    if kind == "xlsx" and xlsx_io.can_import():
+        return xlsx_io.load, xlsx_io.load_data, xlsx_io.XlsxError
+    if kind == "ods":
+        return ods_reader.load, ods_reader.load_data, ods_reader.OdsError
+    return None
+
+
+def _export_losses(result: xlsx_io.ExportResult | ods_writer.ExportResult) -> list[str]:
     notes = []
     if result.as_values:
         notes.append(
@@ -664,6 +714,9 @@ def _export_losses(result: xlsx_io.ExportResult) -> list[str]:
                 result.pivots_as_values,
             ).format(count=result.pivots_as_values)
         )
+    lost = getattr(result, "lost", ())
+    if lost:
+        notes.append(_("Not saved: {features}").format(features=", ".join(lost)))
     return notes
 
 

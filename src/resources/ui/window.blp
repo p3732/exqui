@@ -187,16 +187,25 @@ FileFilter xlsx_filter {
   ]
 }
 
+FileFilter ods_filter {
+  name: _("OpenDocument Spreadsheets");
+
+  suffixes [
+    "ods",
+  ]
+}
+
 FileFilter supported_filter {
   name: _("All Supported Files");
 
   suffixes [
-    "exqui",
-    "csv",
-    "tsv",
-    "txt",
     "xlsx",
     "xlsm",
+    "ods",
+    "csv",
+    "exqui",
+    "tsv",
+    "txt",
   ]
 }
 
@@ -241,6 +250,11 @@ FileDialog xlsx_dialog {
   default-filter: xlsx_filter;
 }
 
+FileDialog ods_dialog {
+  title: _("Export as OpenDocument Spreadsheet");
+  default-filter: ods_filter;
+}
+
 FileDialog pdf_dialog {
   title: _("Export Sheet as PDF");
   default-filter: pdf_filter;
@@ -269,6 +283,11 @@ menu primary_menu {
       item {
         label: _("_Excel Workbook…");
         action: "win.export-xlsx";
+      }
+
+      item {
+        label: _("_OpenDocument Spreadsheet…");
+        action: "win.export-ods";
       }
 
       item {

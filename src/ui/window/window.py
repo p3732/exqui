@@ -246,6 +246,8 @@ class ExquiWindow(SearchMixin, FilesMixin, FormatMixin, LinksMixin, Adw.Applicat
     pdf_dialog = Gtk.Template.Child()
     xlsx_filter = Gtk.Template.Child()
     xlsx_dialog = Gtk.Template.Child()
+    ods_filter = Gtk.Template.Child()
+    ods_dialog = Gtk.Template.Child()
     tab_view = Gtk.Template.Child()
     selection_indicator = Gtk.Template.Child()
     links_banner = Gtk.Template.Child()
@@ -328,12 +330,13 @@ class ExquiWindow(SearchMixin, FilesMixin, FormatMixin, LinksMixin, Adw.Applicat
                 "enabled",
                 GObject.BindingFlags.SYNC_CREATE,
             )
-        open_filters = [self.supported_filter, self.exqui_filter, self.csv_filter]
+        open_filters = [self.supported_filter, self.exqui_filter, self.csv_filter, self.ods_filter]
         if xlsx_io.can_import():
             open_filters.append(self.xlsx_filter)
         self.open_dialog.set_filters(self._filters(*open_filters))
         self.xlsx_dialog.set_filters(self._filters(self.xlsx_filter))
-        save_filters = [self.exqui_filter, self.csv_filter]
+        self.ods_dialog.set_filters(self._filters(self.ods_filter))
+        save_filters = [self.exqui_filter, self.ods_filter, self.csv_filter]
         if xlsx_io.can_export():
             save_filters.insert(0, self.xlsx_filter)
             self.save_dialog.set_default_filter(self.xlsx_filter)
@@ -440,6 +443,7 @@ class ExquiWindow(SearchMixin, FilesMixin, FormatMixin, LinksMixin, Adw.Applicat
         add("export-csv", lambda *_: self._export_csv_dialog())
         add("export-pdf", lambda *_: self._export_pdf_dialog())
         add("export-xlsx", lambda *_: self._export_xlsx_dialog()).set_enabled(xlsx_io.can_export())
+        add("export-ods", lambda *_: self._export_ods_dialog())
         add("print", lambda *_: self.print_sheet())
         # enabled while the header bar hides the print button
         add("print-from-menu", lambda *_: self.print_sheet()).set_enabled(False)

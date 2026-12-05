@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: exqui\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 15:17+0100\n"
+"POT-Creation-Date: 2026-12-04 16:14+0100\n"
 "PO-Revision-Date: 2026-12-01 03:30+0100\n"
 "Last-Translator: \n"
 "Language-Team: German <gnome-de@gnome.org>\n"
@@ -118,9 +118,9 @@ msgstr ""
 "ausgewählten Zelle ausgeblendet."
 
 #: data/io.github.p3732.exqui.metainfo.xml.in
-msgid "A simple spreadsheet editor that supports Excel and CSV files"
-msgstr ""
-"Eine einfache Tabellenkalkulation, die Excel- und CSV-Dateien unterstützt"
+msgid ""
+"A simple spreadsheet editor that supports Excel, OpenDocument and CSV files"
+msgstr "Eine einfache Tabellenkalkulation, die Excel-, OpenDocument- und CSV-Dateien unterstützt"
 
 #: data/io.github.p3732.exqui.metainfo.xml.in src/app.py
 msgid "The Exqui Developers"
@@ -142,28 +142,26 @@ msgid ""
 "Supported files:\n"
 "  .exqui              Exqui workbook, saved back to the same file\n"
 "  .xlsx, .xlsm        Excel workbook, opened as a copy: saving asks for\n"
-"                      a new Exqui workbook, the original is never changed\n"
+"                      a new file name, the original is never changed\n"
+"  .ods                OpenDocument spreadsheet, opened as a copy like\n"
+"                      an Excel workbook\n"
 "  .csv, .tsv, .txt    text table, saved back to the same file in its\n"
 "                      format; asks first when the workbook uses what\n"
 "                      CSV cannot hold (formatting, more sheets, …)\n"
 "\n"
 "Without FILE an empty workbook is opened."
 msgstr ""
-"Jede DATEI wird in einem eigenen Fenster geöffnet; eine bereits geöffnete "
-"Datei wird in den Vordergrund geholt.\n"
+"Jede DATEI wird in einem eigenen Fenster geöffnet; eine bereits geöffnete Datei wird in den Vordergrund geholt.\n"
 "\n"
 "Unterstützte Dateien:\n"
-"  .exqui              Exqui-Arbeitsmappe, wird in dieselbe Datei "
-"gespeichert\n"
-"  .xlsx, .xlsm        Excel-Arbeitsmappe, als Kopie geöffnet: Speichern "
-"fragt nach\n"
-"                      einer neuen Exqui-Arbeitsmappe, das Original bleibt "
-"unverändert\n"
+"  .exqui              Exqui-Arbeitsmappe, wird in dieselbe Datei gespeichert\n"
+"  .xlsx, .xlsm        Excel-Arbeitsmappe, als Kopie geöffnet: Speichern fragt nach\n"
+"                      einem neuen Dateinamen, das Original bleibt unverändert\n"
+"  .ods                OpenDocument-Tabelle, wie eine Excel-Arbeitsmappe als\n"
+"                      Kopie geöffnet\n"
 "  .csv, .tsv, .txt    Texttabelle, wird im eigenen Format in dieselbe Datei\n"
-"                      gespeichert; fragt vorher, wenn die Arbeitsmappe "
-"etwas\n"
-"                      nutzt, das CSV nicht kann (Formatierung, mehr Blätter, "
-"…)\n"
+"                      gespeichert; fragt vorher, wenn die Arbeitsmappe etwas\n"
+"                      nutzt, das CSV nicht kann (Formatierung, mehr Blätter, …)\n"
 "\n"
 "Ohne DATEI wird eine leere Arbeitsmappe geöffnet."
 
@@ -488,7 +486,8 @@ msgstr "Datenüberprüfung"
 msgid "tables"
 msgstr "Tabellen"
 
-#: src/core/fileio/csv_io.py
+#: src/core/fileio/csv_io.py src/core/fileio/ods/reader.py
+#: src/core/fileio/ods/writer.py
 msgid "filters"
 msgstr "Filter"
 
@@ -508,6 +507,152 @@ msgstr "Schutz"
 msgid "not a workbook Exqui can read"
 msgstr "keine Arbeitsmappe, die Exqui lesen kann"
 
+#: src/core/fileio/ods/charts.py src/core/fileio/ods/reader.py
+msgid "embedded objects other than charts"
+msgstr "eingebettete Objekte außer Diagrammen"
+
+#: src/core/fileio/ods/charts.py
+msgid "charts of unsupported types"
+msgstr "Diagramme nicht unterstützter Typen"
+
+#: src/core/fileio/ods/charts.py
+msgid "charts without data Exqui can read"
+msgstr "Diagramme ohne Daten, die Exqui lesen kann"
+
+#: src/core/fileio/ods/reader.py
+msgid "rotated text"
+msgstr "gedrehter Text"
+
+#: src/core/fileio/ods/reader.py
+msgid "the file is not a spreadsheet"
+msgstr "die Datei ist keine Tabellenkalkulation"
+
+#: src/core/fileio/ods/reader.py
+msgid "the workbook contains no sheets"
+msgstr "die Arbeitsmappe enthält keine Tabellenblätter"
+
+#: src/core/fileio/ods/reader.py
+msgid "pivot tables (kept as values)"
+msgstr "Pivot-Tabellen (als Werte übernommen)"
+
+#: src/core/fileio/ods/reader.py src/core/fileio/ods/writer.py
+msgid "workbook protection"
+msgstr "Arbeitsmappenschutz"
+
+#: src/core/fileio/ods/reader.py src/core/fileio/ods/writer.py
+msgid "sheet protection"
+msgstr "Tabellenblattschutz"
+
+#: src/core/fileio/ods/reader.py src/core/fileio/ods/writer.py
+msgid "scenarios"
+msgstr "Szenarien"
+
+#: src/core/fileio/ods/reader.py
+msgid "formatting of whole rows or columns"
+msgstr "Formatierung ganzer Zeilen oder Spalten"
+
+#: src/core/fileio/ods/reader.py src/core/fileio/xlsx_io.py
+msgid "formulas showing the file's last result (not recalculated)"
+msgstr ""
+"Formeln, die das letzte Ergebnis aus der Datei anzeigen (nicht neu berechnet)"
+
+#: src/core/fileio/ods/reader.py src/core/fileio/xlsx_io.py
+msgid "formulas with unsupported syntax"
+msgstr "Formeln mit nicht unterstützter Syntax"
+
+#: src/core/fileio/ods/reader.py src/core/fileio/xlsx_io.py
+msgid "formulas referring to other workbooks without their data"
+msgstr "Formeln mit Bezügen auf andere Arbeitsmappen ohne deren Daten"
+
+#: src/core/fileio/ods/reader.py src/core/fileio/xlsx_io.py
+msgid "formulas with unsupported functions"
+msgstr "Formeln mit nicht unterstützten Funktionen"
+
+#: src/core/fileio/ods/reader.py
+msgid "shapes and drawings"
+msgstr "Formen und Zeichnungen"
+
+#: src/core/fileio/ods/reader.py
+msgid "rotated pictures and charts (shown upright)"
+msgstr "gedrehte Bilder und Diagramme (aufrecht angezeigt)"
+
+#: src/core/fileio/ods/reader.py
+msgid "linked pictures (not embedded in the file)"
+msgstr "verknüpfte Bilder (nicht in der Datei eingebettet)"
+
+#: src/core/fileio/ods/reader.py
+msgid "pictures in unsupported formats"
+msgstr "Bilder in nicht unterstützten Formaten"
+
+#: src/core/fileio/ods/reader.py src/core/fileio/xlsx_io.py
+msgid "data bars"
+msgstr "Datenbalken"
+
+#: src/core/fileio/ods/reader.py src/core/fileio/xlsx_io.py
+msgid "icon sets"
+msgstr "Symbolsätze"
+
+#: src/core/fileio/ods/reader.py
+msgid "date conditions"
+msgstr "Datumsbedingungen"
+
+#: src/core/fileio/ods/reader.py src/core/fileio/xlsx_io.py
+#, python-brace-format
+msgid "conditional formats: {kind}"
+msgstr "bedingte Formate: {kind}"
+
+#: src/core/fileio/ods/reader.py src/core/fileio/xlsx_io.py
+msgid "color scales with formula thresholds (approximated)"
+msgstr "Farbskalen mit Formel-Schwellenwerten (angenähert)"
+
+#: src/core/fileio/ods/reader.py
+msgid "color scales"
+msgstr "Farbskalen"
+
+#: src/core/fileio/ods/reader.py src/core/fileio/xlsx_io.py
+msgid "data validation (unsupported formulas)"
+msgstr "Datenüberprüfung (nicht unterstützte Formeln)"
+
+#: src/core/fileio/ods/reader.py src/core/fileio/xlsx_io.py
+msgid "data validation (unsupported kind)"
+msgstr "Datenüberprüfung (nicht unterstützte Art)"
+
+#: src/core/fileio/ods/reader.py src/core/fileio/xlsx_io.py
+msgid "names with unsupported definitions"
+msgstr "Namen mit nicht unterstützten Definitionen"
+
+#: src/core/fileio/ods/reader.py
+msgid "the file is password-protected or not an OpenDocument spreadsheet"
+msgstr "die Datei ist passwortgeschützt oder keine OpenDocument-Tabelle"
+
+#: src/core/fileio/ods/reader.py
+msgid "the file is not an OpenDocument spreadsheet"
+msgstr "die Datei ist keine OpenDocument-Tabelle"
+
+#: src/core/fileio/ods/reader.py
+msgid "the file is password-protected, which is not supported"
+msgstr "die Datei ist passwortgeschützt, was nicht unterstützt wird"
+
+#: src/core/fileio/ods/writer.py
+msgid "chart sheets (saved as sheets with the chart)"
+msgstr "Diagrammblätter (als Tabellenblätter mit dem Diagramm gespeichert)"
+
+#: src/core/fileio/ods/writer.py
+msgid "tables (saved as plain cells)"
+msgstr "Tabellen (als normale Zellen gespeichert)"
+
+#: src/core/fileio/ods/writer.py
+msgid "picture settings (cropping, rotation, borders, links)"
+msgstr "Bildeinstellungen (Zuschnitt, Drehung, Rahmen, Verknüpfungen)"
+
+#: src/core/fileio/ods/writer.py
+msgid "conditional formats of unsupported kinds"
+msgstr "bedingte Formate nicht unterstützter Arten"
+
+#: src/core/fileio/ods/writer.py
+msgid "names referring to other workbooks"
+msgstr "Namen mit Bezügen auf andere Arbeitsmappen"
+
 #: src/core/fileio/xlsx_io.py
 msgid "theme colors"
 msgstr "Designfarben"
@@ -523,14 +668,6 @@ msgstr "ausgeblendete Formeln (in Exqui angezeigt)"
 #: src/core/fileio/xlsx_io.py
 msgid "data tables"
 msgstr "Datentabellen"
-
-#: src/core/fileio/xlsx_io.py
-msgid "data bars"
-msgstr "Datenbalken"
-
-#: src/core/fileio/xlsx_io.py
-msgid "icon sets"
-msgstr "Symbolsätze"
 
 #: src/core/fileio/xlsx_io.py
 msgid "top/bottom rules"
@@ -567,23 +704,6 @@ msgstr "Fehler"
 #: src/core/fileio/xlsx_io.py
 msgid "non-errors"
 msgstr "keine Fehler"
-
-#: src/core/fileio/xlsx_io.py
-msgid "color scales with formula thresholds (approximated)"
-msgstr "Farbskalen mit Formel-Schwellenwerten (angenähert)"
-
-#: src/core/fileio/xlsx_io.py
-#, python-brace-format
-msgid "conditional formats: {kind}"
-msgstr "bedingte Formate: {kind}"
-
-#: src/core/fileio/xlsx_io.py
-msgid "data validation (unsupported kind)"
-msgstr "Datenüberprüfung (nicht unterstützte Art)"
-
-#: src/core/fileio/xlsx_io.py
-msgid "data validation (unsupported formulas)"
-msgstr "Datenüberprüfung (nicht unterstützte Formeln)"
 
 #: src/core/fileio/xlsx_io.py
 msgid "tables (invalid range)"
@@ -681,27 +801,6 @@ msgstr "Unterhaltungskommentare (nur die Platzhalter-Notiz von Excel)"
 #: src/core/fileio/xlsx_io.py
 msgid "links to other kinds of data (not workbooks)"
 msgstr "Verknüpfungen zu anderen Datenarten (keine Arbeitsmappen)"
-
-#: src/core/fileio/xlsx_io.py
-msgid "names with unsupported definitions"
-msgstr "Namen mit nicht unterstützten Definitionen"
-
-#: src/core/fileio/xlsx_io.py
-msgid "formulas showing the file's last result (not recalculated)"
-msgstr ""
-"Formeln, die das letzte Ergebnis aus der Datei anzeigen (nicht neu berechnet)"
-
-#: src/core/fileio/xlsx_io.py
-msgid "formulas with unsupported syntax"
-msgstr "Formeln mit nicht unterstützter Syntax"
-
-#: src/core/fileio/xlsx_io.py
-msgid "formulas referring to other workbooks without their data"
-msgstr "Formeln mit Bezügen auf andere Arbeitsmappen ohne deren Daten"
-
-#: src/core/fileio/xlsx_io.py
-msgid "formulas with unsupported functions"
-msgstr "Formeln mit nicht unterstützten Funktionen"
 
 #: src/core/formula/parser.py
 msgid "unterminated string"
@@ -3149,6 +3248,10 @@ msgid "Excel Workbooks"
 msgstr "Excel-Arbeitsmappen"
 
 #: src/resources/ui/window.blp
+msgid "OpenDocument Spreadsheets"
+msgstr "OpenDocument-Tabellen"
+
+#: src/resources/ui/window.blp
 msgid "All Supported Files"
 msgstr "Alle unterstützten Dateien"
 
@@ -3181,6 +3284,10 @@ msgid "Export as Excel Workbook"
 msgstr "Als Excel-Arbeitsmappe exportieren"
 
 #: src/resources/ui/window.blp
+msgid "Export as OpenDocument Spreadsheet"
+msgstr "Als OpenDocument-Tabelle exportieren"
+
+#: src/resources/ui/window.blp
 msgid "Export Sheet as PDF"
 msgstr "Tabellenblatt als PDF exportieren"
 
@@ -3199,6 +3306,10 @@ msgstr "Tabellenblatt als _CSV…"
 #: src/resources/ui/window.blp
 msgid "_Excel Workbook…"
 msgstr "_Excel-Arbeitsmappe…"
+
+#: src/resources/ui/window.blp
+msgid "_OpenDocument Spreadsheet…"
+msgstr "_OpenDocument-Tabelle …"
 
 #: src/resources/ui/window.blp
 msgid "Sheet as _PDF…"
@@ -3947,6 +4058,11 @@ msgid "{count} pivot table was saved as its values"
 msgid_plural "{count} pivot tables were saved as their values"
 msgstr[0] "{count} Pivot-Tabelle wurde als Werte gespeichert"
 msgstr[1] "{count} Pivot-Tabellen wurden als Werte gespeichert"
+
+#: src/ui/window/files.py
+#, python-brace-format
+msgid "Not saved: {features}"
+msgstr "Nicht gespeichert: {features}"
 
 #: src/ui/window/search.py
 msgid "No results"
