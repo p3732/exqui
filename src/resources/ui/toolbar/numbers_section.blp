@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The Exqui Contributors
+using Gtk 4.0;
+
+template $ExquiNumbersSection: $ExquiToolbarSection {
+  Box content {
+    spacing: 6;
+
+    Box {
+      styles [
+        "linked",
+      ]
+
+      Button {
+        focus-on-click: false;
+        icon-name: "exqui-decimals-fewer-symbolic";
+        tooltip-text: _("Show Fewer Digits");
+        action-name: "win.fewer-decimals";
+      }
+
+      Button {
+        focus-on-click: false;
+        icon-name: "exqui-decimals-more-symbolic";
+        tooltip-text: _("Show More Digits");
+        action-name: "win.more-decimals";
+      }
+    }
+
+    Button collapse {
+      focus-on-click: false;
+      icon-name: "pan-start-symbolic";
+      tooltip-text: _("Collapse Numbers");
+      action-name: "win.collapse-number-buttons";
+
+      styles [
+        "flat",
+        "exqui-collapse-button",
+      ]
+    }
+  }
+
+  // shown instead while collapsed; expands
+  Button summary {
+    visible: false;
+    focus-on-click: false;
+    tooltip-text: _("Expand Numbers");
+    action-name: "win.collapse-number-buttons";
+
+    child: Box overview {
+      spacing: 4;
+    };
+  }
+}

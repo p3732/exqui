@@ -217,7 +217,7 @@ def cells_sheet_workbook(ctx):
         protection_checks.cells_only(sheet)
         and win.lookup_action("protect-sheet").get_state().get_boolean()
         and not win.lookup_action("bold").get_enabled()
-        and not win.toolbar.borders_button.get_sensitive()
+        and not win.toolbar.borders_group.borders_button.get_sensitive()
         and win.lookup_action("freeze").get_enabled(),
         "formatting forbidden, freezing allowed",
     )

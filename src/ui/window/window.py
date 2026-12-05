@@ -346,8 +346,9 @@ class ExquiWindow(SearchMixin, FilesMixin, FormatMixin, LinksMixin, Adw.Applicat
         self._print_settings: Gtk.PrintSettings | None = None
         self._page_setup: Gtk.PageSetup | None = None
         tb: Toolbar = self.toolbar
-        self.font_button, self.font_size = tb.font_button, tb.font_size
-        self.bg_color, self.fg_color = tb.bg_color, tb.fg_color
+        font = tb.font_group
+        self.font_button, self.font_size = font.font_button, font.font_size
+        self.bg_color, self.fg_color = font.bg_color, font.fg_color
 
         self.set_document(Document(), None)
 
@@ -671,8 +672,8 @@ class ExquiWindow(SearchMixin, FilesMixin, FormatMixin, LinksMixin, Adw.Applicat
         for widget in (
             self.toolbar.numbers_group,
             self.toolbar.font_group,
-            self.toolbar.borders_button,
-            self.toolbar.valign_button,
+            self.toolbar.borders_group.borders_button,
+            self.toolbar.alignment_group.valign_button,
         ):
             widget.set_sensitive(can_format)
         self.formula_bar.format_sensitive = can_format
@@ -915,10 +916,10 @@ class ExquiWindow(SearchMixin, FilesMixin, FormatMixin, LinksMixin, Adw.Applicat
                 action = Gio.SimpleAction.new_stateful(key, None, GLib.Variant.new_boolean(False))
             action.connect(
                 "notify::state",
-                lambda a, _p, s=section: tb.set_collapsed(s, a.get_state().get_boolean()),
+                lambda a, _p, s=tb.section(section): s.set_collapsed(a.get_state().get_boolean()),
             )
             self.add_action(action)
-            tb.set_collapsed(section, action.get_state().get_boolean())
+            tb.section(section).set_collapsed(action.get_state().get_boolean())
 
     # tooltips of the last-used border button
     _BORDER_LABELS = {
@@ -992,7 +993,7 @@ class ExquiWindow(SearchMixin, FilesMixin, FormatMixin, LinksMixin, Adw.Applicat
             grid.apply_borders(preset, None if preset == "none" else self._border_spec())
         if preset in self._BORDER_LABELS and preset != self._last_border:
             self._last_border = preset
-            button = self.toolbar.last_border_button
+            button = self.toolbar.borders_group.last_border_button
             button.set_icon_name(f"exqui-border-{preset}-symbolic")
             button.set_tooltip_text(self._BORDER_LABELS[preset])
 
@@ -1451,7 +1452,7 @@ class ExquiWindow(SearchMixin, FilesMixin, FormatMixin, LinksMixin, Adw.Applicat
                 self.lookup_action(attr).set_state(GLib.Variant.new_boolean(getattr(style, attr)))
             self.lookup_action("align").set_state(GLib.Variant.new_string(style.align))
             self.lookup_action("valign").set_state(GLib.Variant.new_string(style.valign))
-            self.toolbar.show_valign(style.valign)
+            self.toolbar.alignment_group.show_valign(style.valign)
             base = self._base_font(grid)
             desc = Pango.FontDescription.from_string(style.font or base.get_family())
             self.font_button.set_font_desc(desc)
@@ -1501,7 +1502,7 @@ class ExquiWindow(SearchMixin, FilesMixin, FormatMixin, LinksMixin, Adw.Applicat
         text_style = [
             icon(f"format-text-{attr}-symbolic") for attr in TEXT_STYLES if getattr(style, attr)
         ]
-        tb.show_overview("edit", text_style, "format-text-bold-symbolic")
+        tb.edit_group.show_overview(text_style, "format-text-bold-symbolic")
         alignment = []
         if style.align in self._ALIGN_ICONS:
             alignment.append(icon(self._ALIGN_ICONS[style.align]))
@@ -1509,7 +1510,7 @@ class ExquiWindow(SearchMixin, FilesMixin, FormatMixin, LinksMixin, Adw.Applicat
             alignment.append(icon(f"exqui-valign-{style.valign}-symbolic"))
         if style.wrap:
             alignment.append(icon("exqui-wrap-text-symbolic"))
-        tb.show_overview("alignment", alignment, "format-justify-left-symbolic")
+        tb.alignment_group.show_overview(alignment, "format-justify-left-symbolic")
         cells = [
             icon(name)
             for name, on in (
@@ -1519,19 +1520,18 @@ class ExquiWindow(SearchMixin, FilesMixin, FormatMixin, LinksMixin, Adw.Applicat
             )
             if on
         ]
-        tb.show_overview("border", cells, tb.last_border_button.get_icon_name())
-        tb.show_overview(
-            "data",
+        tb.borders_group.show_overview(cells, tb.borders_group.last_border_button.get_icon_name())
+        tb.data_group.show_overview(
             [icon("exqui-filter-symbolic")] if filtered else [],
             "exqui-table-symbolic",
         )
-        tb.show_overview("insert", [], "exqui-chart-symbolic")
-        tb.show_overview("number", [], "exqui-decimals-more-symbolic")
+        tb.insert_group.show_overview([], "exqui-chart-symbolic")
+        tb.numbers_group.show_overview([], "exqui-decimals-more-symbolic")
         # font, size, then both color buttons as when expanded
         family = self.font_button.get_font_desc().get_family() or ""
         size = format_general(self.font_size.get_value())
-        colors = [("color", button.content()) for button in (tb.bg_color, tb.fg_color)]
-        tb.show_overview("font", [("text", f"{family} {size}".strip()), *colors], "")
+        colors = [("color", button.content()) for button in (self.bg_color, self.fg_color)]
+        tb.font_group.show_overview([("text", f"{family} {size}".strip()), *colors], "")
 
     def _update_status(self) -> None:
         """Search or filter status, else the selection statistics."""

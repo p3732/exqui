@@ -33,9 +33,9 @@ def layout(ctx):
         and order.index(tb.insert_group) + 1 == order.index(tb.font_group),
         "toolbar order: alignment, numbers, cells, data refinement, charts and images, font and colors",
     )
-    font_actions = [b for b in find_buttons_in(tb.font_content)]
+    font_actions = [b for b in find_buttons_in(tb.font_group.content)]
     check(
-        tb.bg_color in font_actions and tb.fg_color in font_actions,
+        tb.font_group.bg_color in font_actions and tb.font_group.fg_color in font_actions,
         "color buttons in the font section",
     )
     # active cell's format with one more / one fewer decimal
@@ -56,8 +56,8 @@ def layout(ctx):
     )
     undo(win, 3)
     check_eq(sheet.style(1, 1).number_format, before, "decimal changes undone")
-    data_actions = [b.get_action_name() for b in find_buttons_in(tb.data_content)]
-    insert_actions = [b.get_action_name() for b in find_buttons_in(tb.insert_content)]
+    data_actions = [b.get_action_name() for b in find_buttons_in(tb.data_group.content)]
+    insert_actions = [b.get_action_name() for b in find_buttons_in(tb.insert_group.content)]
     check(
         "win.validation" in data_actions
         and insert_actions
@@ -70,17 +70,17 @@ def layout(ctx):
         ],
         f"validation in data refinement, chart and image section ({data_actions}, {insert_actions})",
     )
-    linked = tb.borders_content.get_first_child()
+    linked = tb.borders_group.content.get_first_child()
     parts = [linked.get_first_child(), linked.get_last_child()]
     # after the linked border buttons, possibly in an inner box
     following = [
         b.get_action_name()
-        for b in find_buttons_in(tb.borders_content)
+        for b in find_buttons_in(tb.borders_group.content)
         if not b.is_ancestor(linked)
     ]
     check(
-        parts[0] is tb.last_border_button
-        and parts[1] is tb.borders_button
+        parts[0] is tb.borders_group.last_border_button
+        and parts[1] is tb.borders_group.borders_button
         and "linked" in linked.get_css_classes()
         and following
         == [
@@ -152,17 +152,18 @@ def collapsible_sections(ctx):
     colored = sheet.style(0, 1).with_(bg="#f6d32d", fg="#1c71d8")
     win.document.execute(SetCells(sheet, {(0, 1): (sheet.raw(0, 1), colored)}))
     tb = win.toolbar
-    for section, prefix in tb.SECTIONS.items():
-        content = getattr(tb, f"{prefix}_content")
-        collapse = find_buttons_in(content)[-1]  # possibly in an inner box
+    for section in tb.SECTIONS:
+        group = tb.section(section)
+        collapse = group.collapse
         check(
             collapse.get_action_name() == f"win.collapse-{section}-buttons"
-            and collapse.has_css_class("exqui-collapse-button"),
+            and collapse.has_css_class("exqui-collapse-button")
+            and find_buttons_in(group.content)[-1] is collapse,  # possibly in an inner box
             f"{section} section ends with its collapse button",
         )
     yield
     bold = next(b for b in find_buttons(tb, []) if b.get_action_name() == "win.bold")
-    collapse_width = find_buttons_in(tb.edit_content)[-1].get_width()
+    collapse_width = tb.edit_group.collapse.get_width()
     check(
         0 < collapse_width <= bold.get_width() * 0.6,
         f"collapse button about half as wide ({collapse_width} vs {bold.get_width()})",
@@ -175,8 +176,8 @@ def collapsible_sections(ctx):
 
     from exqui.ui.widgets.color_blob import ColorBlob
 
-    def overview(prefix):
-        out, child = [], getattr(tb, f"{prefix}_overview").get_first_child()
+    def overview(section):
+        out, child = [], tb.section(section).overview.get_first_child()
         while child is not None:
             if isinstance(child, Gtk.Image):
                 out.append(child.get_icon_name())
@@ -188,8 +189,8 @@ def collapsible_sections(ctx):
         return out
 
     check(
-        not tb.edit_content.get_visible()
-        and tb.edit_summary.get_visible()
+        not tb.edit_group.content.get_visible()
+        and tb.edit_group.summary.get_visible()
         and overview("edit") == ["format-text-bold-symbolic", "view-more-horizontal-symbolic"],
         f"collapsed basic editing shows the active text style ({overview('edit')})",
     )
@@ -199,11 +200,11 @@ def collapsible_sections(ctx):
         "nothing to show: first icon, then 'more'",
     )
     check(
-        all(overview(p)[-1] == "view-more-horizontal-symbolic" for p in tb.SECTIONS.values()),
+        all(overview(s)[-1] == "view-more-horizontal-symbolic" for s in tb.SECTIONS),
         "every collapsed section ends with 'more'",
     )
     colors = overview("font")[1:3]
-    bg = tb.bg_color.get_rgba()
+    bg = tb.font_group.bg_color.get_rgba()
     check(
         [c[1] for c in colors[:2]] == ["exqui-fill-color-symbolic", "exqui-text-color-symbolic"]
         and (colors[0][2] is None if bg is None else bg.equal(colors[0][2])),
@@ -211,10 +212,10 @@ def collapsible_sections(ctx):
     )
     grid.select_range(Range.parse("B1"))  # yellow background, blue text
     yield
-    yield from shot(tb.font_summary, "28b-collapsed-colors")
+    yield from shot(tb.font_group.summary, "28b-collapsed-colors")
     colors = overview("font")[1:3]
     check(
-        colors[0][2] is not None and colors[0][2].equal(tb.bg_color.get_rgba()),
+        colors[0][2] is not None and colors[0][2].equal(tb.font_group.bg_color.get_rgba()),
         f"collapsed colors follow the cell's colors ({colors})",
     )
     grid.select_range(Range.parse("A1"))
@@ -231,15 +232,15 @@ def collapsible_sections(ctx):
         "overview follows the active cell",
     )
     undo(win)
-    tb.edit_summary.emit("clicked")  # expands again
+    tb.edit_group.summary.emit("clicked")  # expands again
     check(
-        tb.edit_content.get_visible() and not tb.edit_summary.get_visible(),
+        tb.edit_group.content.get_visible() and not tb.edit_group.summary.get_visible(),
         "clicking the overview expands the section",
     )
     for section in tb.SECTIONS:
         if section != "edit":
             win.activate_action(f"win.collapse-{section}-buttons", None)
     check(
-        all(getattr(tb, f"{p}_content").get_visible() for p in tb.SECTIONS.values()),
+        all(tb.section(s).content.get_visible() for s in tb.SECTIONS),
         "all sections expanded again",
     )

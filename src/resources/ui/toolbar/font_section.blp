@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The Exqui Contributors
+using Gtk 4.0;
+
+template $ExquiFontSection: $ExquiToolbarSection {
+  Box content {
+    spacing: 6;
+
+    Box {
+      styles [
+        "linked",
+      ]
+
+      FontDialogButton font_button {
+        focus-on-click: false;
+        tooltip-text: _("Font");
+        level: family;
+        use-font: true;
+
+        dialog: FontDialog {
+          title: _("Select Font");
+        };
+
+        notify::font-desc => $on_font_desc();
+      }
+
+      SpinButton font_size {
+        tooltip-text: _("Font Size");
+        numeric: true;
+        digits: 0;
+        width-chars: 3;
+
+        adjustment: Adjustment {
+          lower: 4;
+          upper: 144;
+          step-increment: 1;
+          page-increment: 4;
+          value: 11;
+        };
+
+        value-changed => $on_font_size();
+      }
+    }
+
+    $ExquiColorButton bg_color {
+      role: "bg";
+      focus-on-click: false;
+      icon-name: "exqui-fill-color-symbolic";
+      tooltip-text: _("Background Color");
+      title: _("Background Color");
+      notify::rgba => $on_bg_color();
+    }
+
+    $ExquiColorButton fg_color {
+      role: "fg";
+      focus-on-click: false;
+      icon-name: "exqui-text-color-symbolic";
+      tooltip-text: _("Font Color");
+      title: _("Font Color");
+      notify::rgba => $on_fg_color();
+    }
+
+    Button collapse {
+      focus-on-click: false;
+      icon-name: "pan-start-symbolic";
+      tooltip-text: _("Collapse Font and Colors");
+      action-name: "win.collapse-font-buttons";
+
+      styles [
+        "flat",
+        "exqui-collapse-button",
+      ]
+    }
+  }
+
+  // shown instead while collapsed; expands
+  Button summary {
+    visible: false;
+    focus-on-click: false;
+    tooltip-text: _("Expand Font and Colors");
+    action-name: "win.collapse-font-buttons";
+
+    child: Box overview {
+      spacing: 4;
+    };
+  }
+}

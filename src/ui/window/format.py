@@ -18,7 +18,7 @@ class FormatHost(Protocol):
     """Host attributes FormatMixin uses beyond Adw.ApplicationWindow."""
 
     _updating_ui: bool
-    toolbar: Gtk.Widget  # ui.toolbar.Toolbar (border_color)
+    toolbar: Gtk.Widget  # ui.toolbar.toolbar.Toolbar
     grid: Callable[[], GridView | None]
 
 
@@ -26,7 +26,7 @@ class FormatMixin:
     def _border_spec(self) -> str:
         """Border line style and color: "thin" or "thin #rrggbb"."""
         line = self.lookup_action("border-line").get_state().get_string()
-        rgba = self.toolbar.border_color.get_rgba()
+        rgba = self.toolbar.borders_group.border_color.get_rgba()
         return f"{line} {self._hex(rgba)}" if rgba is not None else line
 
     def _on_align(self, action, param):

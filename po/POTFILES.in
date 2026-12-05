@@ -68,6 +68,13 @@ src/resources/ui/dialog/validation_dialog.blp
 src/resources/ui/grid_view.blp
 src/resources/ui/pages/chart_sheet_view.blp
 src/resources/ui/shortcuts-dialog.blp
+src/resources/ui/toolbar/alignment_section.blp
+src/resources/ui/toolbar/cells_section.blp
+src/resources/ui/toolbar/data_section.blp
+src/resources/ui/toolbar/font_section.blp
+src/resources/ui/toolbar/insert_section.blp
+src/resources/ui/toolbar/numbers_section.blp
+src/resources/ui/toolbar/text_style_section.blp
 src/resources/ui/toolbar/toolbar.blp
 src/resources/ui/window.blp
 src/ui/controls/cell_type_button.py
@@ -91,7 +98,7 @@ src/ui/dialog/validation_dialog.py
 src/ui/grid/drawings.py
 src/ui/grid/editor.py
 src/ui/grid/view.py
-src/ui/toolbar/toolbar.py
+src/ui/toolbar/alignment_section.py
 src/ui/window/files.py
 src/ui/window/search.py
 src/ui/window/window.py

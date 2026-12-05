@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The Exqui Contributors
+using Gtk 4.0;
+
+template $ExquiAlignmentSection: $ExquiToolbarSection {
+  Box content {
+    spacing: 6;
+
+    Box {
+      styles [
+        "linked",
+      ]
+
+      ToggleButton {
+        focus-on-click: false;
+        icon-name: "format-justify-left-symbolic";
+        tooltip-text: _("Align Left");
+        action-name: "win.align";
+        action-target: "'left'";
+      }
+
+      ToggleButton {
+        focus-on-click: false;
+        icon-name: "format-justify-center-symbolic";
+        tooltip-text: _("Center");
+        action-name: "win.align";
+        action-target: "'center'";
+      }
+
+      ToggleButton {
+        focus-on-click: false;
+        icon-name: "format-justify-right-symbolic";
+        tooltip-text: _("Align Right");
+        action-name: "win.align";
+        action-target: "'right'";
+      }
+
+      ToggleButton {
+        focus-on-click: false;
+        icon-name: "format-justify-fill-symbolic";
+        tooltip-text: _("Justify (for wrapped text)");
+        action-name: "win.align";
+        action-target: "'justify'";
+      }
+    }
+
+    Box {
+      ToggleButton {
+        focus-on-click: false;
+        icon-name: "exqui-wrap-text-symbolic";
+        tooltip-text: _("Wrap Text");
+        action-name: "win.wrap";
+      }
+
+      // icon: the cell's vertical alignment
+      MenuButton valign_button {
+        focus-on-click: false;
+        icon-name: "exqui-valign-center-symbolic";
+        tooltip-text: _("Vertical Alignment");
+
+        popover: Popover valign_popover {
+          child: Box {
+            styles [
+              "linked",
+            ]
+
+            ToggleButton {
+              focus-on-click: false;
+              icon-name: "exqui-valign-top-symbolic";
+              tooltip-text: _("Align Top");
+              action-name: "win.valign";
+              action-target: "'top'";
+              clicked => $on_valign_chosen();
+            }
+
+            ToggleButton {
+              focus-on-click: false;
+              icon-name: "exqui-valign-center-symbolic";
+              tooltip-text: _("Align Middle");
+              action-name: "win.valign";
+              action-target: "'center'";
+              clicked => $on_valign_chosen();
+            }
+
+            ToggleButton {
+              focus-on-click: false;
+              icon-name: "exqui-valign-bottom-symbolic";
+              tooltip-text: _("Align Bottom");
+              action-name: "win.valign";
+              action-target: "'bottom'";
+              clicked => $on_valign_chosen();
+            }
+          };
+        };
+      }
+
+      Button collapse {
+        focus-on-click: false;
+        icon-name: "pan-start-symbolic";
+        tooltip-text: _("Collapse Alignment");
+        action-name: "win.collapse-alignment-buttons";
+
+        styles [
+          "flat",
+          "exqui-collapse-button",
+        ]
+      }
+    }
+  }
+
+  // shown instead while collapsed; expands
+  Button summary {
+    visible: false;
+    focus-on-click: false;
+    tooltip-text: _("Expand Alignment");
+    action-name: "win.collapse-alignment-buttons";
+
+    child: Box overview {
+      spacing: 4;
+    };
+  }
+}
