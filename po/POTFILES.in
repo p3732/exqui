@@ -28,7 +28,6 @@ src/resources/ui/controls/filter_value_check.blp
 src/resources/ui/controls/formula_bar.blp
 src/resources/ui/controls/selection_indicator.blp
 src/resources/ui/controls/sheet_switcher.blp
-src/resources/ui/controls/toolbar.blp
 src/resources/ui/dialog/alt_text_dialog.blp
 src/resources/ui/dialog/chart_axis_row.blp
 src/resources/ui/dialog/chart_dialog.blp
@@ -69,11 +68,11 @@ src/resources/ui/dialog/validation_dialog.blp
 src/resources/ui/grid_view.blp
 src/resources/ui/pages/chart_sheet_view.blp
 src/resources/ui/shortcuts-dialog.blp
+src/resources/ui/toolbar/toolbar.blp
 src/resources/ui/window.blp
 src/ui/controls/cell_type_button.py
 src/ui/controls/formula_bar.py
 src/ui/controls/sheet_switcher.py
-src/ui/controls/toolbar.py
 src/ui/dialog/chart_dialog.py
 src/ui/dialog/conditional_dialog.py
 src/ui/dialog/crop_dialog.py
@@ -92,6 +91,7 @@ src/ui/dialog/validation_dialog.py
 src/ui/grid/drawings.py
 src/ui/grid/editor.py
 src/ui/grid/view.py
+src/ui/toolbar/toolbar.py
 src/ui/window/files.py
 src/ui/window/search.py
 src/ui/window/window.py

@@ -42,7 +42,6 @@ from ...core.util.image_type import image_type
 from ..controls.formula_bar import FormulaBar  # noqa: F401  (used in window.blp)
 from ..controls.selection_indicator import SelectionIndicator  # noqa: F401  (used in window.blp)
 from ..controls.sheet_switcher import SheetSwitcher  # noqa: F401  (used in window.blp)
-from ..controls.toolbar import Toolbar
 from ..dialog.alt_text_dialog import AltTextDialog
 from ..dialog.chart_dialog import ChartDialog
 from ..dialog.conditional_dialog import ConditionalDialog
@@ -64,6 +63,7 @@ from ..grid.view import GridView
 from ..pages.chart_sheet import ChartSheetView
 from ..pages.sheet_view import SheetView
 from ..paint import images
+from ..toolbar.toolbar import Toolbar
 from ..util.feedback import present_alert
 from ..util.lifetime import dispose_later, weak_callback
 from .files import FilesMixin

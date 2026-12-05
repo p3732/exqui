@@ -12,7 +12,6 @@ ui_blueprint_groups = {
         'formula_bar',
         'selection_indicator',
         'sheet_switcher',
-        'toolbar',
     ],
     'dialog': [
         'alt_text_dialog',
@@ -56,6 +55,9 @@ ui_blueprint_groups = {
     'pages': [
         'chart_sheet_view',
         'sheet_view',
+    ],
+    'toolbar': [
+        'toolbar',
     ],
 }
 
