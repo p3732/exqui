@@ -277,7 +277,16 @@ def collapsible_sections(ctx):
         yield
     yield from shot(tb.alignment_group.popover, "28e-section-popover-toggled")
     undo(win)
-    tb.alignment_group.popover.popdown()
+    ctx.app.activate_action("about", None)
+    yield
+    dialog = win.get_visible_dialog()
+    check(
+        dialog is not None and not tb.alignment_group.popover.get_visible(),
+        "a dialog closes the section's popover",
+    )
+    if dialog is not None:
+        dialog.close()
+    yield
     bold.emit("clicked")
     check(sheet.style(0, 0).bold != was_bold, "a button in the popover applies to the cell")
     undo(win)

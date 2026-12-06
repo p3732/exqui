@@ -51,6 +51,10 @@ class Toolbar(Gtk.Box):
             self.font_group,
         ]
 
+    def close_popovers(self) -> None:
+        for section in self.sections():
+            section.popover.popdown()
+
     @Gtk.Template.Callback()
     def on_font_family(self, *_args):
         self.emit("font-family-changed")

@@ -1270,6 +1270,8 @@ class ExquiWindow(SearchMixin, FilesMixin, FormatMixin, LinksMixin, Adw.Applicat
     @Gtk.Template.Callback()
     def on_visible_dialog(self, *_):
         dialog = self.get_visible_dialog()
+        if dialog is not None:
+            self.toolbar.close_popovers()
         if dialog is not None and not getattr(dialog, "_exqui_dispose_on_close", False):
             dialog._exqui_dispose_on_close = True
             dialog.connect("closed", dispose_later)  # else closed dialogs are never freed
