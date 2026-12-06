@@ -346,7 +346,7 @@ class ExquiWindow(SearchMixin, FilesMixin, FormatMixin, LinksMixin, Adw.Applicat
         self._print_settings: Gtk.PrintSettings | None = None
         self._page_setup: Gtk.PageSetup | None = None
         tb: Toolbar = self.toolbar
-        font = tb.font_group
+        font = tb.font
         self.font_button, self.font_size = font.font_button, font.font_size
         self.bg_color, self.fg_color = font.bg_color, font.fg_color
 
@@ -672,8 +672,8 @@ class ExquiWindow(SearchMixin, FilesMixin, FormatMixin, LinksMixin, Adw.Applicat
         for widget in (
             self.toolbar.numbers_group,
             self.toolbar.font_group,
-            self.toolbar.borders_group.borders_button,
-            self.toolbar.alignment_group.valign_button,
+            self.toolbar.cells.borders_button,
+            self.toolbar.alignment.valign_button,
         ):
             widget.set_sensitive(can_format)
         self.formula_bar.format_sensitive = can_format
@@ -908,18 +908,18 @@ class ExquiWindow(SearchMixin, FilesMixin, FormatMixin, LinksMixin, Adw.Applicat
                 action.connect("change-state", self._on_toolbar_group_state, group)
                 self.add_action(action)
         # collapsed sections show one overview button
-        for section in tb.SECTIONS:
-            key = f"collapse-{section}-buttons"
+        for section in tb.sections():
+            key = f"collapse-{section.props.section}-buttons"
             if settings is not None and settings.props.settings_schema.has_key(key):
                 action = settings.create_action(key)
             else:
                 action = Gio.SimpleAction.new_stateful(key, None, GLib.Variant.new_boolean(False))
             action.connect(
                 "notify::state",
-                lambda a, _p, s=tb.section(section): s.set_collapsed(a.get_state().get_boolean()),
+                lambda a, _p, s=section: s.set_property("collapsed", a.get_state().get_boolean()),
             )
             self.add_action(action)
-            tb.section(section).set_collapsed(action.get_state().get_boolean())
+            section.props.collapsed = action.get_state().get_boolean()
 
     # tooltips of the last-used border button
     _BORDER_LABELS = {
@@ -993,7 +993,7 @@ class ExquiWindow(SearchMixin, FilesMixin, FormatMixin, LinksMixin, Adw.Applicat
             grid.apply_borders(preset, None if preset == "none" else self._border_spec())
         if preset in self._BORDER_LABELS and preset != self._last_border:
             self._last_border = preset
-            button = self.toolbar.borders_group.last_border_button
+            button = self.toolbar.cells.last_border_button
             button.set_icon_name(f"exqui-border-{preset}-symbolic")
             button.set_tooltip_text(self._BORDER_LABELS[preset])
 
@@ -1452,7 +1452,7 @@ class ExquiWindow(SearchMixin, FilesMixin, FormatMixin, LinksMixin, Adw.Applicat
                 self.lookup_action(attr).set_state(GLib.Variant.new_boolean(getattr(style, attr)))
             self.lookup_action("align").set_state(GLib.Variant.new_string(style.align))
             self.lookup_action("valign").set_state(GLib.Variant.new_string(style.valign))
-            self.toolbar.alignment_group.show_valign(style.valign)
+            self.toolbar.alignment.show_valign(style.valign)
             base = self._base_font(grid)
             desc = Pango.FontDescription.from_string(style.font or base.get_family())
             self.font_button.set_font_desc(desc)
@@ -1520,7 +1520,7 @@ class ExquiWindow(SearchMixin, FilesMixin, FormatMixin, LinksMixin, Adw.Applicat
             )
             if on
         ]
-        tb.borders_group.show_overview(cells, tb.borders_group.last_border_button.get_icon_name())
+        tb.borders_group.show_overview(cells, tb.cells.last_border_button.get_icon_name())
         tb.data_group.show_overview(
             [icon("exqui-filter-symbolic")] if filtered else [],
             "exqui-table-symbolic",

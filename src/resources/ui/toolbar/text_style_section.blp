@@ -2,66 +2,40 @@
 // SPDX-FileCopyrightText: 2026 The Exqui Contributors
 using Gtk 4.0;
 
-template $ExquiTextStyleSection: $ExquiToolbarSection {
-  Box content {
-    spacing: 6;
+template $ExquiTextStyleSection: Box {
+  spacing: 6;
 
-    Box {
-      styles [
-        "linked",
-      ]
+  Box {
+    styles [
+      "linked",
+    ]
 
-      ToggleButton {
-        focus-on-click: false;
-        icon-name: "format-text-bold-symbolic";
-        tooltip-text: _("Bold (Ctrl+B)");
-        action-name: "win.bold";
-      }
-
-      ToggleButton {
-        focus-on-click: false;
-        icon-name: "format-text-italic-symbolic";
-        tooltip-text: _("Italic (Ctrl+I)");
-        action-name: "win.italic";
-      }
-
-      ToggleButton {
-        focus-on-click: false;
-        icon-name: "format-text-underline-symbolic";
-        tooltip-text: _("Underline (Ctrl+U)");
-        action-name: "win.underline";
-      }
-
-      ToggleButton {
-        focus-on-click: false;
-        icon-name: "format-text-strikethrough-symbolic";
-        tooltip-text: _("Strikethrough (Ctrl+5)");
-        action-name: "win.strikethrough";
-      }
-    }
-
-    Button collapse {
+    ToggleButton {
       focus-on-click: false;
-      icon-name: "pan-start-symbolic";
-      tooltip-text: _("Collapse Text Style");
-      action-name: "win.collapse-edit-buttons";
-
-      styles [
-        "flat",
-        "exqui-collapse-button",
-      ]
+      icon-name: "format-text-bold-symbolic";
+      tooltip-text: _("Bold (Ctrl+B)");
+      action-name: "win.bold";
     }
-  }
 
-  // shown instead while collapsed; expands
-  Button summary {
-    visible: false;
-    focus-on-click: false;
-    tooltip-text: _("Expand Text Style");
-    action-name: "win.collapse-edit-buttons";
+    ToggleButton {
+      focus-on-click: false;
+      icon-name: "format-text-italic-symbolic";
+      tooltip-text: _("Italic (Ctrl+I)");
+      action-name: "win.italic";
+    }
 
-    child: Box overview {
-      spacing: 4;
-    };
+    ToggleButton {
+      focus-on-click: false;
+      icon-name: "format-text-underline-symbolic";
+      tooltip-text: _("Underline (Ctrl+U)");
+      action-name: "win.underline";
+    }
+
+    ToggleButton {
+      focus-on-click: false;
+      icon-name: "format-text-strikethrough-symbolic";
+      tooltip-text: _("Strikethrough (Ctrl+5)");
+      action-name: "win.strikethrough";
+    }
   }
 }

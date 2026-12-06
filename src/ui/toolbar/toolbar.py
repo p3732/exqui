@@ -7,12 +7,12 @@ from gi.repository import GObject, Gtk
 
 from .alignment_section import AlignmentSection
 from .cells_section import CellsSection
-from .data_section import DataSection
+from .data_section import DataSection  # noqa: F401  (used in toolbar.blp)
 from .font_section import FontSection
-from .insert_section import InsertSection
-from .numbers_section import NumbersSection
+from .insert_section import InsertSection  # noqa: F401  (used in toolbar.blp)
+from .numbers_section import NumbersSection  # noqa: F401  (used in toolbar.blp)
 from .section import ToolbarSection
-from .text_style_section import TextStyleSection
+from .text_style_section import TextStyleSection  # noqa: F401  (used in toolbar.blp)
 
 
 @Gtk.Template(resource_path="/io/github/p3732/exqui/ui/toolbar.ui")
@@ -26,32 +26,30 @@ class Toolbar(Gtk.Box):
         "color-changed": (GObject.SignalFlags.RUN_FIRST, None, (str,)),
     }
 
-    # each can be hidden
-    edit_group: TextStyleSection = Gtk.Template.Child()
-    alignment_group: AlignmentSection = Gtk.Template.Child()
-    numbers_group: NumbersSection = Gtk.Template.Child()
-    borders_group: CellsSection = Gtk.Template.Child()
-    data_group: DataSection = Gtk.Template.Child()
-    insert_group: InsertSection = Gtk.Template.Child()
-    font_group: FontSection = Gtk.Template.Child()
+    # sections, each can be hidden
+    edit_group: ToolbarSection = Gtk.Template.Child()
+    alignment_group: ToolbarSection = Gtk.Template.Child()
+    numbers_group: ToolbarSection = Gtk.Template.Child()
+    borders_group: ToolbarSection = Gtk.Template.Child()
+    data_group: ToolbarSection = Gtk.Template.Child()
+    insert_group: ToolbarSection = Gtk.Template.Child()
+    font_group: ToolbarSection = Gtk.Template.Child()
+    # section contents with controls the window uses
+    alignment: AlignmentSection = Gtk.Template.Child()
+    cells: CellsSection = Gtk.Template.Child()
+    font: FontSection = Gtk.Template.Child()
     hide_note_button = Gtk.Template.Child()
 
-    # win.collapse-<section>-buttons -> attribute
-    SECTIONS = {
-        section.SECTION: name
-        for section, name in (
-            (TextStyleSection, "edit_group"),
-            (AlignmentSection, "alignment_group"),
-            (NumbersSection, "numbers_group"),
-            (CellsSection, "borders_group"),
-            (DataSection, "data_group"),
-            (InsertSection, "insert_group"),
-            (FontSection, "font_group"),
-        )
-    }
-
-    def section(self, section: str) -> ToolbarSection:
-        return getattr(self, self.SECTIONS[section])
+    def sections(self) -> list[ToolbarSection]:
+        return [
+            self.edit_group,
+            self.alignment_group,
+            self.numbers_group,
+            self.borders_group,
+            self.data_group,
+            self.insert_group,
+            self.font_group,
+        ]
 
     @Gtk.Template.Callback()
     def on_font_family(self, *_args):

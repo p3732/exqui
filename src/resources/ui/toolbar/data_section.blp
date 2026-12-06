@@ -2,9 +2,13 @@
 // SPDX-FileCopyrightText: 2026 The Exqui Contributors
 using Gtk 4.0;
 
-template $ExquiDataSection: $ExquiToolbarSection {
-  Box content {
-    spacing: 6;
+template $ExquiDataSection: Box {
+  spacing: 6;
+
+  Box {
+    styles [
+      "linked",
+    ]
 
     Button {
       focus-on-click: false;
@@ -19,63 +23,43 @@ template $ExquiDataSection: $ExquiToolbarSection {
       tooltip-text: _("Filter (Ctrl+Shift+L)");
       action-name: "win.filter";
     }
+  }
 
-    Box {
-      styles [
-        "linked",
-      ]
+  Box {
+    styles [
+      "linked",
+    ]
 
-      Button {
-        focus-on-click: false;
-        icon-name: "exqui-sort-ascending-symbolic";
-        tooltip-text: _("Sort A–Z");
-        action-name: "win.sort-ascending";
-      }
-
-      Button {
-        focus-on-click: false;
-        icon-name: "exqui-sort-descending-symbolic";
-        tooltip-text: _("Sort Z–A");
-        action-name: "win.sort-descending";
-      }
-
-      Button {
-        focus-on-click: false;
-        icon-name: "exqui-sort-symbolic";
-        tooltip-text: _("Custom Sort");
-        action-name: "win.sort-dialog";
-      }
+    Button {
+      focus-on-click: false;
+      icon-name: "exqui-sort-ascending-symbolic";
+      tooltip-text: _("Sort A–Z");
+      action-name: "win.sort-ascending";
     }
 
     Button {
       focus-on-click: false;
-      icon-name: "exqui-validation-symbolic";
-      tooltip-text: _("Data Validation");
-      action-name: "win.validation";
+      icon-name: "exqui-sort-descending-symbolic";
+      tooltip-text: _("Sort Z–A");
+      action-name: "win.sort-descending";
     }
 
-    Button collapse {
+    Button {
       focus-on-click: false;
-      icon-name: "pan-start-symbolic";
-      tooltip-text: _("Collapse Data Refinement");
-      action-name: "win.collapse-data-buttons";
-
-      styles [
-        "flat",
-        "exqui-collapse-button",
-      ]
+      icon-name: "exqui-sort-symbolic";
+      tooltip-text: _("Custom Sort");
+      action-name: "win.sort-dialog";
     }
   }
 
-  // shown instead while collapsed; expands
-  Button summary {
-    visible: false;
+  Button {
     focus-on-click: false;
-    tooltip-text: _("Expand Data Refinement");
-    action-name: "win.collapse-data-buttons";
+    icon-name: "exqui-validation-symbolic";
+    tooltip-text: _("Data Validation");
+    action-name: "win.validation";
 
-    child: Box overview {
-      spacing: 4;
-    };
+    styles [
+      "flat",
+    ]
   }
 }

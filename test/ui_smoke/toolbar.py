@@ -33,9 +33,9 @@ def layout(ctx):
         and order.index(tb.insert_group) + 1 == order.index(tb.font_group),
         "toolbar order: alignment, numbers, cells, data refinement, charts and images, font and colors",
     )
-    font_actions = [b for b in find_buttons_in(tb.font_group.content)]
+    font_actions = [b for b in find_buttons_in(tb.font)]
     check(
-        tb.font_group.bg_color in font_actions and tb.font_group.fg_color in font_actions,
+        tb.font.bg_color in font_actions and tb.font.fg_color in font_actions,
         "color buttons in the font section",
     )
     # active cell's format with one more / one fewer decimal
@@ -66,21 +66,18 @@ def layout(ctx):
             "win.insert-image",
             "win.edit-link",
             "win.edit-note",
-            "win.collapse-insert-buttons",
         ],
         f"validation in data refinement, chart and image section ({data_actions}, {insert_actions})",
     )
-    linked = tb.borders_group.content.get_first_child()
+    linked = tb.cells.get_first_child()
     parts = [linked.get_first_child(), linked.get_last_child()]
     # after the linked border buttons, possibly in an inner box
     following = [
-        b.get_action_name()
-        for b in find_buttons_in(tb.borders_group.content)
-        if not b.is_ancestor(linked)
+        b.get_action_name() for b in find_buttons_in(tb.cells) if not b.is_ancestor(linked)
     ]
     check(
-        parts[0] is tb.borders_group.last_border_button
-        and parts[1] is tb.borders_group.borders_button
+        parts[0] is tb.cells.last_border_button
+        and parts[1] is tb.cells.borders_button
         and "linked" in linked.get_css_classes()
         and following
         == [
@@ -88,9 +85,8 @@ def layout(ctx):
             "win.merge",
             "win.lock-cells",
             "win.protect-sheet",
-            "win.collapse-border-buttons",
         ],
-        f"cells section: last used + borders menu (linked), freeze, merge, lock, protect, collapse ({following})",
+        f"cells section: last used + borders menu (linked), freeze, merge, lock, protect ({following})",
     )
     yield
 
@@ -145,39 +141,44 @@ def focus_and_view_menu(ctx):
 
 
 def collapsible_sections(ctx):
-    """Half-wide collapse button, overview when collapsed."""
+    """Half-wide collapse button that stays; collapsed: overview button with the buttons in a
+    popover."""
     win, grid, sheet = ctx.win, ctx.grid, ctx.sheet
     from exqui.core.editing.commands import SetCells
 
     colored = sheet.style(0, 1).with_(bg="#f6d32d", fg="#1c71d8")
     win.document.execute(SetCells(sheet, {(0, 1): (sheet.raw(0, 1), colored)}))
     tb = win.toolbar
-    for section in tb.SECTIONS:
-        group = tb.section(section)
-        collapse = group.collapse
+    sections = [g.props.section for g in tb.sections()]
+    for group in tb.sections():
+        collapse = group.get_last_child()
         check(
-            collapse.get_action_name() == f"win.collapse-{section}-buttons"
+            collapse.get_action_name() == f"win.collapse-{group.props.section}-buttons"
             and collapse.has_css_class("exqui-collapse-button")
-            and find_buttons_in(group.content)[-1] is collapse,  # possibly in an inner box
-            f"{section} section ends with its collapse button",
+            and collapse.get_icon_name() == "pan-start-symbolic"
+            and group.get_first_child() is group.content
+            and collapse.get_prev_sibling() is group.summary
+            and collapse.has_css_class("flat")
+            and collapse.get_margin_start() == 6,
+            f"{group.props.section} section: buttons, then its collapse button",
         )
     yield
     bold = next(b for b in find_buttons(tb, []) if b.get_action_name() == "win.bold")
-    collapse_width = tb.edit_group.collapse.get_width()
+    collapse_width = tb.edit_group.get_last_child().get_width()
     check(
         0 < collapse_width <= bold.get_width() * 0.6,
         f"collapse button about half as wide ({collapse_width} vs {bold.get_width()})",
     )
     grid.select_range(Range.parse("A1"))  # bold header cell
-    for section in tb.SECTIONS:
+    for section in sections:
         win.activate_action(f"win.collapse-{section}-buttons", None)
     yield
     yield from shot(win, "28-collapsed-toolbar")
 
     from exqui.ui.widgets.color_blob import ColorBlob
 
-    def overview(section):
-        out, child = [], tb.section(section).overview.get_first_child()
+    def overview(group):
+        out, child = [], group.overview.get_first_child()
         while child is not None:
             if isinstance(child, Gtk.Image):
                 out.append(child.get_icon_name())
@@ -189,22 +190,32 @@ def collapsible_sections(ctx):
         return out
 
     check(
-        not tb.edit_group.content.get_visible()
+        tb.edit_group.content.is_ancestor(tb.edit_group.popover)
         and tb.edit_group.summary.get_visible()
-        and overview("edit") == ["format-text-bold-symbolic", "view-more-horizontal-symbolic"],
-        f"collapsed basic editing shows the active text style ({overview('edit')})",
+        and overview(tb.edit_group) == ["format-text-bold-symbolic", "pan-down-symbolic"],
+        f"collapsed basic editing shows the active text style ({overview(tb.edit_group)})",
     )
     check_eq(
-        overview("data"),
-        ["exqui-table-symbolic", "view-more-horizontal-symbolic"],
+        overview(tb.data_group),
+        ["exqui-table-symbolic", "pan-down-symbolic"],
         "nothing to show: first icon, then 'more'",
     )
     check(
-        all(overview(s)[-1] == "view-more-horizontal-symbolic" for s in tb.SECTIONS),
+        all(overview(g)[-1] == "pan-down-symbolic" for g in tb.sections()),
         "every collapsed section ends with 'more'",
     )
-    colors = overview("font")[1:3]
-    bg = tb.font_group.bg_color.get_rgba()
+    check(
+        all(
+            g.get_last_child().get_mapped()
+            and g.get_last_child().get_icon_name() == "pan-end-symbolic"
+            and g.get_last_child().get_tooltip_text() == _("Expand Section")
+            and g.get_last_child().get_margin_start() == 0
+            for g in tb.sections()
+        ),
+        "collapsed sections keep their separator, next to the overview; it expands them",
+    )
+    colors = overview(tb.font_group)[1:3]
+    bg = tb.font.bg_color.get_rgba()
     check(
         [c[1] for c in colors[:2]] == ["exqui-fill-color-symbolic", "exqui-text-color-symbolic"]
         and (colors[0][2] is None if bg is None else bg.equal(colors[0][2])),
@@ -213,34 +224,119 @@ def collapsible_sections(ctx):
     grid.select_range(Range.parse("B1"))  # yellow background, blue text
     yield
     yield from shot(tb.font_group.summary, "28b-collapsed-colors")
-    colors = overview("font")[1:3]
+    colors = overview(tb.font_group)[1:3]
     check(
-        colors[0][2] is not None and colors[0][2].equal(tb.font_group.bg_color.get_rgba()),
+        colors[0][2] is not None and colors[0][2].equal(tb.font.bg_color.get_rgba()),
         f"collapsed colors follow the cell's colors ({colors})",
     )
     grid.select_range(Range.parse("A1"))
     check(
-        len(overview("font")) == 4
-        and overview("font")[0].strip()
-        and overview("font")[3] == "view-more-horizontal-symbolic",
-        f"collapsed font shows font and size, then the colors ({overview('font')})",
+        len(overview(tb.font_group)) == 4
+        and overview(tb.font_group)[0].strip()
+        and overview(tb.font_group)[3] == "pan-down-symbolic",
+        f"collapsed font shows font and size, then the colors ({overview(tb.font_group)})",
     )
     win.activate_action("win.bold", None)  # overview follows the cell
     check_eq(
-        overview("edit"),
-        ["format-text-bold-symbolic", "view-more-horizontal-symbolic"],
+        overview(tb.edit_group),
+        ["format-text-bold-symbolic", "pan-down-symbolic"],
         "overview follows the active cell",
     )
     undo(win)
-    tb.edit_group.summary.emit("clicked")  # expands again
+    # the overview button shows the buttons in a popover; they work there
+    group = tb.edit_group
+    group.summary.popup()
+    yield
+    bold = next(b for b in find_buttons_in(group.content) if b.get_action_name() == "win.bold")
+    was_bold = sheet.style(0, 0).bold
     check(
-        tb.edit_group.content.get_visible() and not tb.edit_group.summary.get_visible(),
-        "clicking the overview expands the section",
+        group.popover.get_visible() and bold.get_mapped() and bold.get_active() == was_bold,
+        "overview button opens the section's buttons in a popover",
     )
-    for section in tb.SECTIONS:
-        if section != "edit":
+    wrap = next(
+        b for b in find_buttons_in(tb.alignment_group.content) if b.get_action_name() == "win.wrap"
+    )
+    check(
+        wrap.has_css_class("flat")
+        and tb.alignment.valign_button.has_css_class("flat")
+        and not bold.has_css_class("flat"),
+        "buttons flat in the toolbar are flat in the popover too, linked ones stay raised",
+    )
+    yield from shot(group.popover, "28c-section-popover")
+    tb.alignment_group.summary.popup()
+    for _frame in range(20):  # button transitions
+        yield
+    yield from shot(tb.alignment_group.popover, "28d-section-popover-flat")
+    win.activate_action("win.wrap", None)  # toggled: as in the toolbar
+    for _frame in range(20):
+        yield
+    yield from shot(tb.alignment_group.popover, "28e-section-popover-toggled")
+    undo(win)
+    tb.alignment_group.popover.popdown()
+    bold.emit("clicked")
+    check(sheet.style(0, 0).bold != was_bold, "a button in the popover applies to the cell")
+    undo(win)
+    group.popover.popdown()
+    group.get_last_child().emit("clicked")
+    check(
+        group.content.get_parent() is group and not group.summary.get_visible(),
+        "clicking the separator expands the section",
+    )
+    separator = tb.alignment_group.get_last_child()
+    separator.emit("clicked")  # the separator expands too
+    check(
+        tb.alignment_group.content.get_parent() is tb.alignment_group
+        and not tb.alignment_group.summary.get_visible()
+        and separator.get_icon_name() == "pan-start-symbolic"
+        and separator.get_tooltip_text() == _("Collapse Section")
+        and separator.get_margin_start() == 6
+        and not wrap.has_css_class("flat")
+        and not tb.alignment.valign_button.has_css_class("flat"),
+        "clicking the separator of a collapsed section expands it",
+    )
+    for section in sections:
+        if section not in ("edit", "alignment"):
             win.activate_action(f"win.collapse-{section}-buttons", None)
     check(
-        all(tb.section(s).content.get_visible() for s in tb.SECTIONS),
+        all(g.content.get_parent() is g for g in tb.sections()),
         "all sections expanded again",
     )
+
+
+def collapsed_at_start(ctx):
+    """A section collapsed when the window opens: flat buttons flat in its popover."""
+    from exqui.ui.window.window import app_settings
+
+    settings = app_settings()
+    if settings is None:
+        return
+    settings.set_boolean("collapse-insert-buttons", True)
+    win = ctx.app.new_window()
+    win.present()
+    yield
+    group = win.toolbar.insert_group
+    group.summary.popup()
+    yield
+    ancestors, widget = [], group.popover.get_parent()
+    while widget is not None:
+        ancestors.append(widget)
+        widget = widget.get_parent()
+    buttons = find_buttons_in(group.content)
+    check(
+        group.popover.get_visible()
+        and all(b.has_css_class("flat") for b in buttons)
+        and not any(a.has_css_class("linked") for a in ancestors),
+        "collapsed at start: popover not below a linked box, its buttons flat",
+    )
+    check(
+        group.popover.get_parent() is group.summary,
+        "the popover points to its overview button",
+    )
+    for _frame in range(20):  # button transitions
+        yield
+    yield from shot(group.popover, "28f-collapsed-at-start")
+    group.popover.popdown()
+    yield
+    check(not group.summary.get_active(), "closing the popover releases the overview button")
+    settings.set_boolean("collapse-insert-buttons", False)
+    win.close()

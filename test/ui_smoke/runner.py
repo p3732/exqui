@@ -103,6 +103,7 @@ STEPS = [
     window.other_dialogs_freed,
     toolbar.focus_and_view_menu,
     toolbar.collapsible_sections,
+    toolbar.collapsed_at_start,
     grid.fill_counts_up,
     window.pane_focus,
     window.zoom,

@@ -52,6 +52,7 @@
     <file>ui/font_section.ui</file>
     <file>ui/insert_section.ui</file>
     <file>ui/numbers_section.ui</file>
+    <file>ui/section.ui</file>
     <file>ui/text_style_section.ui</file>
     <file>ui/toolbar.ui</file>
     <file>ui/unprotect_dialog.ui</file>

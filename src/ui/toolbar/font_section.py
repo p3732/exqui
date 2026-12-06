@@ -6,18 +6,12 @@
 from gi.repository import GObject, Gtk
 
 from ..widgets import color_button  # noqa: F401  (registers ExquiColorButton)
-from .section import ToolbarSection
 
 
 @Gtk.Template(resource_path="/io/github/p3732/exqui/ui/font_section.ui")
-class FontSection(ToolbarSection):
+class FontSection(Gtk.Box):
     __gtype_name__ = "ExquiFontSection"
-    SECTION = "font"
 
-    content = Gtk.Template.Child()
-    summary = Gtk.Template.Child()
-    overview = Gtk.Template.Child()
-    collapse = Gtk.Template.Child()
     __gsignals__ = {
         "font-family-changed": (GObject.SignalFlags.RUN_FIRST, None, ()),
         "font-size-changed": (GObject.SignalFlags.RUN_FIRST, None, ()),

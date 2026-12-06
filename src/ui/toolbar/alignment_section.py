@@ -5,18 +5,11 @@
 
 from gi.repository import Gtk
 
-from .section import ToolbarSection
-
 
 @Gtk.Template(resource_path="/io/github/p3732/exqui/ui/alignment_section.ui")
-class AlignmentSection(ToolbarSection):
+class AlignmentSection(Gtk.Box):
     __gtype_name__ = "ExquiAlignmentSection"
-    SECTION = "alignment"
 
-    content = Gtk.Template.Child()
-    summary = Gtk.Template.Child()
-    overview = Gtk.Template.Child()
-    collapse = Gtk.Template.Child()
     valign_button = Gtk.Template.Child()
     valign_popover = Gtk.Template.Child()
 

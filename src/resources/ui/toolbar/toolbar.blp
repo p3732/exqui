@@ -44,22 +44,57 @@ template $ExquiToolbar: Box {
         action-name: "win.clear-style";
       }
 
-      $ExquiTextStyleSection edit_group {}
+      $ExquiToolbarSection edit_group {
+        section: "edit";
+        title: _("Text Style");
 
-      $ExquiAlignmentSection alignment_group {}
+        content: $ExquiTextStyleSection text_style {};
+      }
 
-      $ExquiNumbersSection numbers_group {}
+      $ExquiToolbarSection alignment_group {
+        section: "alignment";
+        title: _("Alignment");
 
-      $ExquiCellsSection borders_group {}
+        content: $ExquiAlignmentSection alignment {};
+      }
 
-      $ExquiDataSection data_group {}
+      $ExquiToolbarSection numbers_group {
+        section: "number";
+        title: _("Numbers");
 
-      $ExquiInsertSection insert_group {}
+        content: $ExquiNumbersSection numbers {};
+      }
 
-      $ExquiFontSection font_group {
-        font-family-changed => $on_font_family();
-        font-size-changed => $on_font_size();
-        color-changed => $on_color();
+      $ExquiToolbarSection borders_group {
+        section: "border";
+        title: _("Cells");
+
+        content: $ExquiCellsSection cells {};
+      }
+
+      $ExquiToolbarSection data_group {
+        section: "data";
+        title: _("Data Refinement");
+
+        content: $ExquiDataSection data {};
+      }
+
+      $ExquiToolbarSection insert_group {
+        section: "insert";
+        title: _("Insert");
+
+        content: $ExquiInsertSection insert {};
+      }
+
+      $ExquiToolbarSection font_group {
+        section: "font";
+        title: _("Font and Colors");
+
+        content: $ExquiFontSection font {
+          font-family-changed => $on_font_family();
+          font-size-changed => $on_font_size();
+          color-changed => $on_color();
+        };
       }
     };
   }

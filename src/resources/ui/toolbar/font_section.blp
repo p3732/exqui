@@ -2,86 +2,68 @@
 // SPDX-FileCopyrightText: 2026 The Exqui Contributors
 using Gtk 4.0;
 
-template $ExquiFontSection: $ExquiToolbarSection {
-  Box content {
-    spacing: 6;
+template $ExquiFontSection: Box {
+  spacing: 6;
 
-    Box {
-      styles [
-        "linked",
-      ]
+  Box {
+    styles [
+      "linked",
+    ]
 
-      FontDialogButton font_button {
-        focus-on-click: false;
-        tooltip-text: _("Font");
-        level: family;
-        use-font: true;
+    FontDialogButton font_button {
+      focus-on-click: false;
+      tooltip-text: _("Font");
+      level: family;
+      use-font: true;
 
-        dialog: FontDialog {
-          title: _("Select Font");
-        };
+      dialog: FontDialog {
+        title: _("Select Font");
+      };
 
-        notify::font-desc => $on_font_desc();
-      }
-
-      SpinButton font_size {
-        tooltip-text: _("Font Size");
-        numeric: true;
-        digits: 0;
-        width-chars: 3;
-
-        adjustment: Adjustment {
-          lower: 4;
-          upper: 144;
-          step-increment: 1;
-          page-increment: 4;
-          value: 11;
-        };
-
-        value-changed => $on_font_size();
-      }
+      notify::font-desc => $on_font_desc();
     }
 
-    $ExquiColorButton bg_color {
-      role: "bg";
-      focus-on-click: false;
-      icon-name: "exqui-fill-color-symbolic";
-      tooltip-text: _("Background Color");
-      title: _("Background Color");
-      notify::rgba => $on_bg_color();
-    }
+    SpinButton font_size {
+      tooltip-text: _("Font Size");
+      numeric: true;
+      digits: 0;
+      width-chars: 3;
 
-    $ExquiColorButton fg_color {
-      role: "fg";
-      focus-on-click: false;
-      icon-name: "exqui-text-color-symbolic";
-      tooltip-text: _("Font Color");
-      title: _("Font Color");
-      notify::rgba => $on_fg_color();
-    }
+      adjustment: Adjustment {
+        lower: 4;
+        upper: 144;
+        step-increment: 1;
+        page-increment: 4;
+        value: 11;
+      };
 
-    Button collapse {
-      focus-on-click: false;
-      icon-name: "pan-start-symbolic";
-      tooltip-text: _("Collapse Font and Colors");
-      action-name: "win.collapse-font-buttons";
-
-      styles [
-        "flat",
-        "exqui-collapse-button",
-      ]
+      value-changed => $on_font_size();
     }
   }
 
-  // shown instead while collapsed; expands
-  Button summary {
-    visible: false;
+  $ExquiColorButton bg_color {
+    role: "bg";
     focus-on-click: false;
-    tooltip-text: _("Expand Font and Colors");
-    action-name: "win.collapse-font-buttons";
+    icon-name: "exqui-fill-color-symbolic";
+    tooltip-text: _("Background Color");
+    title: _("Background Color");
+    notify::rgba => $on_bg_color();
 
-    child: Box overview {
-      spacing: 4;
-    };
+    styles [
+      "flat",
+    ]
+  }
+
+  $ExquiColorButton fg_color {
+    role: "fg";
+    focus-on-click: false;
+    icon-name: "exqui-text-color-symbolic";
+    tooltip-text: _("Font Color");
+    title: _("Font Color");
+    notify::rgba => $on_fg_color();
+
+    styles [
+      "flat",
+    ]
   }
 }

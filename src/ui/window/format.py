@@ -26,7 +26,7 @@ class FormatMixin:
     def _border_spec(self) -> str:
         """Border line style and color: "thin" or "thin #rrggbb"."""
         line = self.lookup_action("border-line").get_state().get_string()
-        rgba = self.toolbar.borders_group.border_color.get_rgba()
+        rgba = self.toolbar.cells.border_color.get_rgba()
         return f"{line} {self._hex(rgba)}" if rgba is not None else line
 
     def _on_align(self, action, param):

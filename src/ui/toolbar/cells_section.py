@@ -6,18 +6,12 @@
 from gi.repository import Gtk
 
 from ..widgets import color_button  # noqa: F401  (registers ExquiColorButton)
-from .section import ToolbarSection
 
 
 @Gtk.Template(resource_path="/io/github/p3732/exqui/ui/cells_section.ui")
-class CellsSection(ToolbarSection):
+class CellsSection(Gtk.Box):
     __gtype_name__ = "ExquiCellsSection"
-    SECTION = "border"
 
-    content = Gtk.Template.Child()
-    summary = Gtk.Template.Child()
-    overview = Gtk.Template.Child()
-    collapse = Gtk.Template.Child()
     last_border_button = Gtk.Template.Child()
     borders_button = Gtk.Template.Child()
     borders_popover = Gtk.Template.Child()

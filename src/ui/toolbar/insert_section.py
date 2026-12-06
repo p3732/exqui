@@ -5,15 +5,7 @@
 
 from gi.repository import Gtk
 
-from .section import ToolbarSection
-
 
 @Gtk.Template(resource_path="/io/github/p3732/exqui/ui/insert_section.ui")
-class InsertSection(ToolbarSection):
+class InsertSection(Gtk.Box):
     __gtype_name__ = "ExquiInsertSection"
-    SECTION = "insert"
-
-    content = Gtk.Template.Child()
-    summary = Gtk.Template.Child()
-    overview = Gtk.Template.Child()
-    collapse = Gtk.Template.Child()

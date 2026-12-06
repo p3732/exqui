@@ -58,301 +58,287 @@ menu borders_menu {
   }
 }
 
-template $ExquiCellsSection: $ExquiToolbarSection {
-  Box content {
-    spacing: 6;
+template $ExquiCellsSection: Box {
+  spacing: 6;
 
-    Box {
-      styles [
-        "linked",
-      ]
+  Box {
+    styles [
+      "linked",
+    ]
 
-      // repeats the last border preset
-      Button last_border_button {
-        focus-on-click: false;
-        icon-name: "exqui-border-bottom-symbolic";
-        tooltip-text: _("Bottom Border");
-        action-name: "win.repeat-border";
-      }
+    // repeats the last border preset
+    Button last_border_button {
+      focus-on-click: false;
+      icon-name: "exqui-border-bottom-symbolic";
+      tooltip-text: _("Bottom Border");
+      action-name: "win.repeat-border";
+    }
 
-      MenuButton borders_button {
-        focus-on-click: false;
-        icon-name: "exqui-borders-symbolic";
-        tooltip-text: _("Borders");
-        // custom children keep the menu open while applying borders
-        popover: PopoverMenu borders_popover {
-          menu-model: borders_menu;
+    MenuButton borders_button {
+      focus-on-click: false;
+      icon-name: "exqui-borders-symbolic";
+      tooltip-text: _("Borders");
+      // custom children keep the menu open while applying borders
+      popover: PopoverMenu borders_popover {
+        menu-model: borders_menu;
 
-          styles [
-            "exqui-border-menu",
-          ]
+        styles [
+          "exqui-border-menu",
+        ]
 
-          [border_presets]
+        [border_presets]
+        Box {
+          orientation: vertical;
+
           Box {
-            orientation: vertical;
-
-            Box {
-              homogeneous: true;
-
-              Button {
-                focus-on-click: false;
-                icon-name: "exqui-border-all-symbolic";
-                tooltip-text: _("All Borders");
-                action-name: "win.borders";
-                action-target: "'all'";
-
-                styles [
-                  "flat",
-                ]
-              }
-
-              Button {
-                focus-on-click: false;
-                icon-name: "exqui-border-outside-symbolic";
-                tooltip-text: _("Outside Borders");
-                action-name: "win.borders";
-                action-target: "'outside'";
-
-                styles [
-                  "flat",
-                ]
-              }
-
-              Button {
-                focus-on-click: false;
-                icon-name: "exqui-border-inside-symbolic";
-                tooltip-text: _("Inside Borders");
-                action-name: "win.borders";
-                action-target: "'inside'";
-
-                styles [
-                  "flat",
-                ]
-              }
-
-              Button {
-                focus-on-click: false;
-                icon-name: "exqui-border-inside-vertical-symbolic";
-                tooltip-text: _("Vertical Inside Borders");
-                action-name: "win.borders";
-                action-target: "'inside-vertical'";
-
-                styles [
-                  "flat",
-                ]
-              }
-
-              Button {
-                focus-on-click: false;
-                icon-name: "exqui-border-inside-horizontal-symbolic";
-                tooltip-text: _("Horizontal Inside Borders");
-                action-name: "win.borders";
-                action-target: "'inside-horizontal'";
-
-                styles [
-                  "flat",
-                ]
-              }
-            }
-
-            Box {
-              homogeneous: true;
-
-              Button {
-                focus-on-click: false;
-                icon-name: "exqui-border-none-symbolic";
-                tooltip-text: _("No Borders");
-                action-name: "win.borders";
-                action-target: "'none'";
-
-                styles [
-                  "flat",
-                ]
-              }
-
-              Button {
-                focus-on-click: false;
-                icon-name: "exqui-border-top-symbolic";
-                tooltip-text: _("Top Border");
-                action-name: "win.borders";
-                action-target: "'top'";
-
-                styles [
-                  "flat",
-                ]
-              }
-
-              Button {
-                focus-on-click: false;
-                icon-name: "exqui-border-bottom-symbolic";
-                tooltip-text: _("Bottom Border");
-                action-name: "win.borders";
-                action-target: "'bottom'";
-
-                styles [
-                  "flat",
-                ]
-              }
-
-              Button {
-                focus-on-click: false;
-                icon-name: "exqui-border-left-symbolic";
-                tooltip-text: _("Left Border");
-                action-name: "win.borders";
-                action-target: "'left'";
-
-                styles [
-                  "flat",
-                ]
-              }
-
-              Button {
-                focus-on-click: false;
-                icon-name: "exqui-border-right-symbolic";
-                tooltip-text: _("Right Border");
-                action-name: "win.borders";
-                action-target: "'right'";
-
-                styles [
-                  "flat",
-                ]
-              }
-            }
-
-            // empty slots keep the columns aligned
-            Box {
-              homogeneous: true;
-
-              Button {
-                focus-on-click: false;
-                icon-name: "exqui-border-diagonal-down-symbolic";
-                tooltip-text: _("Diagonal Down Border");
-                action-name: "win.borders";
-                action-target: "'diagonal-down'";
-
-                styles [
-                  "flat",
-                ]
-              }
-
-              Button {
-                focus-on-click: false;
-                icon-name: "exqui-border-diagonal-up-symbolic";
-                tooltip-text: _("Diagonal Up Border");
-                action-name: "win.borders";
-                action-target: "'diagonal-up'";
-
-                styles [
-                  "flat",
-                ]
-              }
-
-              Button {
-                focus-on-click: false;
-                icon-name: "exqui-border-diagonal-cross-symbolic";
-                tooltip-text: _("Diagonal Cross Borders");
-                action-name: "win.borders";
-                action-target: "'diagonal-cross'";
-
-                styles [
-                  "flat",
-                ]
-              }
-
-              Box {}
-
-              Box {}
-            }
-          }
-
-          // color of the next borders; automatic: text color
-
-          [border_color_row]
-          Box {
-            spacing: 6;
-            margin-start: 6;
-            margin-end: 6;
-
-            $ExquiColorButton border_color {
-              role: "fg";
-              focus-on-click: false;
-              icon-name: "exqui-borders-symbolic";
-              tooltip-text: _("Border Color");
-              title: _("Border Color");
-              clicked => $on_border_color_clicked();
-            }
+            homogeneous: true;
 
             Button {
-              label: _("_Automatic");
-              use-underline: true;
               focus-on-click: false;
-              tooltip-text: _("Borders in the text color");
-              clicked => $on_border_color_reset();
+              icon-name: "exqui-border-all-symbolic";
+              tooltip-text: _("All Borders");
+              action-name: "win.borders";
+              action-target: "'all'";
 
               styles [
                 "flat",
-                "exqui-menu-text",
+              ]
+            }
+
+            Button {
+              focus-on-click: false;
+              icon-name: "exqui-border-outside-symbolic";
+              tooltip-text: _("Outside Borders");
+              action-name: "win.borders";
+              action-target: "'outside'";
+
+              styles [
+                "flat",
+              ]
+            }
+
+            Button {
+              focus-on-click: false;
+              icon-name: "exqui-border-inside-symbolic";
+              tooltip-text: _("Inside Borders");
+              action-name: "win.borders";
+              action-target: "'inside'";
+
+              styles [
+                "flat",
+              ]
+            }
+
+            Button {
+              focus-on-click: false;
+              icon-name: "exqui-border-inside-vertical-symbolic";
+              tooltip-text: _("Vertical Inside Borders");
+              action-name: "win.borders";
+              action-target: "'inside-vertical'";
+
+              styles [
+                "flat",
+              ]
+            }
+
+            Button {
+              focus-on-click: false;
+              icon-name: "exqui-border-inside-horizontal-symbolic";
+              tooltip-text: _("Horizontal Inside Borders");
+              action-name: "win.borders";
+              action-target: "'inside-horizontal'";
+
+              styles [
+                "flat",
               ]
             }
           }
-        };
-      }
-    }
 
-    Box {
-      ToggleButton {
-        focus-on-click: false;
-        icon-name: "exqui-freeze-panes-symbolic";
-        tooltip-text: _("Freeze Rows and Columns Above and Left of the Active Cell");
-        action-name: "win.freeze";
-      }
+          Box {
+            homogeneous: true;
 
-      ToggleButton {
-        focus-on-click: false;
-        icon-name: "exqui-merge-cells-symbolic";
-        tooltip-text: _("Merge Cells");
-        action-name: "win.merge";
-      }
+            Button {
+              focus-on-click: false;
+              icon-name: "exqui-border-none-symbolic";
+              tooltip-text: _("No Borders");
+              action-name: "win.borders";
+              action-target: "'none'";
 
-      // also protects the sheet if needed
-      ToggleButton {
-        focus-on-click: false;
-        icon-name: "exqui-lock-symbolic";
-        tooltip-text: _("Protect Cells");
-        action-name: "win.lock-cells";
-      }
+              styles [
+                "flat",
+              ]
+            }
 
-      // active while the sheet is protected
-      ToggleButton {
-        focus-on-click: false;
-        icon-name: "exqui-protect-sheet-symbolic";
-        tooltip-text: _("Sheet Protection");
-        action-name: "win.protect-sheet";
-      }
+            Button {
+              focus-on-click: false;
+              icon-name: "exqui-border-top-symbolic";
+              tooltip-text: _("Top Border");
+              action-name: "win.borders";
+              action-target: "'top'";
 
-      Button collapse {
-        focus-on-click: false;
-        icon-name: "pan-start-symbolic";
-        tooltip-text: _("Collapse Cells");
-        action-name: "win.collapse-border-buttons";
+              styles [
+                "flat",
+              ]
+            }
 
-        styles [
-          "flat",
-          "exqui-collapse-button",
-        ]
-      }
+            Button {
+              focus-on-click: false;
+              icon-name: "exqui-border-bottom-symbolic";
+              tooltip-text: _("Bottom Border");
+              action-name: "win.borders";
+              action-target: "'bottom'";
+
+              styles [
+                "flat",
+              ]
+            }
+
+            Button {
+              focus-on-click: false;
+              icon-name: "exqui-border-left-symbolic";
+              tooltip-text: _("Left Border");
+              action-name: "win.borders";
+              action-target: "'left'";
+
+              styles [
+                "flat",
+              ]
+            }
+
+            Button {
+              focus-on-click: false;
+              icon-name: "exqui-border-right-symbolic";
+              tooltip-text: _("Right Border");
+              action-name: "win.borders";
+              action-target: "'right'";
+
+              styles [
+                "flat",
+              ]
+            }
+          }
+
+          // empty slots keep the columns aligned
+          Box {
+            homogeneous: true;
+
+            Button {
+              focus-on-click: false;
+              icon-name: "exqui-border-diagonal-down-symbolic";
+              tooltip-text: _("Diagonal Down Border");
+              action-name: "win.borders";
+              action-target: "'diagonal-down'";
+
+              styles [
+                "flat",
+              ]
+            }
+
+            Button {
+              focus-on-click: false;
+              icon-name: "exqui-border-diagonal-up-symbolic";
+              tooltip-text: _("Diagonal Up Border");
+              action-name: "win.borders";
+              action-target: "'diagonal-up'";
+
+              styles [
+                "flat",
+              ]
+            }
+
+            Button {
+              focus-on-click: false;
+              icon-name: "exqui-border-diagonal-cross-symbolic";
+              tooltip-text: _("Diagonal Cross Borders");
+              action-name: "win.borders";
+              action-target: "'diagonal-cross'";
+
+              styles [
+                "flat",
+              ]
+            }
+
+            Box {}
+
+            Box {}
+          }
+        }
+
+        // color of the next borders; automatic: text color
+
+        [border_color_row]
+        Box {
+          spacing: 6;
+          margin-start: 6;
+          margin-end: 6;
+
+          $ExquiColorButton border_color {
+            role: "fg";
+            focus-on-click: false;
+            icon-name: "exqui-borders-symbolic";
+            tooltip-text: _("Border Color");
+            title: _("Border Color");
+            clicked => $on_border_color_clicked();
+          }
+
+          Button {
+            label: _("_Automatic");
+            use-underline: true;
+            focus-on-click: false;
+            tooltip-text: _("Borders in the text color");
+            clicked => $on_border_color_reset();
+
+            styles [
+              "flat",
+              "exqui-menu-text",
+            ]
+          }
+        }
+      };
     }
   }
 
-  // shown instead while collapsed; expands
-  Button summary {
-    visible: false;
+  ToggleButton {
     focus-on-click: false;
-    tooltip-text: _("Expand Cells");
-    action-name: "win.collapse-border-buttons";
+    icon-name: "exqui-freeze-panes-symbolic";
+    tooltip-text: _("Freeze Rows and Columns Above and Left of the Active Cell");
+    action-name: "win.freeze";
 
-    child: Box overview {
-      spacing: 4;
-    };
+    styles [
+      "flat",
+    ]
+  }
+
+  ToggleButton {
+    focus-on-click: false;
+    icon-name: "exqui-merge-cells-symbolic";
+    tooltip-text: _("Merge Cells");
+    action-name: "win.merge";
+
+    styles [
+      "flat",
+    ]
+  }
+
+  Box {
+    styles [
+      "linked",
+    ]
+
+    // also protects the sheet if needed
+    ToggleButton {
+      focus-on-click: false;
+      icon-name: "exqui-lock-symbolic";
+      tooltip-text: _("Protect Cells");
+      action-name: "win.lock-cells";
+    }
+
+    // active while the sheet is protected
+    ToggleButton {
+      focus-on-click: false;
+      icon-name: "exqui-protect-sheet-symbolic";
+      tooltip-text: _("Sheet Protection");
+      action-name: "win.protect-sheet";
+    }
   }
 }

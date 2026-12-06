@@ -130,16 +130,14 @@ def table_styles_and_notes(ctx):
     grid.select_range(Range.parse("AH2"))
     red = Gdk.RGBA()
     red.parse("#e01b24")
-    win.toolbar.borders_group.border_color.set_rgba(red)
+    win.toolbar.cells.border_color.set_rgba(red)
     win.activate_action("win.borders", GLib.Variant.new_string("bottom"))
     check(
         sheet.style(1, 33).border_bottom.endswith("#e01b24"),
         f"border with the chosen color ({sheet.style(1, 33).border_bottom})",
     )
-    win.toolbar.borders_group.on_border_color_reset()
-    check(
-        win.toolbar.borders_group.border_color.get_rgba() is None, "border color back to automatic"
-    )
+    win.toolbar.cells.on_border_color_reset()
+    check(win.toolbar.cells.border_color.get_rgba() is None, "border color back to automatic")
     for i, (name, rows) in enumerate(
         (
             ("TableStyleMedium2", "AH4:AI7"),
@@ -225,7 +223,7 @@ def toolbar_styles(ctx):
         win.lookup_action("valign").get_state().get_string(), "top", "valign toggle reflects cell"
     )
     check_eq(
-        win.toolbar.alignment_group.valign_button.get_icon_name(),
+        win.toolbar.alignment.valign_button.get_icon_name(),
         "exqui-valign-top-symbolic",
         "valign button shows the cell's alignment",
     )
@@ -327,14 +325,14 @@ def borders(ctx):
         "diagonal cross borders",
     )
     check_eq(
-        win.toolbar.borders_group.last_border_button.get_icon_name(),
+        win.toolbar.cells.last_border_button.get_icon_name(),
         "exqui-border-diagonal-cross-symbolic",
         "the diagonal border becomes the repeated one",
     )
     grid.select_range(Range.parse("H20"))
     yield
     yield from shot(win, "15-borders")
-    borders_button = win.toolbar.borders_group.borders_button
+    borders_button = win.toolbar.cells.borders_button
     borders_button.popup()
     yield from frames(2)
     yield from shot(borders_button.get_popover(), "15b-borders-menu")
@@ -413,7 +411,7 @@ def borders(ctx):
     check(borders_button.get_popover().get_visible(), "borders popover stays open after an entry")
     # color chooser opens without the menu in front
     before = set(Gtk.Window.list_toplevels())
-    win.toolbar.borders_group.border_color.emit("clicked")
+    win.toolbar.cells.border_color.emit("clicked")
     yield
     check(
         not borders_button.get_popover().get_visible(),
@@ -428,7 +426,7 @@ def borders(ctx):
     undo(win)
     check_eq(sheet.style(14, 4).border_top, "thick", "undo borders")
     # last-used border button repeats the last preset ("none" above)
-    last = win.toolbar.borders_group.last_border_button
+    last = win.toolbar.cells.last_border_button
     check(
         last.get_icon_name() == "exqui-border-none-symbolic"
         and last.get_tooltip_text() == _("No Borders"),

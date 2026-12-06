@@ -2,62 +2,48 @@
 // SPDX-FileCopyrightText: 2026 The Exqui Contributors
 using Gtk 4.0;
 
-template $ExquiInsertSection: $ExquiToolbarSection {
-  Box content {
-    spacing: 6;
+template $ExquiInsertSection: Box {
+  Button {
+    focus-on-click: false;
+    icon-name: "exqui-chart-symbolic";
+    tooltip-text: _("Insert Chart");
+    action-name: "win.insert-chart";
 
-    Box {
-      Button {
-        focus-on-click: false;
-        icon-name: "exqui-chart-symbolic";
-        tooltip-text: _("Insert Chart");
-        action-name: "win.insert-chart";
-      }
-
-      Button {
-        focus-on-click: false;
-        icon-name: "exqui-image-symbolic";
-        tooltip-text: _("Insert Image");
-        action-name: "win.insert-image";
-      }
-
-      Button {
-        focus-on-click: false;
-        icon-name: "exqui-chain-link-symbolic";
-        tooltip-text: _("Add Link (Ctrl+K)");
-        action-name: "win.edit-link";
-      }
-
-      Button {
-        focus-on-click: false;
-        icon-name: "exqui-comment-symbolic";
-        tooltip-text: _("Add Note (Shift+F2)");
-        action-name: "win.edit-note";
-      }
-    }
-
-    Button collapse {
-      focus-on-click: false;
-      icon-name: "pan-start-symbolic";
-      tooltip-text: _("Collapse Insert");
-      action-name: "win.collapse-insert-buttons";
-
-      styles [
-        "flat",
-        "exqui-collapse-button",
-      ]
-    }
+    styles [
+      "flat",
+    ]
   }
 
-  // shown instead while collapsed; expands
-  Button summary {
-    visible: false;
+  Button {
     focus-on-click: false;
-    tooltip-text: _("Expand Insert");
-    action-name: "win.collapse-insert-buttons";
+    icon-name: "exqui-image-symbolic";
+    tooltip-text: _("Insert Image");
+    action-name: "win.insert-image";
 
-    child: Box overview {
-      spacing: 4;
-    };
+    styles [
+      "flat",
+    ]
+  }
+
+  Button {
+    focus-on-click: false;
+    icon-name: "exqui-chain-link-symbolic";
+    tooltip-text: _("Add Link (Ctrl+K)");
+    action-name: "win.edit-link";
+
+    styles [
+      "flat",
+    ]
+  }
+
+  Button {
+    focus-on-click: false;
+    icon-name: "exqui-comment-symbolic";
+    tooltip-text: _("Add Note (Shift+F2)");
+    action-name: "win.edit-note";
+
+    styles [
+      "flat",
+    ]
   }
 }

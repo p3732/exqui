@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The Exqui Contributors
+using Gtk 4.0;
+// content first (added in code); collapsed: in the popover
+template $ExquiToolbarSection: Box {
+  MenuButton summary {
+    visible: bind template.collapsed;
+    focus-on-click: false;
+    tooltip-text: bind template.title;
+
+    popover: Popover popover {};
+
+    styles [
+      "flat",
+    ]
+
+    child: Box overview {
+      spacing: 4;
+    };
+  }
+
+  Button collapse {
+    focus-on-click: false;
+    icon-name: bind $separator_icon(template.collapsed) as <string>;
+    margin-start: bind $separator_margin(template.collapsed) as <int>;
+    tooltip-text: bind $separator_tooltip(template.collapsed) as <string>;
+    action-name: bind $separator_action(template.section) as <string>;
+
+    styles [
+      "exqui-collapse-button",
+      "dimmed",
+      "flat",
+    ]
+  }
+}
