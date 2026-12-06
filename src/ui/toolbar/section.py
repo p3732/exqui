@@ -62,6 +62,9 @@ class ToolbarSection(Gtk.Box):
     def _place_content(self) -> None:
         if self._content is None:
             return
+        # optional: adjust for the popover
+        if (show_collapsed := getattr(self._content, "show_collapsed", None)) is not None:
+            show_collapsed(self._collapsed)
         if self._collapsed:
             self.popover.set_child(self._content)
         else:

@@ -195,6 +195,11 @@ def collapsible_sections(ctx):
         and overview(tb.edit_group) == ["format-text-bold-symbolic", "pan-down-symbolic"],
         f"collapsed basic editing shows the active text style ({overview(tb.edit_group)})",
     )
+    check(
+        tb.alignment.valign_box.get_parent() is tb.alignment
+        and not tb.alignment.valign_button.get_visible(),
+        "collapsed alignment shows the vertical alignment buttons inline",
+    )
     check_eq(
         overview(tb.data_group),
         ["exqui-table-symbolic", "pan-down-symbolic"],
@@ -300,6 +305,11 @@ def collapsible_sections(ctx):
     check(
         all(g.content.get_parent() is g for g in tb.sections()),
         "all sections expanded again",
+    )
+    check(
+        tb.alignment.valign_box.is_ancestor(tb.alignment.valign_popover)
+        and tb.alignment.valign_button.get_visible(),
+        "expanded alignment puts the vertical alignment buttons back in their popover",
     )
 
 

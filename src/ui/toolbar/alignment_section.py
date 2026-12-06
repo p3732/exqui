@@ -12,12 +12,26 @@ class AlignmentSection(Gtk.Box):
 
     valign_button = Gtk.Template.Child()
     valign_popover = Gtk.Template.Child()
+    valign_box = Gtk.Template.Child()
 
     VALIGN = {
         "top": ("exqui-valign-top-symbolic", "Top"),
         "center": ("exqui-valign-center-symbolic", "Middle"),
         "bottom": ("exqui-valign-bottom-symbolic", "Bottom"),
     }
+
+    def show_collapsed(self, collapsed: bool) -> None:
+        """Inline valign buttons when shown in popover."""
+        if (self.valign_box.get_parent() is self) == collapsed:
+            return
+        self.valign_popover.popdown()
+        self.valign_button.set_visible(not collapsed)
+        if collapsed:
+            self.valign_popover.set_child(None)
+            self.append(self.valign_box)
+        else:
+            self.remove(self.valign_box)
+            self.valign_popover.set_child(self.valign_box)
 
     def show_valign(self, valign: str) -> None:
         """On the button's icon and tooltip."""
