@@ -14,13 +14,7 @@ class CellsSection(Gtk.Box):
 
     last_border_button = Gtk.Template.Child()
     borders_button = Gtk.Template.Child()
-    borders_popover = Gtk.Template.Child()
     border_color = Gtk.Template.Child()
-
-    @Gtk.Template.Callback()
-    def on_border_color_clicked(self, *_args):
-        # the menu would cover the color chooser
-        self.borders_popover.popdown()
 
     @Gtk.Template.Callback()
     def on_border_color_reset(self, *_args):

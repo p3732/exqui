@@ -50,6 +50,10 @@ class ColorButton(Gtk.Button):
         self.props.rgba = rgba
 
     def do_clicked(self):
+        # close potential popover parent
+        widget = self.get_ancestor(Gtk.Popover)
+        if widget is not None:
+            widget.popdown()
         dialog = Gtk.ColorDialog(title=self.props.title, with_alpha=False)
         root = self.get_root()
         dialog.choose_rgba(

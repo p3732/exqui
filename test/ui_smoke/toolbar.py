@@ -287,6 +287,20 @@ def collapsible_sections(ctx):
     if dialog is not None:
         dialog.close()
     yield
+    tb.font_group.summary.popup()
+    yield
+    before = set(Gtk.Window.list_toplevels())
+    tb.font.bg_color.emit("clicked")
+    for _frame in range(5):
+        yield
+    chooser = [w for w in Gtk.Window.list_toplevels() if w not in before and w.get_visible()]
+    check(
+        chooser and not tb.font_group.popover.get_visible(),
+        "a color chooser closes the section's popover",
+    )
+    for window in chooser:
+        window.close()
+    yield
     bold.emit("clicked")
     check(sheet.style(0, 0).bold != was_bold, "a button in the popover applies to the cell")
     undo(win)
