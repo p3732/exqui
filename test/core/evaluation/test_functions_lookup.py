@@ -41,3 +41,36 @@ def test_match(formula, cells, expected):
 ])  # fmt: skip
 def test_reference_functions(formula, expected):
     assert ev(formula, A1="10", B1="20", C1="30") == expected
+
+
+@pytest.mark.parametrize(("formula", "expected"), [
+    ('=INDIRECT("R1C2",FALSE)', 20),
+    ('=INDIRECT("r1c3",FALSE)', 30),
+    ('=SUM(INDIRECT("R1C1:R1C3",FALSE))', 60),
+    ('=INDIRECT("R[-98]C[-25]",FALSE)', 10),  # relative to Z99
+    ('=INDIRECT("R1C[-24]",FALSE)', 20),
+    ('=SUM(INDIRECT("R1",FALSE))', 60),  # whole row
+    ('=SUM(INDIRECT("C1:C2",FALSE))', 30),  # whole columns
+    ('=INDIRECT("Sheet1!R1C1",FALSE)', 10),
+    ('=INDIRECT("R[-99]C",FALSE)', REF),  # above row 1
+    ('=INDIRECT("R0C1",FALSE)', REF),
+    ('=INDIRECT("A1",FALSE)', REF),  # A1 text in R1C1 mode
+    ('=INDIRECT("R1C1:R2",FALSE)', REF),  # mixed kinds
+    ('=INDIRECT("R1C1:C2",FALSE)', REF),
+    ('=ADDRESS(2,3)', "$C$2"),
+    ('=ADDRESS(2,3,2)', "C$2"),
+    ('=ADDRESS(2,3,3)', "$C2"),
+    ('=ADDRESS(2,28,4)', "AB2"),
+    ('=ADDRESS(2,3,1,FALSE)', "R2C3"),
+    ('=ADDRESS(2,3,2,FALSE)', "R2C[3]"),
+    ('=ADDRESS(2,3,3,FALSE)', "R[2]C3"),
+    ('=ADDRESS(2,3,4,FALSE)', "R[2]C[3]"),
+    ('=ADDRESS(1,1,1,TRUE,"My Sheet")', "'My Sheet'!$A$1"),
+    ('=ADDRESS(1,1,1,TRUE,"Data")', "Data!$A$1"),
+    ("=ADDRESS(0,1)", VALUE),
+    ("=ADDRESS(1,16385)", VALUE),
+    ("=ADDRESS(1,1,5)", VALUE),
+    ('=INDIRECT(ADDRESS(1,2,1,FALSE),FALSE)', 20),
+])  # fmt: skip
+def test_r1c1(formula, expected):
+    assert ev(formula, A1="10", B1="20", C1="30") == expected

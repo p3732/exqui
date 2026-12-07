@@ -8,6 +8,7 @@ from enum import StrEnum
 
 class FunctionName(StrEnum):
     ABS = "ABS"
+    ADDRESS = "ADDRESS"
     AND = "AND"
     AVERAGE = "AVERAGE"
     AVERAGEIF = "AVERAGEIF"

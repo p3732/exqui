@@ -3,8 +3,9 @@
 
 """Lookup and reference functions: VLOOKUP, INDEX, MATCH, XLOOKUP, OFFSET, ..."""
 
-from ...base.address import MAX_COLS, MAX_ROWS, Range
+from ...base.address import MAX_COLS, MAX_ROWS, Range, col_name
 from ...base.values import NA, REF, VALUE, CellError, FormulaError, compare, type_rank
+from ...formula import r1c1
 from ...formula.criteria import wildcard_regex
 from ...formula.function_names import FunctionName as F
 from ...formula.nodes import Area, Name, Ref
@@ -168,15 +169,38 @@ def _xlookup(ctx, key, lookup, returns, if_not_found=None, match_mode=0.0, searc
 def _indirect(ctx, ref_text, a1=True):
     from ...formula.parser import ParseError, parse_formula
 
-    if not boolean(ctx, a1):
-        raise FormulaError(REF)  # R1C1 notation is not supported
+    ref_text = text(ctx, ref_text).strip()
+    r1c1_style = not boolean(ctx, a1)
+    if r1c1_style:
+        try:
+            ref_text = r1c1.to_a1(ref_text, ctx.row, ctx.col)
+            r1c1_style = False  # now A1 text
+        except r1c1.OutsideSheet:
+            raise FormulaError(REF)
+        except ValueError:
+            pass  # names read the same in both styles
     try:
-        node = parse_formula("=" + text(ctx, ref_text).strip())
+        node = parse_formula("=" + ref_text)
     except ParseError:
-        raise FormulaError(REF)
-    if not isinstance(node, (Ref, Area, Name)):
+        node = None
+    if not isinstance(node, Name if r1c1_style else (Ref, Area, Name)):
         raise FormulaError(REF)
     return evaluate_node(node, ctx)
+
+
+@fn(F.ADDRESS, 2, 5)
+def _address(ctx, row, col, abs_num=1.0, a1=True, sheet=None):
+    from ...formula.parser import quote_sheet
+
+    r, c, kind = integer(ctx, row), integer(ctx, col), integer(ctx, abs_num)
+    if not (1 <= r <= MAX_ROWS and 1 <= c <= MAX_COLS and 1 <= kind <= 4):
+        raise FormulaError(VALUE)
+    row_abs, col_abs = kind in (1, 2), kind in (1, 3)
+    if boolean(ctx, a1):
+        ref = f"{'$' if col_abs else ''}{col_name(c - 1)}{'$' if row_abs else ''}{r}"
+    else:
+        ref = r1c1.address(r, c, row_abs, col_abs)
+    return ref if sheet is None else quote_sheet(text(ctx, sheet)) + "!" + ref
 
 
 @fn(F.OFFSET, 3, 5, volatile=True)
