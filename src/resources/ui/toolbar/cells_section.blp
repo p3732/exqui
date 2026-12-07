@@ -268,30 +268,48 @@ template $ExquiCellsSection: Box {
 
         [border_color_row]
         Box {
-          spacing: 6;
+          orientation: vertical;
           margin-start: 6;
           margin-end: 6;
 
           $ExquiColorButton border_color {
-            role: "fg";
+            role: "bg";
             focus-on-click: false;
-            icon-name: "exqui-borders-symbolic";
             tooltip-text: _("Border Color");
             title: _("Border Color");
+            notify::rgba => $on_border_color_changed();
+
+            child: Box {
+              spacing: 12;
+
+              Label {
+                label: _("_Select…");
+                use-underline: true;
+                mnemonic-widget: border_color;
+                hexpand: true;
+                xalign: 0;
+              }
+
+              $ExquiColorBlob border_blob {}
+            };
 
             styles [
               "flat",
-              "image-button",
+              "text-button",
               "exqui-menu-text",
             ]
           }
 
           Button {
-            label: _("_Automatic");
-            use-underline: true;
             focus-on-click: false;
             tooltip-text: _("Borders in the text color");
             clicked => $on_border_color_reset();
+
+            child: Label {
+              label: _("_Automatic");
+              use-underline: true;
+              xalign: 0;
+            };
 
             styles [
               "flat",

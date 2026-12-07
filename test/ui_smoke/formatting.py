@@ -6,7 +6,7 @@
 import os
 
 from exqui.core.base.address import Range
-from gi.repository import Gdk, Gio, GLib, Gtk
+from gi.repository import Gdk, Gio, GLib, Graphene, Gtk
 
 from .util import (
     check,
@@ -237,13 +237,13 @@ def toolbar_styles(ctx):
     rgba.parse("#1c71d8")
     win.fg_color.set_rgba(rgba)
     check_eq(sheet.style(0, 2).fg, "#1c71d8", "font color applied")
-    blob = win.fg_color.get_child()
+    blob = win.fg_color.blob
     check(
         blob.foreground.equal(rgba)
         and blob.background.equal(Gdk.RGBA(red=1, green=1, blue=1, alpha=1)),
         "font color: icon in the color on a white blob for a dark color",
     )
-    blob = win.bg_color.get_child()
+    blob = win.bg_color.blob
     check(
         blob.background.to_string() == "rgb(246,211,45)" and blob.foreground.red == 0,
         f"background color: blob in the color, black icon for a bright color ({blob.background.to_string()})",
@@ -251,7 +251,7 @@ def toolbar_styles(ctx):
     grid.select_range(Range.parse("A2"))
     yield
     check(
-        win.bg_color.get_child().background is None and win.fg_color.get_child().background is None,
+        win.bg_color.blob.background is None and win.fg_color.blob.background is None,
         "no color set: color buttons show no blob",
     )
     grid.select_range(Range.parse("B1:D1"))
@@ -336,6 +336,29 @@ def borders(ctx):
     borders_button.popup()
     yield from frames(2)
     yield from shot(borders_button.get_popover(), "15b-borders-menu")
+    from exqui.ui.widgets.color_blob import ColorBlob
+
+    color = win.toolbar.cells.border_color
+    select = color.get_child().get_first_child()
+    automatic = color.get_next_sibling().get_child()
+    popover = borders_button.get_popover()
+    select_x = select.compute_point(popover, Graphene.Point()).out_point.x
+    automatic_x = automatic.compute_point(popover, Graphene.Point()).out_point.x
+    red = Gdk.RGBA()
+    red.parse("#e01b24")
+    color.set_rgba(red)
+    check(
+        win.toolbar.cells.border_blob.background.equal(red),
+        "border color: the blob shows the chosen color",
+    )
+    color.set_rgba(None)
+    check(
+        isinstance(select.get_next_sibling(), ColorBlob)
+        and select.get_label() == _("_Select…")
+        and automatic.get_label() == _("_Automatic")
+        and select_x == automatic_x,
+        f"border color: 'Select…' and blob, 'Automatic' below, aligned ({select_x}, {automatic_x})",
+    )
     borders_button.popdown()
     pdf2 = os.path.join(outdir, "borders.pdf")
     if os.path.exists(pdf2):

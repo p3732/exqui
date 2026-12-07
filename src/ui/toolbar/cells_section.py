@@ -5,7 +5,7 @@
 
 from gi.repository import Gtk
 
-from ..widgets import color_button  # noqa: F401  (registers ExquiColorButton)
+from ..widgets import color_blob, color_button  # noqa: F401  (register ExquiColor*)
 
 
 @Gtk.Template(resource_path="/io/github/p3732/exqui/ui/cells_section.ui")
@@ -15,6 +15,11 @@ class CellsSection(Gtk.Box):
     last_border_button = Gtk.Template.Child()
     borders_button = Gtk.Template.Child()
     border_color = Gtk.Template.Child()
+    border_blob = Gtk.Template.Child()
+
+    @Gtk.Template.Callback()
+    def on_border_color_changed(self, *_args):
+        self.border_blob.show_color(*self.border_color.content())
 
     @Gtk.Template.Callback()
     def on_border_color_reset(self, *_args):
