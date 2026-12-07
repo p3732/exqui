@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 The Exqui Contributors
 
-"""Rounded color blob with a symbolic icon; black or white for contrast."""
-
 from gi.repository import Gdk, Graphene, Gsk, Gtk
 
 from ...core.util.colors import EQUAL_CONTRAST, luminance
@@ -17,9 +15,10 @@ def contrast_color(c: Gdk.RGBA) -> Gdk.RGBA:
 
 
 class ColorBlob(Gtk.Widget):
-    """Rounded blob in one color with a symbolic icon in another.
+    """Rounded color blob with an optional symbolic icon.
 
-    No background: no blob; no foreground: icon in the widget's text color."""
+    Can either color the background or the icon. The other uses black or white
+    for best contrast. Without a color, background is transparent."""
 
     __gtype_name__ = "ExquiColorBlob"
 
