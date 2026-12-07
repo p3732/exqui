@@ -144,6 +144,11 @@ template $ExquiConditionalDialog: $ExquiDocumentDialog {
             tooltip-text: _("Text Color");
             title: _("Text Color");
             notify::rgba => $on_changed();
+
+            styles [
+              "flat",
+              "image-button",
+            ]
           }
 
           [suffix]
@@ -154,6 +159,11 @@ template $ExquiConditionalDialog: $ExquiDocumentDialog {
             tooltip-text: _("Fill Color");
             title: _("Fill Color");
             notify::rgba => $on_changed();
+
+            styles [
+              "flat",
+              "image-button",
+            ]
           }
         }
 

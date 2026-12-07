@@ -26,9 +26,6 @@ class ColorButton(Gtk.Button):
         self._blob = ColorBlob()
         super().__init__(**kwargs)
         self.set_child(self._blob)
-        # icon-only button look
-        self.add_css_class("flat")
-        self.add_css_class("image-button")
         for prop in ("rgba", "icon-name", "role"):
             connect_weak(self, f"notify::{prop}", self._on_look_changed)
         self._update_blob()
