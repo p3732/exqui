@@ -189,6 +189,7 @@ GUARDED = {
     "delete-sheet": (SheetOperation.DELETE, None),
     "hide-sheet": (SheetOperation.HIDE, None),
     "show-sheet": (SheetOperation.HIDE, None),
+    "unhide-sheet": (SheetOperation.HIDE, None),
 }
 
 # need a single range: refused while several are selected
@@ -310,6 +311,7 @@ class ExquiWindow(
         self._loading = 0  # xlsx files loading in the background
         self._exporting = 0  # PDFs being copied to other computers
         self._pages: dict[Sheet, Adw.TabPage] = {}
+        self._peeked: Sheet | None = None  # hidden sheet, shown until another is selected
         self._grids: dict[Sheet, GridView] = {}
         self._chart_views: dict[Sheet, ChartSheetView] = {}
         self._syncing = False
@@ -436,6 +438,7 @@ class ExquiWindow(
         add("rename-sheet", lambda *_: self._rename_sheet_dialog())
         add("delete-sheet", lambda *_: self._delete_sheet(self._menu_sheet()))
         add("hide-sheet", lambda *_: self._hide_sheet())
+        add("unhide-sheet", lambda *_: self._unhide_sheet())
         add(
             "show-sheet",
             lambda _a, p: self._show_sheet(p.get_string()),
@@ -666,6 +669,7 @@ class ExquiWindow(
         protected = sheet is not None and sheet.protection is not None
         for name in GUARDED:
             self.lookup_action(name).set_enabled(self._blocked_reason(name) is None)
+        self._update_hide_actions()
         self.lookup_action("protect-sheet").set_state(GLib.Variant.new_boolean(protected))
         self.lookup_action("protect-sheet").set_enabled(sheet is not None)
         locked = grid is not None and protection_checks.is_locked(sheet, *grid.selection.active)
@@ -1091,6 +1095,7 @@ class ExquiWindow(
                 self.tab_view.close_page(page)
             self._pages.clear()
             self._chart_views.clear()
+            self._peeked = None
         finally:
             self._syncing = False
         self._document_signals.set_target(document)
@@ -1190,6 +1195,8 @@ class ExquiWindow(
 
     @staticmethod
     def _tab_icon(sheet: Sheet):
+        if sheet.hidden:
+            return Gio.ThemedIcon.new("exqui-eye-closed-symbolic")
         if sheet.protection:
             return Gio.ThemedIcon.new("exqui-lock-symbolic")
         if sheet.chart is not None:
@@ -1227,7 +1234,7 @@ class ExquiWindow(
         )
 
     def select_sheet(self, sheet: Sheet) -> None:
-        """Show the sheet's tab (it must be visible)."""
+        """Show the sheet's tab (it must have one)."""
         self.tab_view.set_selected_page(self._pages[sheet])
 
     def _show_range(self, sheet: Sheet, rng: Range) -> None:
@@ -1238,11 +1245,19 @@ class ExquiWindow(
             grid.select_range(rng)
             grid.grab_focus()
 
+    def _tab_sheets(self) -> list[Sheet]:
+        """Sheets with a tab: visible ones and the peeked hidden one."""
+        return [s for s in self.workbook.sheets if not s.hidden or s is self._peeked]
+
     def _sync_tabs(self):
+        if self._peeked is not None and (
+            self._peeked not in self.workbook.sheets or not self._peeked.hidden
+        ):
+            self._peeked = None  # deleted or unhidden
         self._syncing = True
         try:
-            # hidden sheets have no tab
-            sheets = self.workbook.visible_sheets()
+            # hidden sheets have no tab, except the peeked one
+            sheets = self._tab_sheets()
             for sheet in [s for s in self._pages if s not in sheets]:
                 grid = self._grids.pop(sheet, None)
                 if grid is not None:
@@ -1272,6 +1287,7 @@ class ExquiWindow(
                 elif self.tab_view.get_page_position(page) != i:
                     self.tab_view.reorder_page(page, i)
                 page.set_title(sheet.name)
+                page.set_icon(self._tab_icon(sheet))
         finally:
             self._syncing = False
         # pages inserted while syncing may be selected before they are known
@@ -1292,6 +1308,8 @@ class ExquiWindow(
         self._grid_signals.set_target(self.grid())
         if self._syncing:
             return
+        if self._peeked is not None and self.current_sheet() is not self._peeked:
+            GLib.idle_add(self._end_peek)  # not while the tab view switches pages
         grid = self.grid()
         if grid is not None and not self._jumping_to_match:
             grid.grab_focus()
@@ -1313,13 +1331,28 @@ class ExquiWindow(
         sheet = self._sheet_of(page)
         if sheet is None:
             return
-        if not self._run(lambda: book_ops.move_sheet_to_tab(self.workbook, sheet, position)):
+        tabs = self._tab_sheets()
+        if not self._run(lambda: book_ops.move_sheet_to_tab(self.workbook, sheet, position, tabs)):
             GLib.idle_add(self._sync_tabs)  # back to the old order
 
     @Gtk.Template.Callback()
     def on_setup_menu(self, _view, page):
         if page is not None:
             self._menu_page = page
+            self._update_hide_actions()
+
+    def _update_hide_actions(self):
+        sheet = self._menu_sheet()
+        hidden = sheet is not None and sheet.hidden
+        allowed = self._blocked_reason("hide-sheet") is None
+        self.lookup_action("hide-sheet").set_enabled(allowed and sheet is not None and not hidden)
+        self.lookup_action("unhide-sheet").set_enabled(allowed and hidden)
+
+    def _end_peek(self) -> bool:
+        if self._peeked is not None and self.current_sheet() is not self._peeked:
+            self._peeked = None
+            self._sync_tabs()
+        return GLib.SOURCE_REMOVE
 
     def _update_hidden_sheets(self):
         self.sheet_switcher.set_hidden_sheets([s.name for s in self.workbook.sheets if s.hidden])
@@ -1358,15 +1391,23 @@ class ExquiWindow(
     def _hide_sheet(self):
         sheet = self._menu_sheet()
         self._menu_page = None
-        if sheet is None:
+        if sheet is None or sheet.hidden:
             return
         self._run(lambda: book_ops.hide_sheet(self.workbook, sheet))
 
-    def _show_sheet(self, name: str):
-        sheet = self.workbook.sheet_by_name(name)
+    def _unhide_sheet(self):
+        sheet = self._menu_sheet()
+        self._menu_page = None
         if sheet is not None and sheet.hidden:
             self.document.execute(HideSheet(sheet, False))
-            self.tab_view.set_selected_page(self._pages[sheet])
+
+    def _show_sheet(self, name: str):
+        sheet = self.workbook.sheet_by_name(name)
+        if sheet is None or not sheet.hidden:
+            return
+        self._peeked = sheet
+        self._sync_tabs()
+        self.tab_view.set_selected_page(self._pages[sheet])
 
     def _rename_sheet_dialog(self):
         sheet = self._menu_sheet()

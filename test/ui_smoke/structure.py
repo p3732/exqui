@@ -291,16 +291,47 @@ def hidden(ctx):
     win._menu_page = win._pages[wb.sheets[1]]
     win.activate_action("win.hide-sheet", None)
     check(not wb.sheets[1].hidden, "the last visible sheet cannot be hidden")
+    state = win.document.history.state
     win.activate_action("win.show-sheet", GLib.Variant.new_string(first.name))
+    yield
+    check(
+        first.hidden
+        and win.grid().sheet is first
+        and win.tab_view.get_page_position(win._pages[first]) == 0
+        and win.document.history.state == state,
+        "hidden sheet shown in its place for now, without changing the workbook",
+    )
+    win.tab_view.set_selected_page(win._pages[wb.sheets[1]])
+    yield from frames(2)
+    check(first not in win._pages and first.hidden, "hidden sheet's tab goes on leaving it")
+    win.activate_action("win.show-sheet", GLib.Variant.new_string(first.name))
+    yield
+    win.on_setup_menu(win.tab_view, win._pages[first])
+    check(
+        win.lookup_action("unhide-sheet").get_enabled()
+        and not win.lookup_action("hide-sheet").get_enabled(),
+        "tab menu of a hidden sheet offers unhiding only",
+    )
+    win.activate_action("win.unhide-sheet", None)
     yield
     check(
         not win.sheet_switcher.hidden_sheets_button.get_visible(),
         "hidden sheets button disappears again",
     )
+    win.tab_view.set_selected_page(win._pages[wb.sheets[1]])
+    yield from frames(2)
     check(
         not first.hidden
-        and win.grid().sheet is first
+        and first in win._pages
         and win.tab_view.get_page_position(win._pages[first]) == 0,
-        "show sheet in its place",
+        "unhidden sheet keeps its tab",
     )
+    win.on_setup_menu(win.tab_view, win._pages[first])
+    check(
+        win.lookup_action("hide-sheet").get_enabled()
+        and not win.lookup_action("unhide-sheet").get_enabled(),
+        "tab menu of a visible sheet offers hiding only",
+    )
+    win._menu_page = None
+    win.tab_view.set_selected_page(win._pages[first])
     yield

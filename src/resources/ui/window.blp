@@ -399,6 +399,13 @@ menu tab_menu {
     item {
       label: _("_Hide");
       action: "win.hide-sheet";
+      hidden-when: "action-disabled";
+    }
+
+    item {
+      label: _("_Unhide");
+      action: "win.unhide-sheet";
+      hidden-when: "action-disabled";
     }
 
     item {

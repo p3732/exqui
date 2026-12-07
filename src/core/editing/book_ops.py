@@ -62,11 +62,13 @@ def hide_sheet(wb: Workbook, sheet: Sheet) -> Command:
     return HideSheet(sheet)
 
 
-def move_sheet_to_tab(wb: Workbook, sheet: Sheet, position: int) -> Command | None:
-    """Move `sheet` to tab `position`; tabs count visible sheets only, hidden
-    ones keep their place. None if already there."""
+def move_sheet_to_tab(
+    wb: Workbook, sheet: Sheet, position: int, tabs: list[Sheet] | None = None
+) -> Command | None:
+    """Move `sheet` to tab `position`; `tabs` are the currently shown sheets,
+    others keep their place. None if already there."""
     _check_structure(wb, SheetOperation.MOVE)
-    others = [s for s in wb.visible_sheets() if s is not sheet]
+    others = [s for s in (tabs or wb.visible_sheets()) if s is not sheet]
     order = [s for s in wb.sheets if s is not sheet]
     if position < len(others):
         index = order.index(others[position])
