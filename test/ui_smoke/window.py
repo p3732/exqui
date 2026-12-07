@@ -29,7 +29,7 @@ def mixin_contracts(ctx):
     """Window and grid provide what their mixins need."""
     win, grid = ctx.win, ctx.grid
     from exqui.ui.grid import drawings, editor, geometry, render
-    from exqui.ui.window import files, search, workbook_links
+    from exqui.ui.window import file_watch, files, search, workbook_links
     from exqui.ui.window import format as fmt  # not the builtin
 
     for host, protocol in (
@@ -37,6 +37,7 @@ def mixin_contracts(ctx):
         (grid, editor.GridEditHost),
         (grid, geometry.GridGeometryHost),
         (win, files.FilesHost),
+        (win, file_watch.FileWatchHost),
         (win, fmt.FormatHost),
         (win, search.SearchHost),
         (win, workbook_links.LinksHost),
@@ -297,6 +298,7 @@ def other_dialogs_freed(ctx):
         CsvSaveDialog,
         FileChangedDialog,
         ImportReportDialog,
+        ReloadDialog,
         RenameDialog,
         SaveChangesDialog,
     )
@@ -339,6 +341,7 @@ def other_dialogs_freed(ctx):
         lambda: SaveChangesDialog(),
         lambda: CsvSaveDialog("a.csv", ["Formatting"]),
         lambda: FileChangedDialog("a.exqui"),
+        lambda: ReloadDialog("a.exqui"),
     )
     refs = {}
     for build in builds:

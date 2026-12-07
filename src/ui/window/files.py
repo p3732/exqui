@@ -64,6 +64,7 @@ class FilesHost(Protocol):
     is_pristine: Callable[[], bool]
     set_document: Callable[..., None]
     _update_title: Callable[[], None]
+    _watch_file: Callable[[], None]  # FileWatchMixin
     _release: Callable[[], None]
     toast: Callable[..., None]
 
@@ -492,6 +493,7 @@ class FilesMixin:
         if adopt is not None:
             adopt()
         self._etag = etag
+        self._watch_file()
         self.document.history.mark_saved()
         self._update_title()
         if then is not None:

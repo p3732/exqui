@@ -70,6 +70,21 @@ class FileChangedDialog(Adw.AlertDialog):
         )
 
 
+@Gtk.Template(resource_path="/io/github/p3732/exqui/ui/reload_dialog.ui")
+class ReloadDialog(Adw.AlertDialog):
+    """Confirms discarding unsaved changes on reload."""
+
+    __gtype_name__ = "ExquiReloadDialog"
+
+    def __init__(self, name: str, **kwargs):
+        super().__init__(**kwargs)
+        self.set_body(
+            _(
+                "“{name}” was changed by another program. Reloading it discards your unsaved changes."
+            ).format(name=name)
+        )
+
+
 @Gtk.Template(resource_path="/io/github/p3732/exqui/ui/defined_name_row.ui")
 class DefinedNameRow(Adw.ActionRow):
     """Item value: (scope, DefinedName). Emits "go-to", "edit" and "delete"."""

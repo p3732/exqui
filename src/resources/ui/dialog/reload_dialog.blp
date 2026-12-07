@@ -1,0 +1,15 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The Exqui Contributors
+using Gtk 4.0;
+using Adw 1;
+// confirms discarding unsaved changes on reload; body set in Python
+template $ExquiReloadDialog: Adw.AlertDialog {
+  heading: _("Reload Workbook?");
+  default-response: "cancel";
+  close-response: "cancel";
+
+  responses [
+    cancel: _("_Cancel"),
+    reload: _("_Reload") destructive,
+  ]
+}

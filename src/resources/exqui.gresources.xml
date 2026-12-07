@@ -33,6 +33,7 @@
     <file>ui/pivot_function_row.ui</file>
     <file>ui/pivot_role_row.ui</file>
     <file>ui/protect_dialog.ui</file>
+    <file>ui/reload_dialog.ui</file>
     <file>ui/rename_dialog.ui</file>
     <file>ui/save_changes_dialog.ui</file>
     <file>ui/scenario_dialog.ui</file>

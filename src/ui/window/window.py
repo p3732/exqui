@@ -39,6 +39,7 @@ from ...core.text.formatting import cell_type
 from ...core.text.localization import system_locale
 from ...core.text.userinput import edit_text
 from ...core.util.image_type import image_type
+from ...core.util.mainloop import SourceId
 from ..controls.formula_bar import FormulaBar  # noqa: F401  (used in window.blp)
 from ..controls.selection_indicator import SelectionIndicator  # noqa: F401  (used in window.blp)
 from ..controls.sheet_switcher import SheetSwitcher  # noqa: F401  (used in window.blp)
@@ -66,6 +67,7 @@ from ..paint import images
 from ..toolbar.toolbar import Toolbar
 from ..util.feedback import present_alert
 from ..util.lifetime import dispose_later, weak_callback
+from .file_watch import FileWatchMixin
 from .files import FilesMixin
 from .format import FormatMixin
 from .search import SearchMixin
@@ -234,7 +236,9 @@ TOGGLED_STYLES = (*TEXT_STYLES, "wrap")  # stateful window actions of the same n
 
 
 @Gtk.Template(resource_path="/io/github/p3732/exqui/ui/window.ui")
-class ExquiWindow(SearchMixin, FilesMixin, FormatMixin, LinksMixin, Adw.ApplicationWindow):
+class ExquiWindow(
+    SearchMixin, FilesMixin, FileWatchMixin, FormatMixin, LinksMixin, Adw.ApplicationWindow
+):
     __gtype_name__ = "ExquiWindow"
 
     toast_overlay = Gtk.Template.Child()
@@ -250,6 +254,7 @@ class ExquiWindow(SearchMixin, FilesMixin, FormatMixin, LinksMixin, Adw.Applicat
     ods_dialog = Gtk.Template.Child()
     tab_view = Gtk.Template.Child()
     selection_indicator = Gtk.Template.Child()
+    file_banner = Gtk.Template.Child()
     links_banner = Gtk.Template.Child()
     formula_bar = Gtk.Template.Child()
     tab_overview = Gtk.Template.Child()
@@ -294,6 +299,9 @@ class ExquiWindow(SearchMixin, FilesMixin, FormatMixin, LinksMixin, Adw.Applicat
         self._pivot_refresher = PivotRefresher(self._pivot_problems)
         self.file: Gio.File | None = None  # where the workbook is saved
         self._etag: str | None = None  # of `file` as last read or written
+        self._watched_file: Gio.File | None = None
+        self._file_monitor: Gio.FileMonitor | None = None
+        self._pending_check = SourceId()
         self.title_hint: str | None = None
         # set while `file` is a CSV file (saved back to it)
         self.csv_format: csv_io.CsvFormat | None = None
@@ -611,6 +619,7 @@ class ExquiWindow(SearchMixin, FilesMixin, FormatMixin, LinksMixin, Adw.Applicat
             state=GLib.Variant.new_boolean(False),
         )
         add("update-links", lambda *_: self.update_links())
+        add("reload", lambda *_: self.reload())
         self._setup_toolbar_groups()
 
     # ------------------------------------------------------- protection
@@ -1092,6 +1101,7 @@ class ExquiWindow(SearchMixin, FilesMixin, FormatMixin, LinksMixin, Adw.Applicat
         self._update_title()
         source = file or origin
         self._start_links(source.get_path() if source is not None else None)
+        self._watch_file()
         self._pivot_refresher.set_document(document)
         self._update_cell_ui()
 
@@ -1111,6 +1121,7 @@ class ExquiWindow(SearchMixin, FilesMixin, FormatMixin, LinksMixin, Adw.Applicat
         if self._closed:
             return
         self._closed = True
+        self._unwatch_file()
         dialog = self.get_visible_dialog()
         if dialog is not None:  # e.g. DocumentDialog stops listening to the document
             dialog.force_close()

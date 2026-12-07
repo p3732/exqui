@@ -77,6 +77,17 @@ def read(target: Target, cancellable: Gio.Cancellable | None = None) -> tuple[by
     return bytes(data), etag or None
 
 
+def etag(target: Target) -> str | None:
+    """Current etag (None: none given); FileNotFoundError if missing."""
+    try:
+        info = as_file(target).query_info(
+            Gio.FILE_ATTRIBUTE_ETAG_VALUE, Gio.FileQueryInfoFlags.NONE, None
+        )
+    except GLib.Error as e:
+        raise os_error(e) from e
+    return info.get_etag() or None
+
+
 def exists(target: Target) -> bool:
     return as_file(target).query_exists(None)
 

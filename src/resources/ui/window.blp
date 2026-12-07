@@ -109,6 +109,13 @@ template $ExquiWindow: Adw.ApplicationWindow {
           replace-activate => $on_replace_activate();
         }
 
+        // file changed on disk since read or saved; title set in Python
+
+        [top]
+        Adw.Banner file_banner {
+          action-name: "win.reload";
+        }
+
         // shown while formulas refer to other workbooks whose values may be old
 
         [top]

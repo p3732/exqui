@@ -52,6 +52,7 @@ src/resources/ui/dialog/pivot_dialog.blp
 src/resources/ui/dialog/pivot_function_row.blp
 src/resources/ui/dialog/pivot_role_row.blp
 src/resources/ui/dialog/protect_dialog.blp
+src/resources/ui/dialog/reload_dialog.blp
 src/resources/ui/dialog/rename_dialog.blp
 src/resources/ui/dialog/save_changes_dialog.blp
 src/resources/ui/dialog/scenario_dialog.blp
@@ -101,6 +102,7 @@ src/ui/grid/editor.py
 src/ui/grid/view.py
 src/ui/toolbar/alignment_section.py
 src/ui/toolbar/section.py
+src/ui/window/file_watch.py
 src/ui/window/files.py
 src/ui/window/search.py
 src/ui/window/window.py

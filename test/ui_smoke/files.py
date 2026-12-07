@@ -11,6 +11,7 @@ from gi.repository import Gio, GObject
 from .util import (
     check,
     check_eq,
+    put,
     shot,
     type_text,
     until,
@@ -100,6 +101,74 @@ def file_changed(ctx):
     yield
     check(win.get_visible_dialog() is None, "own save: no question next time (etag kept)")
     win.document.history.mark_saved()
+
+
+def _emit_file_change(win, seconds=1.0):
+    """As the monitor would (polling ones take seconds); waits for the check."""
+    import time
+
+    win._file_monitor.emit("changed", win.file, None, Gio.FileMonitorEvent.CHANGES_DONE_HINT)
+    deadline = time.monotonic() + seconds
+    while win._pending_check.added and time.monotonic() < deadline:
+        yield
+
+
+def external_change(ctx):
+    """Externally changed file: banner; Reload reads it again."""
+    from exqui.core.editing.document import Document
+    from exqui.core.fileio import native as native_io
+
+    win, outdir = ctx.win, ctx.outdir
+    path = os.path.join(outdir, "watched.exqui")
+    if os.path.exists(path):
+        os.remove(path)
+    win.file = Gio.File.new_for_path(path)
+    win.save()
+    banner = win.file_banner
+    check(win._file_monitor is not None, "saved file is watched")
+    yield from _emit_file_change(win)
+    check(not banner.get_revealed(), "own save: no changed-file banner")
+
+    with open(path, "rb") as f:
+        other = Document(native_io.loads(f.read()))
+    put(other, other.workbook.sheets[0], {"A1": "from elsewhere"})
+    with open(path, "wb") as f:
+        f.write(native_io.dumps(other.workbook))
+    st = os.stat(path)  # else coarse mtimes may keep the etag
+    os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000_000))
+    yield from _emit_file_change(win)
+    check(banner.get_revealed(), "external change: banner shown")
+    check("watched.exqui" in banner.get_title(), f"banner names the file ({banner.get_title()!r})")
+    yield from shot(win, "41d-file-changed-banner")
+
+    # unsaved changes: asks first
+    grid = win.grid()
+    grid.select_range(Range.parse("B1"))
+    type_text(grid, "mine")
+    win.activate_action("win.reload", None)
+    yield
+    dialog = win.get_visible_dialog()
+    check(
+        dialog is not None and type(dialog).__name__ == "ReloadDialog",
+        "reload with unsaved changes: asks first",
+    )
+    if dialog is not None:
+        dialog.emit("response", "reload")
+        dialog.force_close()
+    yield
+    check_eq(
+        win.workbook.sheets[0].raw(0, 0), "from elsewhere", "reloaded the other program's text"
+    )
+    check(not win.document.history.modified, "reloaded: unmodified")
+    check(win.file is not None and win.file.get_path() == path, "reloaded: same file")
+    check(not banner.get_revealed(), "reloaded: banner hidden")
+
+    os.remove(path)
+    yield from _emit_file_change(win)
+    check(banner.get_revealed() and not banner.get_button_label(), "deleted: banner without Reload")
+    win.save()
+    yield
+    check(os.path.exists(path) and not banner.get_revealed(), "saving writes it again")
 
 
 def pdf_export(ctx):

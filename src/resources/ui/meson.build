@@ -38,6 +38,7 @@ ui_blueprint_groups = {
         'pivot_function_row',
         'pivot_role_row',
         'protect_dialog',
+        'reload_dialog',
         'rename_dialog',
         'save_changes_dialog',
         'scenario_dialog',

@@ -35,6 +35,19 @@ def test_replace_refuses_a_file_changed_since_reading(tmp_path):
     assert native.save(wb.workbook, str(path), new_etag)  # unchanged since: saved
 
 
+def test_etag_follows_the_file(tmp_path):
+    path = tmp_path / "a.exqui"
+    wb, _sheet = make({"A1": "1"})
+    etag = native.save(wb.workbook, str(path))
+    assert gfile.etag(str(path)) == etag
+    path.write_bytes(b"{}")
+    advance_mtime(path)
+    assert gfile.etag(str(path)) != etag
+    path.unlink()
+    with pytest.raises(FileNotFoundError):
+        gfile.etag(str(path))
+
+
 def test_csv_save_checks_the_etag(tmp_path):
     path = tmp_path / "a.csv"
     path.write_bytes(b"x,y\n")

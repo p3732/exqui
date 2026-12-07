@@ -59,6 +59,7 @@ STEPS = [
     clipboard.internal_round_trip,
     files.save_reload,
     files.file_changed,
+    files.external_change,
     files.remote,
     data.scenarios,
     data.pivot_tables,
