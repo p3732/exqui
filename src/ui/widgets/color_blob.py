@@ -18,7 +18,8 @@ class ColorBlob(Gtk.Widget):
     """Rounded color blob with an optional symbolic icon.
 
     Can either color the background or the icon. The other uses black or white
-    for best contrast. Without a color, background is transparent."""
+    for best contrast. Without a color, background is transparent.
+    Without an icon, blob uses text color."""
 
     __gtype_name__ = "ExquiColorBlob"
 
@@ -69,12 +70,15 @@ class ColorBlob(Gtk.Widget):
         if w < self.SIZE or h < self.SIZE:
             return
         x, y = (w - self.SIZE) / 2, (h - self.SIZE) / 2
-        if self.background is not None:
+        background = self.background
+        if background is None and not self.icon_name:
+            background = self.get_color()
+        if background is not None:
             # faint outline keeps a blob in the background color visible
             outline = self.get_color()
             outline.alpha = 0.15
             self._fill(snapshot, x, y, self.SIZE, self.RADIUS, outline)
-            self._fill(snapshot, x + 1, y + 1, self.SIZE - 2, self.RADIUS - 1, self.background)
+            self._fill(snapshot, x + 1, y + 1, self.SIZE - 2, self.RADIUS - 1, background)
         if not self.icon_name:
             return
         theme = Gtk.IconTheme.get_for_display(self.get_display())
