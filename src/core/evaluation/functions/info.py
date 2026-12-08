@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 The Exqui Contributors
 
-"""Information functions: ISBLANK, ISNUMBER, ISERROR, N, T, ISEVEN, ..."""
+"""Information functions: ISBLANK, ISNUMBER, ISERROR, ISREF, N, T, ISEVEN, ..."""
 
 import math
 
 from ...base.values import NA, CellError, FormulaError, is_number
 from ...formula.function_names import FunctionName as F
-from ..evaluator import broadcast, evaluate_node, is_multi, scalar
+from ..evaluator import MultiRange, RangeValue, broadcast, evaluate_node, is_multi, scalar
 from ._registry import fn, num, value
 
 
@@ -54,6 +54,17 @@ def _iserror(ctx, x):
 @fn(F.ISNA, 1, 1, lazy=True)
 def _isna(ctx, x):
     return _test(ctx, x, lambda v: v is NA)
+
+
+@fn(F.ISREF, 1, 1, lazy=True)
+def _isref(ctx, x):
+    """TRUE for a reference (also from a name, INDEX/OFFSET, a union or a 3D reference);
+    one result even for a range. An invalid reference (#REF!) is FALSE."""
+    try:
+        v = evaluate_node(x, ctx)
+    except FormulaError:
+        return False
+    return isinstance(v, (RangeValue, MultiRange))
 
 
 @fn(F.N, 1, 1)
