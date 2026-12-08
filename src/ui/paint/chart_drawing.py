@@ -88,6 +88,28 @@ def nice_ticks(low: float, high: float, count: int = 5) -> list[float]:
     return ticks
 
 
+def fit_range(low: float, high: float) -> tuple[float, float]:
+    """Value range to show for data low..high
+
+    Special-cased to show zero when the data crosses it or comes close to it (within a quarter the
+    data's spread) or all values are equal. Otherwise the far end gets a small margin so the extreme
+    values don't sit on the axis line.
+    """
+    span = high - low
+    if span <= 0:  # all values equal: nothing to hug
+        return min(low, 0.0), max(high, 0.0)
+    if low >= 0 and low <= span * 0.25:
+        return 0.0, max(high, 0.0)
+    if high <= 0 and -high <= span * 0.25:
+        return min(low, 0.0), 0.0
+    margin = span * 0.05
+    if low > 0:
+        return max(0.0, low - margin), high
+    if high < 0:
+        return low, min(0.0, high + margin)
+    return low, high
+
+
 class _Painter:
     def __init__(self, cr, font: Pango.FontDescription, fg, bg, loc: NumberLocale):
         self.cr, self.fg, self.bg, self.loc = cr, fg, bg, loc
@@ -353,10 +375,9 @@ def _bars_and_lines(p: _Painter, chart: Chart, data: ChartData, x0, y0, x1, y1) 
             continue
         ends = [v for i in members for span in spans[i] for v in span]
         low, high = min(ends + [0.0]), max(ends + [0.0])
-        if chart.grouping == "clustered" and all(kinds[i] == "line" for i in members):
+        if chart.grouping == "clustered":
             numbers = [v for i in members for v in data.series[i].values if v is not None]
-            low, high = (min(numbers), max(numbers)) if numbers else (0.0, 1.0)
-            low = min(low, 0.0) if low >= 0 and low < high * 0.3 else low
+            low, high = fit_range(min(numbers), max(numbers)) if numbers else (0.0, 1.0)
         scale = chart.secondary_axis if axis else chart.value_axis
         number_format = scale.number_format or data.series[members[0]].number_format
         axes[axis] = (low, high, scale, number_format)
@@ -453,7 +474,9 @@ def _bars_and_lines(p: _Painter, chart: Chart, data: ChartData, x0, y0, x1, y1) 
 
     def zero(axis: bool) -> float:
         t = ticks[axis] if axis in ticks else ticks[not axis]
-        return value_pos(0.0, axis) if t[0] <= 0 <= t[-1] else value_pos(t[0], axis)
+        if t[0] <= 0 <= t[-1]:
+            return value_pos(0.0, axis)
+        return value_pos(t[-1] if t[-1] < 0 else t[0], axis)
 
     def at(i: float, v: float, axis: bool) -> tuple[float, float]:
         """Point of category position i (0-based, center at i + 0.5) and value v."""
