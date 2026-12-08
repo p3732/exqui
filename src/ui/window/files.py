@@ -301,21 +301,20 @@ class FilesMixin:
                 failed(result)
                 return GLib.SOURCE_REMOVE
             done()
-            doc, report = result
-            target_window()._show_imported(doc, report, name, file)
+            doc, report, etag = result
+            target_window()._show_imported(doc, report, name, file, etag)
             return GLib.SOURCE_REMOVE
 
-        def convert(data: bytes | None) -> None:
+        def convert(data: bytes | None, etag: str | None = None) -> None:
             """Load in a thread (data None: read there)."""
-            load, load_data, error = importer
+            load_data, error = importer
 
             def work():
                 try:
-                    if data is None:
-                        wb, report = load(file, show_progress, cancellable)
-                    else:
-                        wb, report = load_data(data, show_progress, cancellable)
-                    result = Document(wb), report  # calculated here, not in the UI thread
+                    contents, tag = gfile.read(file, cancellable) if data is None else (data, etag)
+                    wb, report = load_data(contents, show_progress, cancellable)
+                    # calculated here, not in the UI thread
+                    result = Document(wb), report, tag
                 except (OSError, error, gfile.Canceled) as e:
                     result = e
                 except Exception as e:  # unexpected: still report instead of hanging
@@ -332,7 +331,7 @@ class FilesMixin:
                 return
             if excel:
                 toast.set_title(GLib.markup_escape_text(_("Opening “{name}”…").format(name=name)))
-                convert(bytes(data))
+                convert(bytes(data), etag or None)
                 return
             done()
             win = target_window()
@@ -366,10 +365,10 @@ class FilesMixin:
                     self.toast(_("Opening Excel workbooks requires the openpyxl Python module"))
                     return False
                 wb, report = xlsx_io.load_data(data)
-                self._show_imported(Document(wb), report, gfile.basename(file), file)
+                self._show_imported(Document(wb), report, gfile.basename(file), file, etag)
             elif kind == "ods":
                 wb, report = ods_reader.load_data(data)
-                self._show_imported(Document(wb), report, gfile.basename(file), file)
+                self._show_imported(Document(wb), report, gfile.basename(file), file, etag)
             elif kind == "csv":
                 encoding = csv_io.detect(data)
                 text = csv_io.decode(data, encoding or csv_io.guesses(data)[0])
@@ -397,8 +396,14 @@ class FilesMixin:
             )
         )
 
-    def _show_imported(self, doc, report, name: str, origin: Gio.File) -> None:
-        """Show as an untitled copy, then what was not imported."""
+    def _show_imported(
+        self, doc, report, name: str, origin: Gio.File, etag: str | None = None
+    ) -> None:
+        """Edit the file itself if nothing was skipped and it can be written back,
+        else show an untitled copy, list what was not imported."""
+        if not report and _writes_back(origin):
+            self.set_document(doc, origin, etag=etag)
+            return
         self.set_document(doc, None, name, origin=origin)
         if report:
             self._show_import_report(name, report)
@@ -683,12 +688,19 @@ class FilesMixin:
 
 
 def _importer(kind: str | None):
-    """(load, load_data, error) for formats loaded in a thread, else None."""
+    """(load_data, error) for formats loaded in a thread, else None."""
     if kind == "xlsx" and xlsx_io.can_import():
-        return xlsx_io.load, xlsx_io.load_data, xlsx_io.XlsxError
+        return xlsx_io.load_data, xlsx_io.XlsxError
     if kind == "ods":
-        return ods_reader.load, ods_reader.load_data, ods_reader.OdsError
+        return ods_reader.load_data, ods_reader.OdsError
     return None
+
+
+def _writes_back(file: Gio.File) -> bool:
+    """Whether save() can rewrite an imported file in its own format."""
+    if kind_of(file) == "ods":
+        return True
+    return gfile.basename(file).lower().endswith(".xlsx") and xlsx_io.can_export()
 
 
 def _export_losses(result: xlsx_io.ExportResult | ods_writer.ExportResult) -> list[str]:

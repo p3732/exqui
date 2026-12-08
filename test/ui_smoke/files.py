@@ -265,8 +265,8 @@ def remote(ctx):
     check(xlwin.is_loading(), "remote Excel workbook: retrieved in the background")
     yield from until(lambda: not xlwin.is_loading(), 300)
     check(
-        xlwin.file is None and xlwin.workbook.sheets[0].value(0, 0) == 42,
-        "remote Excel workbook imported",
+        xlwin.file is not None and xlwin.workbook.sheets[0].value(0, 0) == 42,
+        "remote Excel workbook opened as the window's file",
     )
     xwin = empty_window()
     xwin.load_file_async(uri("missing.exqui"))
@@ -307,7 +307,7 @@ def xlsx(ctx):
     xwin.load_file_async(xpath)
     check(xwin.is_loading(), "xlsx loads in the background")
     yield from until(lambda: not xwin.is_loading(), 20)
-    check(not xwin.is_loading() and xwin.title_hint == "excel-in.xlsx", "background load finished")
+    check(not xwin.is_loading() and xwin.local_path == xpath, "background load finished")
     # editing during a load keeps the edit; the file opens elsewhere
     ywin = app.new_window()
     ywin.present()
@@ -335,7 +335,25 @@ def xlsx(ctx):
     yield
     tx, ty, _tw, _th = xgrid.cell_rect(1, 2)
     check_eq(xgrid.hit(tx + 3, ty + 3), ("cell", 1, 2), "hit imported-result cell")
-    check(xwin.file is None and "excel-in" in xwin.get_title(), "xlsx opened as untitled copy")
+    check(
+        xwin.local_path == xpath and "excel-in" in xwin.get_title(),
+        "fully imported xlsx opens as the window's file",
+    )
+    from openpyxl.styles import PatternFill
+
+    lossy = os.path.join(outdir, "excel-lossy.xlsx")
+    xs["A5"].fill = PatternFill("darkGrid", fgColor="FFFF0000")  # not imported
+    book.save(lossy)
+    lwin = app.new_window()
+    lwin.present()
+    lwin.load_file(lossy)
+    yield
+    check(
+        lwin.file is None and lwin.title_hint == "excel-lossy.xlsx",
+        "xlsx with skipped content opens as an untitled copy",
+    )
+    lwin.document.history.mark_saved()
+    lwin.destroy()
     from exqui.core.fileio.xlsx_io import load as xload
     from exqui.ui.dialog.dialogs import ImportReportDialog
 
@@ -408,7 +426,7 @@ def ods_value(path: str, sheet: str, cell: str):
 
 
 def ods(ctx):
-    """Export, background import as a copy, Save As .ods, save again."""
+    """Export, background open and save in place, Save As .ods, save again."""
     app, outdir = ctx.app, ctx.outdir
     path = os.path.join(outdir, "ods-out.ods")
     saved = os.path.join(outdir, "ods-saved.ods")
@@ -434,11 +452,22 @@ def ods(ctx):
     check(iwin.is_loading(), "ods loads in the background")
     yield from until(lambda: not iwin.is_loading(), 20)
     check(
-        iwin.file is None
-        and iwin.title_hint == "ods-out.ods"
+        iwin.local_path == path
+        and iwin.title_hint is None
         and iwin.workbook.sheets[0].raw(1, 0) == "=A1*2"
         and iwin.workbook.sheets[0].value(1, 0) == 42,
-        "ods opens as an untitled copy with its formulas",
+        "fully imported ods opens as the window's file with its formulas",
+    )
+    igrid = iwin.grid()
+    igrid.select_range(Range.parse("C1"))
+    type_text(igrid, "direct")
+    iwin.save()
+    yield
+    check(
+        iwin.get_visible_dialog() is None
+        and not iwin.document.history.modified
+        and ods_value(path, igrid.sheet.name, "C1") == "direct",
+        "saving writes the opened ods without asking",
     )
     iwin._save_ods(Gio.File.new_for_path(saved), new=True)
     check(
