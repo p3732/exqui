@@ -67,6 +67,7 @@ class FilesHost(Protocol):
     _watch_file: Callable[[], None]  # FileWatchMixin
     _release: Callable[[], None]
     toast: Callable[..., None]
+    show_toast: Callable[[Adw.Toast], None]
 
 
 class FilesMixin:
@@ -592,7 +593,7 @@ class FilesMixin:
             timeout=8,
         )
         toast.connect("button-clicked", lambda _t: ImportReportDialog(name, report).present(self))
-        self.toast_overlay.add_toast(toast)
+        self.show_toast(toast)
 
     def _export_xlsx_dialog(self):
         if not self._finish_edit():

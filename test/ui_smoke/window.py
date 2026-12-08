@@ -410,6 +410,21 @@ def pane_focus(ctx):
     yield
 
 
+def toasts_replace(ctx):
+    """A new message toast dismisses the last one instead of queueing behind it."""
+    win = ctx.win
+    dismissed = []
+    win.toast("first")
+    first = win._last_toast
+    first.connect("dismissed", lambda _t: dismissed.append(1))
+    win.toast("second")
+    yield
+    check(dismissed and win._last_toast is not first, "second toast replaces the first")
+    win._last_toast.dismiss()
+    yield
+    check(win._last_toast is None, "dismissed toast is forgotten")
+
+
 def zoom(ctx):
     """Menu levels, zoom steps."""
     win = ctx.win

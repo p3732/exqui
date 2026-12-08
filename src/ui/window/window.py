@@ -319,6 +319,7 @@ class ExquiWindow(
         self._menu_page: Adw.TabPage | None = None
         self._close_confirmed = False
         self._closed = False  # released by _release(); background results go elsewhere
+        self._last_toast: Adw.Toast | None = None
         self._last_border = "bottom"  # last-used border preset
         self.locale = system_locale()
         self._narrow = False
@@ -1818,4 +1819,16 @@ class ExquiWindow(
         self._update_cell_ui()
 
     def toast(self, message: str):
-        self.toast_overlay.add_toast(Adw.Toast(title=GLib.markup_escape_text(message), timeout=4))
+        self.show_toast(Adw.Toast(title=GLib.markup_escape_text(message), timeout=4))
+
+    def show_toast(self, toast: Adw.Toast):
+        """Show a toast, dismiss potential previous toast."""
+        if self._last_toast is not None:
+            self._last_toast.dismiss()
+        self._last_toast = toast
+        toast.connect("dismissed", self._on_toast_dismissed)
+        self.toast_overlay.add_toast(toast)
+
+    def _on_toast_dismissed(self, toast: Adw.Toast):
+        if self._last_toast is toast:
+            self._last_toast = None
