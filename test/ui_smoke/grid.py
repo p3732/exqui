@@ -432,6 +432,24 @@ def text_overflow(ctx):
     check(cx < x and cx + cw > x + w, "centered text overflows to both sides")
     (x, w), (cx, _cy, _cw, _ch) = clip("H11")
     check_eq(cx, grid.col_x(6), "a filled cell on the left stops the overflow")
+    r, c = parse_cell("B8")
+    x, y, w, h = grid.cell_rect(r, c)
+    placed = place_cell_text(
+        grid.create_pango_layout,
+        sheet,
+        r,
+        c,
+        sheet.cell(r, c),
+        x,
+        y,
+        w,
+        h,
+        30,
+        ctx.loc,
+        blocked=parse_cell("D8"),
+    )
+    _cx, _cy, cw, _ch = placed.clip
+    check_eq(x + cw, grid.col_x(3), "the cell being edited stops the overflow")
     yield from shot(grid, "06-text-overflow")
 
     # cells beyond a pane edge overflow into it too

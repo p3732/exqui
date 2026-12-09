@@ -105,7 +105,7 @@ def texts(
 ) -> Iterator[tuple[PlacedText, Cell]]:
     """Laid-out texts of the region's cells, then of its merges (from their top-left cell, no
     overflow). Unwrapped text may overflow into columns overflow_start..overflow_end; the
-    cell at `skip` (being edited) is left out."""
+    cell at `skip` (being edited) is left out and stops overflow."""
     sheet, shown = area.sheet, area.shown
     rows, cols = sheet.rows, sheet.cols
     for r, c, cell in shown.cells:
@@ -121,6 +121,7 @@ def texts(
             overflow_end,
             loc,
             overflow_start=overflow_start,
+            blocked=skip,
         )
         if placed is not None:
             yield placed, cell

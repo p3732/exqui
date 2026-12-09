@@ -383,6 +383,7 @@ class GridRenderMixin:
                 end,
                 self.locale,
                 overflow_start=start,
+                blocked=skip,
             )
             if placed is not None:
                 self._append_text(snapshot, fg, placed, cell)

@@ -104,13 +104,13 @@ def place_cell_text(
     loc: NumberLocale,
     overflow: bool = True,
     overflow_start: int = 0,
+    blocked: tuple[int, int] | None = None,
 ) -> PlacedText | None:
     """Lay out a cell's text inside the rectangle (x, y, w, h).
 
     Unwrapped text that does not fit overflows into empty, unmerged neighbors like in Excel
-    (unless overflow=False): left-aligned to the right (up to column overflow_end),
-    right-aligned to the left (down to overflow_start), centered to both sides. Numbers that
-    do not fit become '###'.
+    (unless overflow=False): Overflow ends at overflow_start/overflow_end respectively. Numbers that
+    do not fit become '###'. `blocked` can be a cell being edited which also stops overflowing.
     """
     style, value = cell.style, cell.value
     text = format_value(value, style.number_format, loc, fill=not style.wrap)
@@ -146,9 +146,11 @@ def place_cell_text(
                 else:
                     left, right = 0, need
                 if right > 0:
-                    clip_w += _spread(sheet, r, range(c + 1, overflow_end + 1), right)
+                    clip_w += _spread(sheet, r, range(c + 1, overflow_end + 1), right, blocked)
                 if left > 0:
-                    extra = _spread(sheet, r, range(c - 1, max(overflow_start, 0) - 1, -1), left)
+                    extra = _spread(
+                        sheet, r, range(c - 1, max(overflow_start, 0) - 1, -1), left, blocked
+                    )
                     clip_x -= extra
                     clip_w += extra
         if align == "right":
@@ -167,12 +169,19 @@ def place_cell_text(
     return PlacedText(layout, tx, ty, clip)
 
 
-def _spread(sheet: Sheet, r: int, cols: range, need: float) -> float:
+def _spread(
+    sheet: Sheet, r: int, cols: range, need: float, blocked: tuple[int, int] | None = None
+) -> float:
     """Width of the empty, unmerged cells of row r in `cols` (in order) covered by text
-    overflowing by `need` px, up to the first filled or merged cell."""
+    overflowing by `need` px, up to the first filled, merged or `blocked` cell."""
     width = 0.0
     for cc in cols:
-        if width >= need or sheet.filled(r, cc) or (sheet.merges and sheet.merge_at(r, cc)):
+        if (
+            width >= need
+            or (r, cc) == blocked
+            or sheet.filled(r, cc)
+            or (sheet.merges and sheet.merge_at(r, cc))
+        ):
             break
         width += sheet.cols.size(cc)
     return width
