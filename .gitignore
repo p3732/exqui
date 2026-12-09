@@ -9,10 +9,13 @@ __pycache__/
 .*/
 !/.github/
 *~
-# binary blob examples generated during test
-test/examples/*
-!test/examples/generate.py
 # pytest --cov
 .coverage
 # translation
 po/*.pot
+# ignore test spreadsheet files
+**.xlsx
+**.ods
+**.csv
+**.tsv
+test/examples/utf16.txt
