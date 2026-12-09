@@ -208,6 +208,10 @@ def test_export_and_reimport(tmp_path):
         content = z.read("content.xml").decode()
         assert 'table:formula="of:=[.B1]*2"' in content
         assert "COM.MICROSOFT.TEXTJOIN" in content
+        # LibreOffice reads the set name as a QName: undeclared, it drops the frozen panes
+        settings = z.read("settings.xml").decode()
+        assert 'config:name="ooo:view-settings"' in settings
+        assert f'xmlns:ooo="{NS["ooo"]}"' in settings
 
     back, report = load(path.read_bytes())
     s2 = back.workbook.sheets[0]

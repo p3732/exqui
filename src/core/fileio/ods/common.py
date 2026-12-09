@@ -30,6 +30,11 @@ NS = {
     "calcext": "urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0",
     "loext": "urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0",
     "manifest": "urn:oasis:names:tc:opendocument:xmlns:manifest:1.0",
+    # LibreOffice resolves config:name="ooo:view-settings" as a QName: without
+    # this declaration it ignores all view settings (frozen panes).
+    "ooo": "http://openoffice.org/2004/office",
+    # Prefix of formulas Exqui cannot parse
+    "msoxl": "http://schemas.microsoft.com/office/excel/formula",
 }
 
 XMLNS = " ".join(f'xmlns:{prefix}="{uri}"' for prefix, uri in NS.items())
