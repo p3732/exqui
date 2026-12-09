@@ -6,19 +6,19 @@ SPDX-PackageDownloadLocation = "https://github.com/p3732/exqui"
 [[annotations]]
 path = [
     ".gitignore",
-    "REUSE.toml",
-    "Readme.md",
-    "pytest.ini",
-    "io.github.p3732.exqui.json",
     "build-aux/ruff.toml",
     "build-aux/windows/README.md",
+    "data/icons/**/*.svg",
     "data/io.github.p3732.exqui.desktop.in",
     "data/io.github.p3732.exqui.gschema.xml",
+    "io.github.p3732.exqui.json",
+    "po/*.po",
     "po/LINGUAS",
     "po/POTFILES.in",
-    "po/*.po",
+    "pytest.ini",
+    "Readme.md",
+    "REUSE.toml",
     "src/resources/exqui.gresources.xml",
-    "data/icons/**/*.svg",
     "src/resources/icons/**/exqui-*.svg",
 ]
 precedence = "aggregate"
