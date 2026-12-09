@@ -78,6 +78,12 @@ Translations are done with gettext and live in `po/`.
     meson install -C _build
     GSETTINGS_SCHEMA_DIR="$PWD/_install/share/glib-2.0/schemas" ./_install/bin/exqui
 
+### Reset Settings
+
+    gsettings reset-recursively io.github.p3732.exqui
+    flatpak run --command=gsettings io.github.p3732.exqui reset-recursively io.github.p3732.exqui
+    GSETTINGS_SCHEMA_DIR=_install/share/glib-2.0/schemas gsettings reset-recursively io.github.p3732.exqui
+
 ### Tests
 
     meson test -C _build             # all tests
