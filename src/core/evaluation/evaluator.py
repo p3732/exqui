@@ -374,14 +374,24 @@ def _error(node, ctx: Context):
     raise FormulaError(node.error)
 
 
+def trimmed_range(sheet: Sheet, rng: Range, rows: int = 3, cols: int = 3) -> Range:
+    """TRIMRANGE; an empty rng gives its first cell."""
+    if not (rows or cols):
+        return rng
+    return sheet.trimmed(rng, rows, cols) or Range.cell(rng.top, rng.left)
+
+
 def _reference(node, ctx: Context):
-    """3D reference (Sheet1:Sheet3!A1) gives a MultiRange."""
+    """Sheet1:Sheet3!A1 gives a MultiRange; A:.A only each sheet's used part."""
     rng = Range.cell(node.row, node.col) if isinstance(node, Ref) else node.range
+    trim = node.trim if isinstance(node, Area) else 0
+
+    def value(sheet: Sheet) -> RangeValue:
+        return RangeValue(sheet, trimmed_range(sheet, rng, trim, trim) if trim else rng)
+
     if node.sheet_end is not None:
-        return MultiRange(
-            [RangeValue(s, rng) for s in ctx.resolve_sheets(node.sheet, node.sheet_end)]
-        )
-    return RangeValue(ctx.resolve_sheet(node.sheet, node.book), rng)
+        return MultiRange([value(s) for s in ctx.resolve_sheets(node.sheet, node.sheet_end)])
+    return value(ctx.resolve_sheet(node.sheet, node.book))
 
 
 def _array(node, ctx: Context):

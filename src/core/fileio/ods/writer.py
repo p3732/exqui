@@ -12,6 +12,7 @@ import io
 import itertools
 import os
 import zipfile
+from dataclasses import replace
 from typing import NamedTuple
 from xml.sax.saxutils import escape, quoteattr
 
@@ -20,7 +21,7 @@ from ...base.address import MAX_COLS, MAX_ROWS, Range
 from ...base.values import CellError, is_number
 from ...features import anchoring
 from ...formula import ParseError, legacy, parse_formula
-from ...formula.nodes import Area, Ref, walk
+from ...formula.nodes import Area, Ref, transform, walk
 from ...model import tables as table_model
 from ...model.borders import parse_border
 from ...model.drawing import NO_CROP
@@ -364,6 +365,41 @@ def _needs_matrix(tree) -> bool:
     return legacy.from_file(legacy.to_legacy(tree), False) != tree
 
 
+def _trims_as_ranges(tree, wb: Workbook, sheet: Sheet | None):
+    """As the range covered now; LibreOffice has no trim references. sheet: the formula's own."""
+    if not any(isinstance(n, Area) and n.trim for n in walk(tree)):
+        return tree
+
+    def fix(node):
+        if not (isinstance(node, Area) and node.trim):
+            return None
+        plain = replace(node, trim_leading=False, trim_trailing=False)
+        first = sheet if node.sheet is None else wb.sheet_by_name(node.sheet)
+        if node.book is not None or first is None:
+            return plain
+        sheets = [first]
+        if node.sheet_end is not None:
+            last = wb.sheet_by_name(node.sheet_end)
+            if last is None:
+                return plain
+            i, j = sorted((wb.sheets.index(first), wb.sheets.index(last)))
+            sheets = wb.sheets[i : j + 1]
+        found = [s.trimmed(node.range, node.trim, node.trim) for s in sheets if s.chart is None]
+        ranges = [r for r in found if r is not None]
+        if not ranges:  # empty: first cell, as when evaluating
+            ranges = [Range.cell(node.top, node.left)]
+        return replace(
+            plain,
+            top=min(r.top for r in ranges),
+            left=min(r.left for r in ranges),
+            bottom=max(r.bottom for r in ranges),
+            right=max(r.right for r in ranges),
+            kind="cells",
+        )
+
+    return transform(tree, fix)
+
+
 def _links_elsewhere(tree) -> bool:
     return any(isinstance(n, (Ref, Area)) and n.book is not None for n in walk(tree))
 
@@ -700,6 +736,7 @@ class _Writer:
         if cell.fallback is None and _links_elsewhere(tree):
             self.as_values += 1
             return "", value
+        tree = _trims_as_ranges(tree, self.wb, sheet)
         if "[" in cell.raw:
             for table in (t for s in self.wb.sheets for t in s.tables):
                 tree = table_model.to_references(tree, self.wb, sheet, r, c, table.name)
@@ -872,6 +909,7 @@ class _Writer:
             if _links_elsewhere(target):
                 self.lose(_("names referring to other workbooks"))
                 continue
+            target = _trims_as_ranges(target, self.wb, scope)
             name = quoteattr(defined.name)
             plain = isinstance(target, (Ref, Area)) and target.sheet_end is None
             if plain and target.sheet is not None:

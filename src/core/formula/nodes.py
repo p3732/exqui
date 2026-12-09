@@ -48,7 +48,9 @@ class Ref:
 
 @dataclass(frozen=True, slots=True)
 class Area:
-    """Rectangular reference. kind: 'cells' (A1:B2), 'cols' (A:B), 'rows' (1:2)."""
+    """Rectangular reference. kind: 'cells' (A1:B2), 'cols' (A:B), 'rows' (1:2).
+
+    trim_leading/trim_trailing: A1.:B9 / A1:.B9 / A1.:.B9, dropping blank outer rows/columns."""
 
     sheet: str | None
     top: int
@@ -62,10 +64,17 @@ class Area:
     kind: str = "cells"
     sheet_end: str | None = None  # last sheet of a 3D reference
     book: str | None = None  # other workbook
+    trim_leading: bool = False
+    trim_trailing: bool = False
 
     @property
     def range(self) -> Range:
         return Range(self.top, self.left, self.bottom, self.right)
+
+    @property
+    def trim(self) -> int:
+        """TRIMRANGE mode: 0 none, 1 leading, 2 trailing, 3 both."""
+        return (1 if self.trim_leading else 0) | (2 if self.trim_trailing else 0)
 
 
 @dataclass(frozen=True, slots=True)

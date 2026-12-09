@@ -2245,16 +2245,16 @@ def _format_props(style: Style) -> dict:
 
 
 def _excel_formula(cell, dynamic: bool) -> str:
-    """Excel form: _xlpm. params (XlsxWriter adds _xlfn.), full structured
-    refs (Table1[[#This Row],[Price]]), A1# and @ as functions; '@' implied
-    in non-dynamic formulas."""
+    """Excel form: _xlpm. params (XlsxWriter adds _xlfn.), full structured refs, A1#, @ and
+    trim references as functions; '@' implied in non-dynamic formulas."""
     tree = cell.formula
     if tree is None:
         return cell.raw
     if not dynamic:
         tree = legacy.to_legacy(tree)
     if not _PARAMETER_FUNCTIONS & set(function_names(tree)):
-        special = "[" in cell.raw or "#" in cell.raw or "@" in cell.raw
+        # differ in file form
+        special = any(mark in cell.raw for mark in ("[", "#", "@", ".:", ":.", "TRIMRANGE"))
         return to_formula(tree, file_form=True) if special or tree != cell.formula else cell.raw
     return to_formula(_prefix_parameters(tree), file_form=True)
 

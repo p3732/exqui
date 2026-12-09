@@ -9,7 +9,7 @@ from ...formula import r1c1
 from ...formula.criteria import wildcard_regex
 from ...formula.function_names import FunctionName as F
 from ...formula.nodes import Area, Name, Ref
-from ..evaluator import RangeValue, evaluate_node, scalar
+from ..evaluator import ArrayValue, RangeValue, evaluate_node, scalar, trimmed_range
 from ._registry import boolean, fn, integer, range_arg, text, value
 
 
@@ -201,6 +201,38 @@ def _address(ctx, row, col, abs_num=1.0, a1=True, sheet=None):
     else:
         ref = r1c1.address(r, c, row_abs, col_abs)
     return ref if sheet is None else quote_sheet(text(ctx, sheet)) + "!" + ref
+
+
+def _trim_lines(lines: list, mode: int) -> tuple[int, int]:
+    """(first, end) without blank (all-None) lines: mode 1 leading, 2 trailing, 3 both."""
+    filled = [i for i, line in enumerate(lines) if any(v is not None for v in line)]
+    if not filled:
+        return (0, 1) if mode else (0, len(lines))  # all blank: first only, as for ranges
+    return (filled[0] if mode & 1 else 0), (filled[-1] + 1 if mode & 2 else len(lines))
+
+
+@fn(F.TRIMRANGE, 1, 3)
+def _trimrange(ctx, reference, trim_rows=None, trim_cols=None):
+    """Without blank outer rows/columns; trim_rows/trim_cols: 0 none, 1 leading, 2 trailing,
+    3 both (default)."""
+    rows = 3 if trim_rows is None else integer(ctx, trim_rows)
+    cols = 3 if trim_cols is None else integer(ctx, trim_cols)
+    if not (0 <= rows <= 3 and 0 <= cols <= 3):
+        raise FormulaError(VALUE)
+    if isinstance(reference, RangeValue):
+        return RangeValue(
+            reference.sheet, trimmed_range(reference.sheet, reference.range, rows, cols)
+        )
+    if isinstance(reference, ArrayValue):
+        matrix = reference.matrix
+        top, bottom = _trim_lines(matrix, rows)
+        left, right = _trim_lines([list(col) for col in zip(*matrix)], cols)
+        return ArrayValue([row[left:right] for row in matrix[top:bottom]])
+    if isinstance(reference, CellError):
+        raise FormulaError(reference)
+    if reference is None or not isinstance(reference, (int, float, str, bool)):
+        raise FormulaError(VALUE)  # unions, 3D references
+    return reference
 
 
 @fn(F.OFFSET, 3, 5, volatile=True)

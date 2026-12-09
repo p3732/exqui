@@ -411,6 +411,26 @@ class Sheet:
         if spilled:
             yield from self._spilled_cells(rng)
 
+    def trimmed(self, rng: Range, rows: int = 3, cols: int = 3) -> Range | None:
+        """rng without blank outer rows/columns: rows/cols 1 leading, 2 trailing, 3 both; None if
+        all blank. Spilled values and formulas giving "" are not blank."""
+        top = left = None
+        bottom = right = -1
+        for r, c, _cell in self.iter_range(rng):
+            if not self.filled(r, c):
+                continue
+            top = r if top is None or r < top else top
+            left = c if left is None or c < left else left
+            bottom, right = max(bottom, r), max(right, c)
+        if top is None or left is None:
+            return None
+        return Range(
+            top if rows & 1 else rng.top,
+            left if cols & 1 else rng.left,
+            bottom if rows & 2 else rng.bottom,
+            right if cols & 2 else rng.right,
+        )
+
     def _spilled_cells(self, rng: Range) -> Iterator[tuple[int, int, Cell]]:
         for (ar, ac), spill in list(self.spills.items()):
             part = spill.area.intersect(rng)

@@ -804,3 +804,18 @@ def test_chart_axes_combos_trends_points_roundtrip(tmp_path):
     for g, v in zip(got, variants):
         assert g == v, (g, v)
     assert not report
+
+
+def test_trim_references_roundtrip(tmp_path):
+    wb, sheet = make({
+        "A1": "1", "A2": "2", "B1": "=SUM(A:.A)", "B2": "=A1.:.A9", "B3": "=ROWS(TRIMRANGE(A1:A9))",
+    })  # fmt: skip
+    path = tmp_path / "trim.xlsx"
+    xlsx_io.save(wb.workbook, str(path))
+    ws = openpyxl.load_workbook(path).active
+    assert ws["B1"].value == "=SUM(_xlfn._TRO_TRAILING(A:A))"
+    assert ws["B3"].value == "=ROWS(_xlfn.TRIMRANGE(A1:A9))"
+    wb2, _report = open_xlsx(str(path))
+    s2 = wb2.workbook.sheets[0]
+    for name in ("B1", "B2", "B3"):
+        assert (raw(s2, name), val(s2, name)) == (raw(sheet, name), val(sheet, name)), name

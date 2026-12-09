@@ -10,7 +10,7 @@ decimal comma, ';' separates arguments.
 
 import functools
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from ..base.address import MAX_COLS, MAX_ROWS, col_index, col_name
 from ..base.values import ERROR_CODES, format_general
@@ -62,14 +62,24 @@ _IDENT = r"[A-Za-z_À-￿][\w.À-￿]*"
 _BOOK = r"\[[\w.\-]+\]"
 _SHEET = rf"(?:(?P<sheet>'(?:[^']|'')+'|(?:{_BOOK})?{_IDENT}(?::{_IDENT})?)!)?"
 _BOOK_PREFIX = re.compile(r"\[(?P<book>[^\]]+)\](?P<sheet>.+)", re.DOTALL)
+# ":" or trim: ".:" leading, ":." trailing, ".:." both
+_COLON = r"\.?:\.?"
 _REF_RE = re.compile(
     _SHEET
     + r"(?:"
-    + r"(?P<cols>(?P<c1a>\$?)(?P<c1>[A-Za-z]{1,3}):(?P<c2a>\$?)(?P<c2>[A-Za-z]{1,3}))(?![\w(.![])"
-    + r"|(?P<rows>(?P<r1a>\$?)(?P<r1>\d+):(?P<r2a>\$?)(?P<r2>\d+))(?![\w(.![])"
+    + rf"(?P<cols>(?P<c1a>\$?)(?P<c1>[A-Za-z]{{1,3}})(?P<ctrim>{_COLON})"
+    + r"(?P<c2a>\$?)(?P<c2>[A-Za-z]{1,3}))(?![\w(.![])"
+    + rf"|(?P<rows>(?P<r1a>\$?)(?P<r1>\d+)(?P<rtrim>{_COLON})(?P<r2a>\$?)(?P<r2>\d+))(?![\w(.![])"
+    # trimmed cell ranges only; the parser joins A1:B2
+    + r"|(?P<area>(?P<aca>\$?)(?P<ac>[A-Za-z]{1,3})(?P<ara>\$?)(?P<ar>\d+)"
+    + r"(?P<atrim>\.:\.?|:\.)"
+    + r"(?P<bca>\$?)(?P<bc>[A-Za-z]{1,3})(?P<bra>\$?)(?P<br>\d+))(?![\w(.![])"
     + r"|(?P<cell>(?P<ca>\$?)(?P<c>[A-Za-z]{1,3})(?P<ra>\$?)(?P<r>\d+))(?![\w(.![])"
     + r")"
 )
+# file form: _xlfn._TRO_TRAILING(A1:B9) = A1:.B9
+_TRIM_FUNCTIONS = {"_TRO_LEADING": 1, "_TRO_TRAILING": 2, "_TRO_ALL": 3}
+_TRIM_NAMES = {v: k for k, v in _TRIM_FUNCTIONS.items()}
 _STR_RE = re.compile(r'"(?:[^"]|"")*"')
 _ERR_RE = re.compile("|".join(re.escape(c) for c in sorted(ERROR_CODES, key=len, reverse=True)))
 _IDENT_RE = re.compile(_IDENT)  # names, functions and bare sheet names
@@ -157,7 +167,7 @@ def tokenize(src: str, loc: NumberLocale = CANONICAL, keep_order: bool = False) 
             i = m.end()
             continue
         m = _REF_RE.match(src, i) if ch == "[" else None
-        if m and m.group("sheet") and (m.group("cols") or m.group("rows") or m.group("cell")):
+        if m and m.group("sheet") and _is_ref_match(m):
             add(_ref_token(m, i, keep_order))  # [Prices.xlsx]Sheet1!A1
             i = m.end()
             continue
@@ -167,7 +177,7 @@ def tokenize(src: str, loc: NumberLocale = CANONICAL, keep_order: bool = False) 
             i = end
             continue
         m = _REF_RE.match(src, i)
-        if m and (m.group("cols") or m.group("rows") or m.group("cell")):
+        if m and _is_ref_match(m):
             add(_ref_token(m, i, keep_order))
             i = m.end()
             continue
@@ -243,6 +253,14 @@ def _function_name(word: str) -> str:
     return upper if upper in FunctionName else word
 
 
+def _is_ref_match(m: re.Match) -> bool:
+    return any(m.group(kind) for kind in ("cols", "rows", "area", "cell"))
+
+
+def _trim_flags(colon: str) -> dict:
+    return {"trim_leading": colon.startswith("."), "trim_trailing": colon.endswith(".")}
+
+
 def _ref_token(m: re.Match, pos: int, keep_order: bool = False) -> Token:
     sheet = _unquote_sheet(m.group("sheet"))
     sheet_end = book = None
@@ -253,6 +271,25 @@ def _ref_token(m: re.Match, pos: int, keep_order: bool = False) -> Token:
             raise ParseError(_("3D references to other workbooks are not supported"), pos)
     elif sheet is not None and ":" in sheet:  # 3D reference
         sheet, sheet_end = sheet.split(":", 1)
+    if m.group("area"):
+        corners = []
+        for p in ("a", "b"):
+            row, col = int(m.group(p + "r")) - 1, col_index(m.group(p + "c"))
+            if not (0 <= row < MAX_ROWS and 0 <= col < MAX_COLS):
+                raise ParseError(_("reference out of bounds"), pos)
+            corners.append(
+                Ref(
+                    sheet,
+                    row,
+                    col,
+                    bool(m.group(p + "ra")),
+                    bool(m.group(p + "ca")),
+                    sheet_end,
+                    book,
+                )
+            )
+        node = replace(_make_area(*corners, keep_order), **_trim_flags(m.group("atrim")))
+        return Token("REF", m.group(), pos, node)
     if m.group("cell"):
         row, col = int(m.group("r")) - 1, col_index(m.group("c"))
         if not (0 <= row < MAX_ROWS and 0 <= col < MAX_COLS):
@@ -267,6 +304,7 @@ def _ref_token(m: re.Match, pos: int, keep_order: bool = False) -> Token:
         if _swap_corners(c1, c2, a1, a2, keep_order):
             c1, c2, a1, a2 = c2, c1, a2, a1
         node = Area(sheet, 0, c1, MAX_ROWS - 1, c2, True, a1, True, a2, "cols", sheet_end, book)
+        node = replace(node, **_trim_flags(m.group("ctrim")))
         return Token("REF", m.group(), pos, node)
     r1, r2 = int(m.group("r1")) - 1, int(m.group("r2")) - 1
     if not (0 <= r1 < MAX_ROWS and 0 <= r2 < MAX_ROWS):
@@ -275,6 +313,7 @@ def _ref_token(m: re.Match, pos: int, keep_order: bool = False) -> Token:
     if _swap_corners(r1, r2, a1, a2, keep_order):
         r1, r2, a1, a2 = r2, r1, a2, a1
     node = Area(sheet, r1, 0, r2, MAX_COLS - 1, a1, True, a2, True, "rows", sheet_end, book)
+    node = replace(node, **_trim_flags(m.group("rtrim")))
     return Token("REF", m.group(), pos, node)
 
 
@@ -505,6 +544,9 @@ class _Parser:
             args = self.arguments()
             if t.data == "LAMBDA":
                 args = _lambda_parameters(args)
+            trim = _TRIM_FUNCTIONS.get(t.data.upper())
+            if trim and len(args) == 1 and isinstance(args[0], Area) and not args[0].trim:
+                return replace(args[0], trim_leading=bool(trim & 1), trim_trailing=bool(trim & 2))
             return self.invocations(Call(t.data, args))
         if k == "NAME":
             if self.peek().kind == "SPILL":  # Name#: the name's cell spills
@@ -682,26 +724,33 @@ def _lambda_parameters(args: tuple) -> tuple:
     return tuple(out)
 
 
-def _print_ref(node) -> str:
+def _print_ref(node, file_form: bool = False) -> str:
+    """Trim references as A1:.B2, in files as _xlfn._TRO_TRAILING(A1:B2)."""
     prefix = _prefix(node.sheet, node.sheet_end, node.book)
     if isinstance(node, Ref):
         return prefix + _cell(node.row, node.col, node.row_abs, node.col_abs)
+    colon = ":" if file_form else ("." if node.trim_leading else "") + ":"
+    colon += "." if node.trim_trailing and not file_form else ""
     if node.kind == "cols":
-        return (
-            f"{prefix}{'$' if node.left_abs else ''}{col_name(node.left)}:"
+        text = (
+            f"{prefix}{'$' if node.left_abs else ''}{col_name(node.left)}{colon}"
             f"{'$' if node.right_abs else ''}{col_name(node.right)}"
         )
-    if node.kind == "rows":
-        return (
-            f"{prefix}{'$' if node.top_abs else ''}{node.top + 1}:"
+    elif node.kind == "rows":
+        text = (
+            f"{prefix}{'$' if node.top_abs else ''}{node.top + 1}{colon}"
             f"{'$' if node.bottom_abs else ''}{node.bottom + 1}"
         )
-    return (
-        prefix
-        + _cell(node.top, node.left, node.top_abs, node.left_abs)
-        + ":"
-        + _cell(node.bottom, node.right, node.bottom_abs, node.right_abs)
-    )
+    else:
+        text = (
+            prefix
+            + _cell(node.top, node.left, node.top_abs, node.left_abs)
+            + colon
+            + _cell(node.bottom, node.right, node.bottom_abs, node.right_abs)
+        )
+    if file_form and node.trim:
+        return f"_xlfn.{_TRIM_NAMES[node.trim]}({text})"
+    return text
 
 
 def _binding_power(node) -> int:
@@ -764,7 +813,7 @@ def _print(node, loc: NumberLocale, file_form: bool = False) -> str:
     if isinstance(node, Missing):
         return ""
     if isinstance(node, (Ref, Area)):
-        return _print_ref(node)
+        return _print_ref(node, file_form)
     if isinstance(node, Name):
         return (quote_sheet(node.sheet) + "!" if node.sheet else "") + node.name
     if isinstance(node, StructRef):
@@ -798,9 +847,8 @@ def _print(node, loc: NumberLocale, file_form: bool = False) -> str:
             + "}"
         )
     if isinstance(node, Call):
-        return (
-            node.name + "(" + loc.arg_sep.join(_print(a, loc, file_form) for a in node.args) + ")"
-        )
+        name = "_xlfn." + node.name if file_form and node.name in _FILE_PREFIXED else node.name
+        return name + "(" + loc.arg_sep.join(_print(a, loc, file_form) for a in node.args) + ")"
     if isinstance(node, Invoke):
         callee = _print(node.callee, loc, file_form)
         return callee + "(" + loc.arg_sep.join(_print(a, loc, file_form) for a in node.args) + ")"
@@ -822,6 +870,9 @@ def _print(node, loc: NumberLocale, file_form: bool = False) -> str:
             right = f"({right})"
         return f"{left}{node.op}{right}"
     raise TypeError(f"cannot print {node!r}")
+
+
+_FILE_PREFIXED = frozenset({"TRIMRANGE"})  # _xlfn. functions unknown to XlsxWriter
 
 
 def to_formula(node, loc: NumberLocale = CANONICAL, file_form: bool = False) -> str:

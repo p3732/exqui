@@ -362,3 +362,15 @@ def test_currency_symbols_keep_their_language():
     root = fromstring(f'<r xmlns:number="{NS["number"]}" xmlns:style="{NS["style"]}">{plain}</r>')
     assert numbers.to_code("N1", {"N1": root[0]}) == '"CHF" #,##0.00'
     assert "currency-symbol" not in "".join(numbers.to_styles("[$-407]#,##0", "N1"))
+
+
+def test_trim_references_are_written_trimmed():
+    doc, _sheet = make({
+        "A2": "1", "A3": "2", "B1": "=SUM(A:.A)", "B2": "=SUM(A1.:.A9)", "B3": "=SUM(C1:.C9)",
+    })  # fmt: skip
+    _result, data = writer.to_bytes(doc.workbook)
+    content = zipfile.ZipFile(io.BytesIO(data)).read("content.xml").decode()
+    # written as currently trimmed
+    assert 'table:formula="of:=SUM([.A$1:.A$3])"' in content  # rows of A:A are absolute
+    assert 'table:formula="of:=SUM([.A2:.A3])"' in content
+    assert 'table:formula="of:=SUM([.C1:.C1])"' in content  # empty: first cell
