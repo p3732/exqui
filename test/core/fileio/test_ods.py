@@ -4,7 +4,6 @@
 """ODS: reading LibreOffice-style files, writing, round trips."""
 
 import io
-import re
 import zipfile
 from xml.etree.ElementTree import fromstring
 from xml.sax.saxutils import quoteattr
@@ -249,14 +248,14 @@ def test_export_tells_what_is_lost():
 
 
 def summary(wb):
-    """What an ods round trip keeps: all but table references and language currencies."""
+    """What an ods round trip keeps: all but table references."""
     sheets = []
     for s in wb.sheets:
         cells = {
             k: (
                 "formula" if s.name == "Table" and c.formula is not None else c.raw,
                 round(c.value, 9) if isinstance(c.value, float) else c.value,
-                c.style.with_(number_format=_currency_free(c.style.number_format)),
+                c.style.with_(number_format=_merged_literals(c.style.number_format)),
             )
             for k, c in s.cells.items()
         }
@@ -273,8 +272,9 @@ def summary(wb):
     return sheets, sorted((n.name, n.ref_text()) for n in wb.names.values())
 
 
-def _currency_free(code: str) -> str:
-    return re.sub(r" ?\[\$€-407\]", ' "€"', code).replace('0 "€"', '0" €"')
+def _merged_literals(code: str) -> str:
+    """Spaces before a quoted text come back inside it: 0 "€" -> 0" €" (same display)."""
+    return code.replace('0 "€"', '0" €"')
 
 
 @pytest.mark.parametrize("name", sorted(p.name for p in EXAMPLES.glob("*.xlsx")))
@@ -331,7 +331,8 @@ def test_unknown_formula_namespace_is_a_problem():
     [
         "0", "0.00", "#,##0.00;[Red]-#,##0.00", '"€ "#,##0.00', "0.0%", "0.00E+00",
         "yyyy-mm-dd", "mmmm d, yyyy", "dd.mm.yyyy hh:mm", "hh:mm:ss.00", "[h]:mm:ss", "h:mm AM/PM", "@", '#,##0;(#,##0);"zero"',
-        '0.00" kg"', "* #,##0.00",
+        '0.00" kg"', "* #,##0.00", "#,##0.00 [$€-407]", "[$CHF-807] #,##0.00",
+        "#,##0.00 [$€-40C];[Red]-#,##0.00 [$€-40C]",
     ],
 )  # fmt: skip
 def test_number_formats_roundtrip(code):
@@ -340,3 +341,24 @@ def test_number_formats_roundtrip(code):
                       f' xmlns:fo="{NS["fo"]}">{xml}</r>')  # fmt: skip
     styles = {el.get(q("style:name")): el for el in root}
     assert numbers.to_code("N1", styles) == code
+
+
+def test_currency_symbols_keep_their_language():
+    xml = "".join(numbers.to_styles("#,##0.00 [$€-407]", "N1"))
+    assert xml.startswith('<number:currency-style style:name="N1">')
+    assert '<number:currency-symbol number:language="de" number:country="DE">€<' in xml
+    # as LibreOffice writes it: language on the style and on the symbol
+    lo = (
+        '<number:currency-style style:name="N1" number:language="en" number:country="US">'
+        '<number:currency-symbol number:language="de" number:country="CH">CHF</number:currency-symbol>'
+        '<number:text> </number:text><number:number number:decimal-places="2"'
+        ' number:min-decimal-places="2" number:min-integer-digits="1" number:grouping="true"/>'
+        "</number:currency-style>"
+    )
+    root = fromstring(f'<r xmlns:number="{NS["number"]}" xmlns:style="{NS["style"]}">{lo}</r>')
+    assert numbers.to_code("N1", {"N1": root[0]}) == "[$CHF-807] #,##0.00"
+    # no language: plain text as before; no symbol ([$-407]): nothing
+    plain = lo.replace(' number:language="de" number:country="CH"', "")
+    root = fromstring(f'<r xmlns:number="{NS["number"]}" xmlns:style="{NS["style"]}">{plain}</r>')
+    assert numbers.to_code("N1", {"N1": root[0]}) == '"CHF" #,##0.00'
+    assert "currency-symbol" not in "".join(numbers.to_styles("[$-407]#,##0", "N1"))

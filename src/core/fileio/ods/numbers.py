@@ -7,6 +7,7 @@ Each code section becomes a style; the last one, used by cells, maps to the
 others through style:map conditions (value()>=0, …), as LibreOffice does.
 """
 
+import locale
 import re
 from xml.sax.saxutils import escape, quoteattr
 
@@ -36,6 +37,38 @@ _DATA_STYLES = (
     "boolean-style",
     "text-style",
 )
+
+
+# Windows language ids (the 407 of [$€-407]) <-> ODF number:language/number:country
+_LOCALES = {
+    lcid: name.split("@")[0].split(".")[0] for lcid, name in sorted(locale.windows_locale.items())
+}
+_LCIDS: dict[str, int] = {}
+for _lcid, _name in _LOCALES.items():
+    _LCIDS.setdefault(_name, _lcid)  # the lowest id where several share a locale
+
+
+def _locale_attrs(lcid_hex: str) -> str:
+    """number:language/number:country attributes for a hex language id, or ""."""
+    try:
+        name = _LOCALES.get(int(lcid_hex, 16) & 0xFFFF, "")
+    except ValueError:
+        return ""
+    language, _sep, country = name.partition("_")
+    if not language:
+        return ""
+    attrs = f" number:language={quoteattr(language)}"
+    return attrs + (f" number:country={quoteattr(country)}" if country else "")
+
+
+def _currency_tag(symbol: str, element) -> str:
+    """[$€-407] for a currency symbol with language and country; plain literal otherwise."""
+    language = attr(element, "number:language") or ""
+    country = attr(element, "number:country") or ""
+    lcid = _LCIDS.get(f"{language}_{country}" if country else language)
+    if lcid is None or not symbol or any(ch in symbol for ch in "-[]"):
+        return _literal(symbol)
+    return f"[${symbol}-{lcid:X}]"
 
 
 def is_data_style(element) -> bool:
@@ -142,7 +175,7 @@ def _section(element) -> tuple[str, str | None]:
             else:
                 out.append(_literal(value))
         elif name == "currency-symbol":
-            out.append(_literal(child.text or ""))
+            out.append(_currency_tag(child.text or "", child))
         elif name == "text-content":
             out.append(TEXT)
         elif name == "fill-character":  # ODF 1.3; loext: from older LibreOffice
@@ -226,7 +259,8 @@ class _Parsed:
         self.color: str | None = None
         self.condition: str | None = None
         self.elapsed = False
-        self.items: list[tuple[str, str]] = []  # (kind, text): literal, code, elapsed
+        # (kind, text): literal, code, elapsed, currency ("€-407": symbol and language id)
+        self.items: list[tuple[str, str]] = []
 
 
 def _parse(section: str) -> _Parsed:
@@ -250,10 +284,8 @@ def _parse(section: str) -> _Parsed:
             elif re.fullmatch(r"[hms]+", low):
                 out.items.append(("elapsed", low))
                 out.elapsed = True
-            elif inner.startswith("$"):
-                symbol = inner[1:].split("-", 1)[0]
-                if symbol:
-                    out.items.append(("literal", symbol))
+            elif inner.startswith("$") and inner[1:].split("-", 1)[0]:
+                out.items.append(("currency", inner[1:]))  # [$-407] alone: dropped
         else:
             out.items.append(("code", tok))
     return out
@@ -269,6 +301,29 @@ def _is_date(parsed: _Parsed) -> bool:
 
 
 _FILL = "\x00"  # in literals: the next character fills the cell (Excel's "*")
+
+
+def _symbol(kind: str, value: str) -> str:
+    """Text of an item: a currency's symbol without its language id."""
+    return value.split("-", 1)[0] if kind == "currency" else value
+
+
+def _items_xml(items: list[tuple[str, str]]) -> str:
+    """number:text elements, currencies as number:currency-symbol."""
+    out, text = [], []
+    for kind, value in items:
+        if kind != "currency":
+            text.append(value)
+            continue
+        out.append(_text("".join(text)))
+        text = []
+        symbol, _sep, lcid = value.partition("-")
+        out.append(
+            f"<number:currency-symbol{_locale_attrs(lcid) if lcid else ''}>"
+            f"{escape(symbol)}</number:currency-symbol>"
+        )
+    out.append(_text("".join(text)))
+    return "".join(out)
 
 
 def _text(value: str) -> str:
@@ -288,6 +343,8 @@ def _date_elements(parsed: _Parsed) -> tuple[str, bool]:
     # merge code characters, then split into date tokens
     merged: list[tuple[str, str]] = []
     for kind, value in parsed.items:
+        if kind == "currency":
+            kind, value = "literal", _symbol(kind, value)
         if kind == "code" and merged and merged[-1][0] == "code":
             merged[-1] = ("code", merged[-1][1] + value)
         else:
@@ -389,7 +446,9 @@ def _number_elements(parsed: _Parsed) -> tuple[str, str]:
     if any(k == "code" and v == "%" for k, v in items):
         kind = "percentage-style"
     if start is None:
-        return _text("".join(v for _k, v in items)), kind
+        return _text("".join(_symbol(k, v) for k, v in items)), kind
+    if kind == "number-style" and any(k == "currency" for k, _v in items):
+        kind = "currency-style"
     end = start
     while end < len(items) and items[end][0] == "code" and items[end][1] in "0#?.,":
         end += 1
@@ -403,9 +462,7 @@ def _number_elements(parsed: _Parsed) -> tuple[str, str]:
         while end < len(items) and items[end][0] == "code" and items[end][1] in "0#":
             end += 1
     code = "".join(v for _k, v in items[start:end])
-    before = "".join(v for _k, v in items[:start])
-    after = "".join(v for _k, v in items[end:])
-    return _text(before) + _digits_element(code) + _text(after), kind
+    return _items_xml(items[:start]) + _digits_element(code) + _items_xml(items[end:]), kind
 
 
 def _digits_element(code: str) -> str:
@@ -440,7 +497,7 @@ def _style_xml(name: str, section: str, maps: list[tuple[str, str]]) -> str:
     if "@" in texts:
         tag = "number:text-style"
         body = "".join(
-            "<number:text-content/>" if (k == "code" and v == "@") else _text(v)
+            "<number:text-content/>" if (k == "code" and v == "@") else _text(_symbol(k, v))
             for k, v in parsed.items
         )
     elif "".join(texts).strip().lower() == "general" or not section.strip():
