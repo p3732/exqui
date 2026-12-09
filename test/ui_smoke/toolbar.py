@@ -318,8 +318,8 @@ def collapsible_sections(ctx):
         and separator.get_icon_name() == "pan-start-symbolic"
         and separator.get_tooltip_text() == _("Collapse Section")
         and separator.get_margin_start() == 6
-        and not wrap.has_css_class("flat")
-        and not tb.alignment.valign_button.has_css_class("flat"),
+        and wrap.has_css_class("flat")
+        and tb.alignment.valign_button.has_css_class("flat"),
         "clicking the separator of a collapsed section expands it",
     )
     for section in sections:

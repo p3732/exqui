@@ -237,13 +237,13 @@ def toolbar_styles(ctx):
     rgba.parse("#1c71d8")
     win.fg_color.set_rgba(rgba)
     check_eq(sheet.style(0, 2).fg, "#1c71d8", "font color applied")
-    blob = win.fg_color.blob
+    blob = win.fg_color.get_child()
     check(
         blob.foreground.equal(rgba)
         and blob.background.equal(Gdk.RGBA(red=1, green=1, blue=1, alpha=1)),
         "font color: icon in the color on a white blob for a dark color",
     )
-    blob = win.bg_color.blob
+    blob = win.bg_color.get_child()
     check(
         blob.background.to_string() == "rgb(246,211,45)" and blob.foreground.red == 0,
         f"background color: blob in the color, black icon for a bright color ({blob.background.to_string()})",
@@ -251,7 +251,7 @@ def toolbar_styles(ctx):
     grid.select_range(Range.parse("A2"))
     yield
     check(
-        win.bg_color.blob.background is None and win.fg_color.blob.background is None,
+        win.bg_color.get_child().background is None and win.fg_color.get_child().background is None,
         "no color set: color buttons show no blob",
     )
     grid.select_range(Range.parse("B1:D1"))
