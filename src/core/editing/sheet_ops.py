@@ -14,7 +14,7 @@ from ..base.address import MAX_COLS, MAX_ROWS, Axis, Range
 from ..base.values import format_general, is_number
 from ..features import filters, validation
 from ..features.linking import with_link_look
-from ..formula import ParseError
+from ..formula import ParseError, defaults, parse_formula, to_formula
 from ..model import tables
 from ..model.borders import DIAGONALS, SIDES, style_key
 from ..model.filter_state import AutoFilter
@@ -24,7 +24,7 @@ from ..model.protection import LOCK_CELLS
 from ..model.sheet import DEFAULT_STYLE, Content, Sheet
 from ..text.formatting import is_date_format
 from ..text.localization import CANONICAL, NumberLocale
-from ..text.userinput import literal_raw, to_raw
+from ..text.userinput import is_formula_text, literal_raw, to_raw
 from . import sorting
 from .autofill import fill
 from .clipboard import Block, Extras, Parts, clip_to_used, parse_tsv, paste_parts
@@ -303,9 +303,12 @@ def clear_style(sheet: Sheet, rng: Ranges) -> Command | None:
 def cell_input(
     sheet: Sheet, r: int, c: int, text: str, loc: NumberLocale = CANONICAL
 ) -> Command | None:
-    """Raises ParseError for an invalid formula; None if nothing changes."""
+    """ParseError for an invalid formula; fills in omitted optional arguments; None if
+    unchanged."""
     style = sheet.style(r, c)
     raw, suggested = to_raw(text, style.number_format, loc)
+    if is_formula_text(raw):
+        raw = to_formula(defaults.with_defaults(parse_formula(raw)))
     if suggested and style.number_format == "General":
         style = style.with_(number_format=suggested)
     if raw == sheet.raw(r, c) and style == sheet.style(r, c):

@@ -151,7 +151,7 @@ def _sumproduct(ctx, *ranges):
 
 def _round_to_multiple(ctx, x, significance, up: bool) -> float:
     v = num(ctx, x)
-    s = num(ctx, significance) if significance is not None else (1.0 if v >= 0 else -1.0)
+    s = num(ctx, significance) if significance is not None else 1.0
     if s == 0:
         return 0.0
     if v > 0 and s < 0:
