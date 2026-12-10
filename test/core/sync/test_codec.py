@@ -24,11 +24,13 @@ from exqui.core.editing.commands import (
     SetConditional,
     SetDrawings,
     SetName,
+    SetNotes,
     SetPivots,
     SetSizes,
     SetValidation,
     SetWorkbookProtection,
     Transaction,
+    list_splices,
 )
 from exqui.core.editing.document import Document
 from exqui.core.features import filters, pivots
@@ -36,6 +38,7 @@ from exqui.core.fileio import native
 from exqui.core.model.drawing import Anchor, Drawing, Image, Marker
 from exqui.core.model.filter_state import Criterion
 from exqui.core.model.format_rule import FormatRule
+from exqui.core.model.notes import Note
 from exqui.core.model.pivot_table import PivotTable
 from exqui.core.model.protection import WorkbookProtection
 from exqui.core.model.sheet import Sheet
@@ -175,6 +178,83 @@ def test_copies_stay_equal_through_steps_undo_and_redo():
         assert state(b) == state(a)
 
 
+def test_concurrent_notes_are_kept_and_undo_is_per_note():
+    a, sheet = make(DATA)
+    b = copy_of(a)
+    from_a, from_b = sent_by(a), sent_by(b)
+    a.execute(sheet_ops.set_note(sheet, 1, 1, "from a"))
+    b.execute(sheet_ops.set_note(_first(b), 2, 2, "from b"))
+    deliver(list(from_a), b)
+    deliver(list(from_b), a)
+    from_a.clear()
+    from_b.clear()
+    assert state(a) == state(b)
+    assert sheet.notes == {(1, 1): Note("from a"), (2, 2): Note("from b")}
+    a.undo()  # only a's note
+    deliver(from_a, b)
+    assert _first(b).notes == {(2, 2): Note("from b")}
+    assert state(a) == state(b)
+
+
+def test_concurrent_rule_edits_are_kept():
+    rules = [FormatRule((R(f"A{i}"),), "cell", ">", (str(i),)) for i in (1, 2)]
+    a, sheet = make(DATA)
+    a.execute(SetConditional(sheet, rules))
+    b = copy_of(a)
+    from_a, from_b = sent_by(a), sent_by(b)
+    edited = FormatRule((R("A1"),), "cell", "<", ("0",))
+    added = FormatRule((R("C1"),), "cell", ">", ("3",))
+    a.execute(SetConditional(sheet, [edited, rules[1]]))
+    b.execute(SetConditional(_first(b), [*_first(b).conditional, added]))
+    deliver(list(from_a), b)
+    deliver(list(from_b), a)
+    assert sheet.conditional == [edited, rules[1], added]
+    assert state(a) == state(b)
+
+
+def test_sheet_attr_lists_change_item_by_item():
+    doc, sheet = make({})
+    sent = []
+    rules = [FormatRule((R(f"A{i}"),), "cell", ">", (str(i),)) for i in range(1, 5)]
+    doc.connect("applied", lambda _d, c: sent.append(codec.encode(c)))
+    doc.execute(SetConditional(sheet, rules))
+    doc.execute(SetConditional(sheet, [rules[0], rules[2], rules[3]]))
+    assert sent[-1]["type"] == "SpliceItems" and sent[-1]["splices"] == [[1, 1, []]]
+    doc.undo()
+    assert sent[-1]["splices"] == [[1, 0, [rules[1].to_dict()]]]
+    assert sheet.conditional == rules
+
+
+@pytest.mark.parametrize(
+    "old, new, splices",
+    [
+        ("abc", "abc", []),
+        ("abc", "abxc", [(2, 0, ["x"])]),
+        ("abc", "ac", [(1, 1, [])]),
+        ("abc", "aXc", [(1, 1, ["X"])]),
+        ("abcde", "bce", [(3, 1, []), (0, 1, [])]),
+        ("ab", "ba", None),
+        ("", "ab", [(0, 0, ["a", "b"])]),
+    ],
+)
+def test_list_splices(old, new, splices):
+    got = list_splices(list(old), list(new))
+    if splices is not None:
+        assert got == [(i, n, list(items)) for i, n, items in splices]
+    items = list(old)
+    for i, n, inserted in got:
+        items[i : i + n] = inserted
+    assert items == list(new)
+
+
+def test_list_splices_with_unhashable_items():
+    old, new = [[1], [2], [3]], [[1], [3], [4]]
+    items = list(old)
+    for i, n, inserted in list_splices(old, new):
+        items[i : i + n] = inserted
+    assert items == new
+
+
 def test_added_sheet_is_sent_as_added():
     """A later command of the same step applies once: one pivot, not two."""
     a, _sheet1 = make(DATA)
@@ -195,6 +275,7 @@ def test_added_sheet_is_sent_as_added():
         Chain([lambda: None]),
         ReapplyFilters(Sheet("S")),
         AddSheet(Sheet("S"), 0),
+        SetNotes(Sheet("S"), {}),
     ],
 )
 def test_effect_needs_apply(command):

@@ -32,6 +32,7 @@ from ..editing.commands import (
     RenameTableColumn,
     RestoreRaw,
     SetCells,
+    SetEntries,
     SetExternal,
     SetFiltered,
     SetFreeze,
@@ -41,6 +42,7 @@ from ..editing.commands import (
     SetSheetAttr,
     SetSizes,
     SetWorkbookProtection,
+    SpliceItems,
     Transaction,
     UndoRename,
 )
@@ -96,7 +98,7 @@ def _drawing_in(data: dict):
     return native.drawing_from_dict(data, media)
 
 
-# (encode, decode) per item of list attributes ...
+# (encode, decode) per item of list attributes (SpliceItems) ...
 _LIST_ITEMS: dict[str, tuple[Callable, Callable]] = {
     "merges": (Range.to_a1, Range.parse),
     "conditional": (FormatRule.to_dict, FormatRule.from_dict),
@@ -107,13 +109,13 @@ _LIST_ITEMS: dict[str, tuple[Callable, Callable]] = {
     "pivots": (PivotTable.to_dict, PivotTable.from_dict),
     "drawings": (_drawing_out, _drawing_in),
 }
-# ... per value of {(row, col): value} attributes ...
+# ... per value of {(row, col): value} attributes (SetEntries) ...
 _DICT_ITEMS: dict[str, tuple[Callable, Callable]] = {
     "notes": (Note.to_data, Note.from_data),
     "links": (Hyperlink.to_data, Hyperlink.from_data),
     "source_text": (list, tuple),
 }
-# ... of other sheet attributes
+# ... of other sheet attributes (SetSheetAttr)
 _SCALARS: dict[str, tuple[Callable, Callable]] = {
     "hidden": (bool, bool),
     "autofilter": (_optional(AutoFilter.to_dict), _optional(AutoFilter.from_dict)),
@@ -299,31 +301,43 @@ for _lines in (InsertLines, DeleteLines):
     )
 
 
-def _value_codec(attr: str) -> tuple[Callable, Callable]:
-    """Whole value of sheet attribute `attr`."""
-    if attr in _LIST_ITEMS:
-        out, back = _LIST_ITEMS[attr]
-        return (lambda v: [out(x) for x in v]), (lambda d: [back(x) for x in d])
-    if attr in _DICT_ITEMS:
-        out, back = _DICT_ITEMS[attr]
-        return (
-            lambda v: [[r, c, out(x)] for (r, c), x in v.items()],
-            lambda d: {(int(r), int(c)): back(x) for r, c, x in d},
-        )
-    return _attr_codec(_SCALARS, attr)
-
-
-def _attr_out(t: SetSheetAttr) -> dict:
-    encode_value = _value_codec(t.attr)[0]
+def _scalar_out(t: SetSheetAttr) -> dict:
+    encode_value = _attr_codec(_SCALARS, t.attr)[0]
     return {"sheet": t.sheet.id, "attr": t.attr, "value": encode_value(t.value)}
 
 
-def _attr_in(d: dict, ctx: _Context) -> Command:
-    decode_value = _value_codec(d["attr"])[1]
+def _scalar_in(d: dict, ctx: _Context) -> Command:
+    decode_value = _attr_codec(_SCALARS, d["attr"])[1]
     return SetSheetAttr(ctx.sheet(d["sheet"]), d["attr"], decode_value(d["value"]), _label(d))
 
 
-_register(SetSheetAttr, _attr_out, _attr_in)
+def _splices_out(t: SpliceItems) -> dict:
+    encode_item = _attr_codec(_LIST_ITEMS, t.attr)[0]
+    splices = [[i, n, [encode_item(x) for x in items]] for i, n, items in t.splices]
+    return {"sheet": t.sheet.id, "attr": t.attr, "splices": splices}
+
+
+def _splices_in(d: dict, ctx: _Context) -> Command:
+    decode_item = _attr_codec(_LIST_ITEMS, d["attr"])[1]
+    splices = [(int(i), int(n), [decode_item(x) for x in items]) for i, n, items in d["splices"]]
+    return SpliceItems(ctx.sheet(d["sheet"]), d["attr"], splices, _label(d))
+
+
+def _entries_out(t: SetEntries) -> dict:
+    encode_value = _attr_codec(_DICT_ITEMS, t.attr)[0]
+    entries = [[r, c, None if v is None else encode_value(v)] for (r, c), v in t.entries.items()]
+    return {"sheet": t.sheet.id, "attr": t.attr, "entries": entries}
+
+
+def _entries_in(d: dict, ctx: _Context) -> Command:
+    decode_value = _attr_codec(_DICT_ITEMS, d["attr"])[1]
+    entries = {(int(r), int(c)): None if v is None else decode_value(v) for r, c, v in d["entries"]}
+    return SetEntries(ctx.sheet(d["sheet"]), d["attr"], entries, _label(d))
+
+
+_register(SetSheetAttr, _scalar_out, _scalar_in)
+_register(SpliceItems, _splices_out, _splices_in)
+_register(SetEntries, _entries_out, _entries_in)
 _register(
     SetFreeze,
     lambda t: {"sheet": t.sheet.id, "rows": t.rows, "cols": t.cols},

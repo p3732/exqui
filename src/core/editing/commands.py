@@ -7,6 +7,7 @@ Command.effect() is the change for other copies of the document."""
 
 import itertools
 from collections.abc import Callable
+from difflib import SequenceMatcher
 from typing import TYPE_CHECKING
 
 from gi.repository import GObject
@@ -213,16 +214,112 @@ def _restore_names(names_old: dict) -> list[Command]:
 
 
 class SetSheetAttr(Command):
-    """Replace a sheet attribute; lists, dicts and sets copied."""
+    """Set a sheet attribute (lists, dicts, sets copied). List and dict
+    attributes change only differing items (SpliceItems, SetEntries)."""
 
     def __init__(self, sheet: Sheet, attr: str, value, label: str = ""):
         if isinstance(value, (list, dict, set)):
             value = type(value)(value)
         self.sheet, self.attr, self.value, self.label = sheet, attr, value, label
+        self._edit: Command | None = None
 
     def apply(self, doc: Document) -> Command:
-        old = doc.workbook.set_sheet_attr(self.sheet, self.attr, self.value)
-        return SetSheetAttr(self.sheet, self.attr, old, self.label)
+        current = getattr(self.sheet, self.attr)
+        if isinstance(current, list) and isinstance(self.value, list):
+            self._edit = SpliceItems(
+                self.sheet, self.attr, list_splices(current, self.value), self.label
+            )
+        elif isinstance(current, dict) and isinstance(self.value, dict):
+            changed = {
+                key: self.value.get(key)
+                for key in dict.fromkeys([*current, *self.value])
+                if not _same(current.get(key), self.value.get(key))
+            }
+            self._edit = SetEntries(self.sheet, self.attr, changed, self.label)
+        else:
+            self._edit = self
+            old = doc.workbook.set_sheet_attr(self.sheet, self.attr, self.value)
+            return SetSheetAttr(self.sheet, self.attr, old, self.label)
+        return self._edit.apply(doc)
+
+    def effect(self) -> Command:
+        if self._edit is None:
+            raise _not_applied(self)
+        return self._edit
+
+
+def _same(a, b) -> bool:
+    return a is b or a == b
+
+
+def list_splices(old: list, new: list) -> list[tuple[int, int, list]]:
+    """Splices (index, removed count, inserted items) turning `old` into
+    `new`, last first: indices refer to `old`."""
+    start, end_old, end_new = 0, len(old), len(new)
+    while start < min(end_old, end_new) and _same(old[start], new[start]):
+        start += 1
+    while end_old > start and end_new > start and _same(old[end_old - 1], new[end_new - 1]):
+        end_old, end_new = end_old - 1, end_new - 1
+    a, b = old[start:end_old], new[start:end_new]
+    # SequenceMatcher needs hashable items: number them by equality
+    seen: list = []
+
+    def key(item) -> int:
+        for i, other in enumerate(seen):
+            if _same(item, other):
+                return i
+        seen.append(item)
+        return len(seen) - 1
+
+    keys_a, keys_b = [key(x) for x in a], [key(x) for x in b]
+    opcodes = SequenceMatcher(None, keys_a, keys_b, autojunk=False).get_opcodes()
+    return [
+        (start + i1, i2 - i1, b[j1:j2])
+        for tag, i1, i2, j1, j2 in reversed(opcodes)
+        if tag != "equal"
+    ]
+
+
+class SpliceItems(Command):
+    """Splices (index, removed count, inserted items) of list attribute `attr`, in order."""
+
+    def __init__(self, sheet: Sheet, attr: str, splices, label: str = ""):
+        self.sheet, self.attr, self.label = sheet, attr, label
+        self.splices = [(i, n, list(items)) for i, n, items in splices]
+
+    def apply(self, doc: Document) -> Command:
+        if not self.splices:
+            return SpliceItems(self.sheet, self.attr, [], self.label)
+        items = list(getattr(self.sheet, self.attr))
+        undo = []
+        for index, removed, inserted in self.splices:
+            if not 0 <= index <= index + removed <= len(items):
+                raise IndexError(f"splice {index}+{removed} of {len(items)} {self.attr}")
+            undo.append((index, len(inserted), items[index : index + removed]))
+            items[index : index + removed] = inserted
+        doc.workbook.set_sheet_attr(self.sheet, self.attr, items)
+        return SpliceItems(self.sheet, self.attr, undo[::-1], self.label)
+
+
+class SetEntries(Command):
+    """Set entries of dict attribute `attr`; None removes."""
+
+    def __init__(self, sheet: Sheet, attr: str, entries: dict, label: str = ""):
+        self.sheet, self.attr, self.entries, self.label = sheet, attr, dict(entries), label
+
+    def apply(self, doc: Document) -> Command:
+        if not self.entries:
+            return SetEntries(self.sheet, self.attr, {}, self.label)
+        items = dict(getattr(self.sheet, self.attr))
+        old = {}
+        for key, value in self.entries.items():
+            old[key] = items.get(key)
+            if value is None:
+                items.pop(key, None)
+            else:
+                items[key] = value
+        doc.workbook.set_sheet_attr(self.sheet, self.attr, items)
+        return SetEntries(self.sheet, self.attr, old, self.label)
 
 
 class SetFreeze(Command):
