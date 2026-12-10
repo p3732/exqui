@@ -15,7 +15,8 @@ jobs:
     # Image tag must match the manifest's runtime-version (51).
     container:
       image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
-      options: --privileged
+      # Allow overwriting the preinstalled runtimes, so they can be updated
+      options: --privileged -v /var/lib/flatpak
     steps:
       - uses: actions/checkout@v7
       - uses: flathub-infra/flatpak-github-actions/flatpak-builder@master
