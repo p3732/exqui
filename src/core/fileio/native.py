@@ -120,84 +120,88 @@ _POSITION_PARTS = (
 )
 
 
-def _encode_value(value):
+def encode_value(value):
     if isinstance(value, CellError):
         return {"error": value.code}
     return {"value": value}
 
 
-def _decode_value(data):
+def decode_value(data):
     if "error" in data:
         return CellError(data["error"])
     return data["value"]
+
+
+def sheet_to_dict(
+    sheet: Sheet, styles: list[Style], index: dict[Style, int], media: dict[str, bytes] | None
+) -> dict:
+    """Entry of "sheets"; appends new styles to `styles` (positions in `index`),
+    images to `media` (None: dropped)."""
+    cells = {}
+    for (r, c), cell in sorted(sheet.cells.items()):
+        style_index = None
+        if cell.style != DEFAULT_STYLE:
+            if cell.style not in index:
+                index[cell.style] = len(styles)
+                styles.append(cell.style)
+            style_index = index[cell.style]
+        if cell.fallback is not None:
+            cells[cell_name(r, c)] = [cell.raw, style_index, encode_value(cell.fallback)]
+        elif style_index is not None:
+            cells[cell_name(r, c)] = [cell.raw, style_index]
+        else:
+            cells[cell_name(r, c)] = cell.raw
+    entry = {
+        "name": sheet.name,
+        "cells": cells,
+        "cols": {str(k): v for k, v in sorted(sheet.cols.sizes.items())},
+        "rows": {str(k): v for k, v in sorted(sheet.rows.sizes.items())},
+    }
+    if sheet.freeze_rows or sheet.freeze_cols:
+        entry["freeze"] = [sheet.freeze_rows, sheet.freeze_cols]
+    if sheet.merges:
+        entry["merges"] = [m.to_a1() for m in sheet.merges]
+    for key, _cls, _keep in _LIST_PARTS:
+        if items := getattr(sheet, key):
+            entry[key] = [item.to_dict() for item in items]
+    for key, _cls, _keep in _POSITION_PARTS:
+        if items := getattr(sheet, key):
+            entry[key] = {cell_name(r, c): v.to_data() for (r, c), v in sorted(items.items())}
+    if sheet.rows.hidden:
+        entry["hidden_rows"] = sorted(sheet.rows.hidden)
+    if sheet.autofilter is not None:
+        entry["autofilter"] = sheet.autofilter.to_dict()
+    if sheet.rows.filtered:
+        entry["filtered_rows"] = sorted(sheet.rows.filtered)
+    if sheet.cols.hidden:
+        entry["hidden_cols"] = sorted(sheet.cols.hidden)
+    if sheet.hidden:
+        entry["hidden"] = True
+    if sheet.protection is not None:
+        entry["protection"] = sheet.protection.to_dict()
+    for key, lines in (("col_locks", sheet.cols), ("row_locks", sheet.rows)):
+        if lines.lock is not None or lines.locks:
+            entry[key] = _locks_dict(lines)
+    if sheet.names:
+        entry["names"] = _names(sheet.names)
+    if sheet.drawings and media is not None:
+        entry["drawings"] = [drawing_to_dict(d, media) for d in sheet.drawings]
+    elif any(d.chart is not None for d in sheet.drawings):  # charts need no media
+        entry["drawings"] = [drawing_to_dict(d, {}) for d in sheet.drawings if d.chart is not None]
+    if sheet.chart is not None:
+        entry["chart"] = chart_to_dict(sheet.chart)
+    if sheet.cols.default != DEFAULT_COL_WIDTH:
+        entry["default_col"] = sheet.cols.default
+    if sheet.rows.default != DEFAULT_ROW_HEIGHT:
+        entry["default_row"] = sheet.rows.default
+    return entry
 
 
 def to_dict(wb: Workbook, media: dict[str, bytes] | None = None) -> dict:
     """JSON data; images go into media {part: bytes} (dropped without it)."""
     styles: list[Style] = []
     index: dict[Style, int] = {}
-    sheets = []
-    for sheet in wb.sheets:
-        cells = {}
-        for (r, c), cell in sorted(sheet.cells.items()):
-            style_index = None
-            if cell.style != DEFAULT_STYLE:
-                if cell.style not in index:
-                    index[cell.style] = len(styles)
-                    styles.append(cell.style)
-                style_index = index[cell.style]
-            if cell.fallback is not None:
-                cells[cell_name(r, c)] = [cell.raw, style_index, _encode_value(cell.fallback)]
-            elif style_index is not None:
-                cells[cell_name(r, c)] = [cell.raw, style_index]
-            else:
-                cells[cell_name(r, c)] = cell.raw
-        entry = {
-            "name": sheet.name,
-            "cells": cells,
-            "cols": {str(k): v for k, v in sorted(sheet.cols.sizes.items())},
-            "rows": {str(k): v for k, v in sorted(sheet.rows.sizes.items())},
-        }
-        if sheet.freeze_rows or sheet.freeze_cols:
-            entry["freeze"] = [sheet.freeze_rows, sheet.freeze_cols]
-        if sheet.merges:
-            entry["merges"] = [m.to_a1() for m in sheet.merges]
-        for key, _cls, _keep in _LIST_PARTS:
-            if items := getattr(sheet, key):
-                entry[key] = [item.to_dict() for item in items]
-        for key, _cls, _keep in _POSITION_PARTS:
-            if items := getattr(sheet, key):
-                entry[key] = {cell_name(r, c): v.to_data() for (r, c), v in sorted(items.items())}
-        if sheet.rows.hidden:
-            entry["hidden_rows"] = sorted(sheet.rows.hidden)
-        if sheet.autofilter is not None:
-            entry["autofilter"] = sheet.autofilter.to_dict()
-        if sheet.rows.filtered:
-            entry["filtered_rows"] = sorted(sheet.rows.filtered)
-        if sheet.cols.hidden:
-            entry["hidden_cols"] = sorted(sheet.cols.hidden)
-        if sheet.hidden:
-            entry["hidden"] = True
-        if sheet.protection is not None:
-            entry["protection"] = sheet.protection.to_dict()
-        for key, lines in (("col_locks", sheet.cols), ("row_locks", sheet.rows)):
-            if lines.lock is not None or lines.locks:
-                entry[key] = _locks_dict(lines)
-        if sheet.names:
-            entry["names"] = _names(sheet.names)
-        if sheet.drawings and media is not None:
-            entry["drawings"] = [_drawing_dict(d, media) for d in sheet.drawings]
-        elif any(d.chart is not None for d in sheet.drawings):  # charts need no media
-            entry["drawings"] = [
-                _drawing_dict(d, {}) for d in sheet.drawings if d.chart is not None
-            ]
-        if sheet.chart is not None:
-            entry["chart"] = chart_to_dict(sheet.chart)
-        if sheet.cols.default != DEFAULT_COL_WIDTH:
-            entry["default_col"] = sheet.cols.default
-        if sheet.rows.default != DEFAULT_ROW_HEIGHT:
-            entry["default_row"] = sheet.rows.default
-        sheets.append(entry)
+    sheets = [sheet_to_dict(sheet, styles, index, media) for sheet in wb.sheets]
     data = {
         "format": FORMAT,
         "version": 2 if media or any(s.get("drawings") or "chart" in s for s in sheets) else 1,
@@ -209,21 +213,38 @@ def to_dict(wb: Workbook, media: dict[str, bytes] | None = None) -> dict:
     if wb.protection is not None:
         data["protection"] = wb.protection.to_dict()
     if wb.external:
-        data["external"] = [
-            {
-                "name": book.name,
-                "path": book.path,
-                "sheets": {
-                    name: {
-                        cell_name(r, c): _encode_value(cell.value)
-                        for (r, c), cell in sorted(sheet.cells.items())
-                    }
-                    for name, sheet in book.sheets.items()
-                },
-            }
-            for book in wb.external.values()
-        ]
+        data["external"] = external_to_list(wb.external)
     return data
+
+
+def external_to_list(external: dict[str, ExternalBook]) -> list:
+    return [
+        {
+            "name": book.name,
+            "path": book.path,
+            "sheets": {
+                name: {
+                    cell_name(r, c): encode_value(cell.value)
+                    for (r, c), cell in sorted(sheet.cells.items())
+                }
+                for name, sheet in book.sheets.items()
+            },
+        }
+        for book in external.values()
+    ]
+
+
+def external_from_list(entries: list) -> dict[str, ExternalBook]:
+    """{casefolded name: book}, as Workbook.external."""
+    out = {}
+    for entry in entries:
+        sheets = {
+            name: value_sheet(name, {parse_cell(a1): decode_value(v) for a1, v in values.items()})
+            for name, values in entry.get("sheets", {}).items()
+        }
+        book = ExternalBook(str(entry["name"]), str(entry["path"]), sheets)
+        out[book.name.casefold()] = book
+    return out
 
 
 def _names(names: dict) -> dict:
@@ -254,7 +275,7 @@ def _read_locks(lines, data: dict) -> None:
     lines.set_locks(None if lock is None else bool(lock), locks)
 
 
-def _drawing_dict(drawing: Drawing, media: dict[str, bytes]) -> dict:
+def drawing_to_dict(drawing: Drawing, media: dict[str, bytes]) -> dict:
     out: dict = {"anchor": anchor_to_dict(drawing.anchor)}
     if drawing.image is not None:
         # stored once per distinct image
@@ -282,7 +303,7 @@ def _drawing_dict(drawing: Drawing, media: dict[str, bytes]) -> dict:
     return out
 
 
-def _drawing_from_dict(data: dict, media: dict[str, bytes]) -> Drawing:
+def drawing_from_dict(data: dict, media: dict[str, bytes]) -> Drawing:
     image = None
     if "image" in data:
         part = str(data["image"])
@@ -305,6 +326,66 @@ def _drawing_from_dict(data: dict, media: dict[str, bytes]) -> Drawing:
     )
 
 
+def read_sheet(wb: Workbook, sd: dict, styles: list[Style], media: dict[str, bytes]) -> None:
+    """Fill wb's last sheet from its "sheets" entry, except names (read_names).
+    Raises KeyError, IndexError, TypeError, ValueError."""
+    sheet = wb.sheets[-1]
+    sheet.cols.set_default(int(sd.get("default_col", DEFAULT_COL_WIDTH)))
+    sheet.rows.set_default(int(sd.get("default_row", DEFAULT_ROW_HEIGHT)))
+    for k, v in sd.get("cols", {}).items():
+        sheet.cols.set_size(int(k), int(v))
+    for k, v in sd.get("rows", {}).items():
+        sheet.rows.set_size(int(k), int(v))
+    freeze = sd.get("freeze", [0, 0])
+    sheet.freeze_rows, sheet.freeze_cols = int(freeze[0]), int(freeze[1])
+    sheet.merges = merges.cleaned(Range.parse(text) for text in sd.get("merges", []))
+    # before the cells: their formulas are bound to the tables
+    for key, cls, keep in _LIST_PARTS:
+        setattr(sheet, key, [x for x in map(cls.from_dict, sd.get(key, [])) if keep(x)])
+    for key, cls, keep in _POSITION_PARTS:
+        items = {parse_cell(name): cls.from_data(v) for name, v in sd.get(key, {}).items()}
+        setattr(sheet, key, {pos: x for pos, x in items.items() if keep(x)})
+    sheet.rows.set_hidden(int(r) for r in sd.get("hidden_rows", []))
+    if "autofilter" in sd:
+        sheet.autofilter = AutoFilter.from_dict(sd["autofilter"])
+    sheet.rows.set_filtered(int(r) for r in sd.get("filtered_rows", []))
+    sheet.cols.set_hidden(int(c) for c in sd.get("hidden_cols", []))
+    sheet.hidden = bool(sd.get("hidden", False))
+    sheet.drawings = [drawing_from_dict(d, media or {}) for d in sd.get("drawings", [])]
+    if "chart" in sd:
+        sheet.chart = chart_from_dict(sd["chart"])
+    if "protection" in sd:
+        sheet.protection = protection.SheetProtection.from_dict(sd["protection"])
+    for key, lines in (("col_locks", sheet.cols), ("row_locks", sheet.rows)):
+        if key in sd:
+            _read_locks(lines, sd[key])
+    for name, entry in sd.get("cells", {}).items():
+        r, c = parse_cell(name)
+        fallback = None
+        if isinstance(entry, str):
+            raw, style = entry, DEFAULT_STYLE
+        else:
+            raw = entry[0]
+            style = DEFAULT_STYLE if entry[1] is None else styles[entry[1]]
+            if len(entry) > 2:
+                fallback = decode_value(entry[2])
+        wb.set_cell(sheet, r, c, raw, style, fallback)
+
+
+def read_names(wb: Workbook, scope: Sheet | None, names: dict) -> None:
+    """Scope None: workbook."""
+    for name, entry in names.items():
+        if not is_valid_name(name):
+            raise ValueError(f"invalid name {name!r}")
+        details = entry if isinstance(entry, dict) else {"ref": entry}
+        try:
+            target = parse_formula("=" + str(details["ref"]), keep_order=True)
+        except ParseError:
+            target = ErrorLit(REF)
+        hidden, comment = bool(details.get("hidden")), str(details.get("comment", ""))
+        wb.define_name(name, target, scope, hidden, comment)
+
+
 def from_dict(data: dict, media: dict[str, bytes] | None = None) -> Workbook:
     if not isinstance(data, dict) or data.get("format") != FORMAT:
         raise FileFormatError("not an Exqui workbook")
@@ -314,72 +395,15 @@ def from_dict(data: dict, media: dict[str, bytes] | None = None) -> Workbook:
         styles = [Style.from_dict(s) for s in data.get("styles", [])]
         wb = Workbook()
         for i, sd in enumerate(data["sheets"]):
-            sheet = Sheet(sd["name"])
-            wb.insert_sheet(sheet, i)
-            sheet.cols.set_default(int(sd.get("default_col", DEFAULT_COL_WIDTH)))
-            sheet.rows.set_default(int(sd.get("default_row", DEFAULT_ROW_HEIGHT)))
-            for k, v in sd.get("cols", {}).items():
-                sheet.cols.set_size(int(k), int(v))
-            for k, v in sd.get("rows", {}).items():
-                sheet.rows.set_size(int(k), int(v))
-            freeze = sd.get("freeze", [0, 0])
-            sheet.freeze_rows, sheet.freeze_cols = int(freeze[0]), int(freeze[1])
-            sheet.merges = merges.cleaned(Range.parse(text) for text in sd.get("merges", []))
-            # before the cells: their formulas are bound to the tables
-            for key, cls, keep in _LIST_PARTS:
-                setattr(sheet, key, [x for x in map(cls.from_dict, sd.get(key, [])) if keep(x)])
-            for key, cls, keep in _POSITION_PARTS:
-                items = {parse_cell(name): cls.from_data(v) for name, v in sd.get(key, {}).items()}
-                setattr(sheet, key, {pos: x for pos, x in items.items() if keep(x)})
-            sheet.rows.set_hidden(int(r) for r in sd.get("hidden_rows", []))
-            if "autofilter" in sd:
-                sheet.autofilter = AutoFilter.from_dict(sd["autofilter"])
-            sheet.rows.set_filtered(int(r) for r in sd.get("filtered_rows", []))
-            sheet.cols.set_hidden(int(c) for c in sd.get("hidden_cols", []))
-            sheet.hidden = bool(sd.get("hidden", False))
-            sheet.drawings = [_drawing_from_dict(d, media or {}) for d in sd.get("drawings", [])]
-            if "chart" in sd:
-                sheet.chart = chart_from_dict(sd["chart"])
-            if "protection" in sd:
-                sheet.protection = protection.SheetProtection.from_dict(sd["protection"])
-            for key, lines in (("col_locks", sheet.cols), ("row_locks", sheet.rows)):
-                if key in sd:
-                    _read_locks(lines, sd[key])
-            for name, entry in sd.get("cells", {}).items():
-                r, c = parse_cell(name)
-                fallback = None
-                if isinstance(entry, str):
-                    raw, style = entry, DEFAULT_STYLE
-                else:
-                    raw = entry[0]
-                    style = DEFAULT_STYLE if entry[1] is None else styles[entry[1]]
-                    if len(entry) > 2:
-                        fallback = _decode_value(entry[2])
-                wb.set_cell(sheet, r, c, raw, style, fallback)
+            wb.insert_sheet(Sheet(sd["name"]), i)
+            read_sheet(wb, sd, styles, media or {})
         scopes = [(None, data.get("names", {}))]
         scopes += [(sheet, sd.get("names", {})) for sheet, sd in zip(wb.sheets, data["sheets"])]
         for scope, names in scopes:
-            for name, entry in names.items():
-                if not is_valid_name(name):
-                    raise ValueError(f"invalid name {name!r}")
-                details = entry if isinstance(entry, dict) else {"ref": entry}
-                try:
-                    target = parse_formula("=" + str(details["ref"]), keep_order=True)
-                except ParseError:
-                    target = ErrorLit(REF)
-                hidden, comment = bool(details.get("hidden")), str(details.get("comment", ""))
-                wb.define_name(name, target, scope, hidden, comment)
+            read_names(wb, scope, names)
         if "protection" in data:
             wb.protection = protection.WorkbookProtection.from_dict(data["protection"])
-        for entry in data.get("external", []):
-            sheets = {
-                name: value_sheet(
-                    name, {parse_cell(a1): _decode_value(v) for a1, v in values.items()}
-                )
-                for name, values in entry.get("sheets", {}).items()
-            }
-            book = ExternalBook(str(entry["name"]), str(entry["path"]), sheets)
-            wb.external[book.name.casefold()] = book
+        wb.external.update(external_from_list(data.get("external", [])))
     except (KeyError, IndexError, TypeError, ValueError) as e:
         raise FileFormatError(f"damaged workbook: {e}") from e
     if not wb.sheets:

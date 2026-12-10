@@ -176,6 +176,16 @@ class LineSizes:
         self.lock, self.locks = lock, {i: v for i, v in locks.items() if v != lock}
         return old
 
+    def copy(self) -> LineSizes:
+        other = LineSizes(self.default, self.count)
+        other.sizes, other.hidden, other.filtered = (
+            dict(self.sizes),
+            set(self.hidden),
+            set(self.filtered),
+        )
+        other.lock, other.locks = self.lock, dict(self.locks)
+        return other
+
     def next_visible(self, i: int, step: int) -> int:
         """i if visible, else nearest visible line toward step (other way at the edge)."""
         for direction in (step or 1, -(step or 1)):
@@ -251,6 +261,11 @@ class Sheet:
     """A worksheet; identity-hashed so it can be used in dict keys. `id`: stable
     across renames and document copies."""
 
+    # computed, session-only or copied separately
+    _NOT_COPIED = frozenset(
+        {"id", "cells", "spills", "spilled", "blocked_spills", "opened_edit_ranges", "_extent"}
+    )
+
     def __init__(self, name: str, sheet_id: str | None = None):
         self.id = sheet_id or uuid.uuid4().hex
         self.name = name
@@ -299,6 +314,20 @@ class Sheet:
 
     def __repr__(self) -> str:
         return f"<Sheet {self.name!r}>"
+
+    def copy(self) -> Sheet:
+        """Same id and stored state; values recalculate once in a workbook."""
+        other = Sheet(self.name, self.id)
+        for attr, value in vars(self).items():
+            if attr in self._NOT_COPIED:
+                continue
+            if isinstance(value, LineSizes):
+                value = value.copy()
+            elif isinstance(value, (list, dict, set)):
+                value = type(value)(value)  # items are immutable
+            setattr(other, attr, value)
+        other.cells = {pos: replace(cell) for pos, cell in self.cells.items()}
+        return other
 
     def lines(self, axis: Axis) -> LineSizes:
         return self.rows if axis == Axis.ROW else self.cols

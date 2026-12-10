@@ -25,10 +25,14 @@ class ChangeSet:
 
 
 class Document(GObject.Object):
-    """Emits "changed" (ChangeSet) after each flush."""
+    """Emits "changed" (ChangeSet) after each flush, "applied" (Command) after
+    execute, undo and redo."""
 
     __gtype_name__ = "ExquiDocument"
-    __gsignals__ = {"changed": (GObject.SignalFlags.RUN_FIRST, None, (object,))}
+    __gsignals__ = {
+        "changed": (GObject.SignalFlags.RUN_FIRST, None, (object,)),
+        "applied": (GObject.SignalFlags.RUN_FIRST, None, (object,)),
+    }
 
     def __init__(self, workbook: Workbook | None = None):
         """Calculates `workbook` (new one if None); undo history starts empty."""
@@ -46,18 +50,26 @@ class Document(GObject.Object):
         inverse = command.apply(self)
         self.history.push(command.label, inverse)
         self.flush()
+        self.emit("applied", command)
+
+    def apply_remote(self, command: Command) -> None:
+        """Apply another copy's change: not undoable, no "applied"; undo history
+        not adjusted."""
+        command.apply(self)
+        self.flush()
 
     def undo(self) -> bool:
-        ok = self.history.undo(self)
-        if ok:
-            self.flush()
-        return ok
+        return self._applied(self.history.undo(self))
 
     def redo(self) -> bool:
-        ok = self.history.redo(self)
-        if ok:
-            self.flush()
-        return ok
+        return self._applied(self.history.redo(self))
+
+    def _applied(self, command: Command | None) -> bool:
+        if command is None:
+            return False
+        self.flush()
+        self.emit("applied", command)
+        return True
 
     # --------------------------------------------- recalc & notify
 

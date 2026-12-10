@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 The Exqui Contributors
 
 """Undoable commands: Command.apply(document) mutates the workbook and returns
-the inverse command; UndoStack keeps the inverses."""
+the inverse command; UndoStack keeps the inverses. After apply(),
+Command.effect() is the change for other copies of the document."""
 
 import itertools
 from collections.abc import Callable
@@ -27,6 +28,15 @@ class Command:
     def apply(self, doc: Document) -> Command:  # pragma: no cover - interface
         raise NotImplementedError
 
+    def effect(self) -> Command:
+        """After apply(): the change as commands depending only on the sheets,
+        positions and indices they name."""
+        return self
+
+
+def _not_applied(command: Command):
+    return RuntimeError(f"{type(command).__name__}.effect() before apply()")
+
 
 class OperationError(ValueError):
     """User operation that cannot become a command; message is for the user."""
@@ -41,6 +51,9 @@ class Transaction(Command):
         inverses = [c.apply(doc) for c in self.commands]
         return Transaction(inverses[::-1], self.label)
 
+    def effect(self) -> Command:
+        return Transaction([c.effect() for c in self.commands], self.label)
+
 
 class Chain(Command):
     """Commands built while applying, each from the state the previous ones left:
@@ -50,19 +63,27 @@ class Chain(Command):
     def __init__(self, builders: list[Callable[[], Command | None]], label: str = ""):
         self.builders = builders
         self.label = label
+        self._built: list[Command] | None = None
 
     def apply(self, doc: Document) -> Command:
-        inverses = []
+        inverses, built = [], []
         try:
             for build in self.builders:
                 command = build()
                 if command is not None:
                     inverses.append(command.apply(doc))
+                    built.append(command)
         except BaseException:
             for inverse in reversed(inverses):
                 inverse.apply(doc)
             raise
+        self._built = built
         return Transaction(inverses[::-1], self.label)
+
+    def effect(self) -> Command:
+        if self._built is None:
+            raise _not_applied(self)
+        return Transaction([c.effect() for c in self._built], self.label)
 
 
 class SetCells(Command):
@@ -103,10 +124,10 @@ def _restore_formulas(rewritten: dict) -> list[Command]:
     by_sheet: dict[Sheet, dict[tuple[int, int], str]] = {}
     for (sheet, r, c), raw in rewritten.items():
         by_sheet.setdefault(sheet, {})[(r, c)] = raw
-    return [_RestoreRaw(sheet, raws) for sheet, raws in by_sheet.items()]
+    return [RestoreRaw(sheet, raws) for sheet, raws in by_sheet.items()]
 
 
-class _RestoreRaw(Command):
+class RestoreRaw(Command):
     """Set raw text of cells, keeping their current style."""
 
     def __init__(self, sheet: Sheet, raws: dict[tuple[int, int], str]):
@@ -117,7 +138,7 @@ class _RestoreRaw(Command):
         for (r, c), raw in self.raws.items():
             old[(r, c)] = self.sheet.raw(r, c)
             doc.workbook.set_cell(self.sheet, r, c, raw, self.sheet.style(r, c))
-        return _RestoreRaw(self.sheet, old)
+        return RestoreRaw(self.sheet, old)
 
 
 def _snapshot(wb: Workbook, label: str, *sheets: Sheet) -> list[Command]:
@@ -333,12 +354,19 @@ class ReapplyFilters(Command):
 
     def __init__(self, sheet: Sheet, label: str = "Filter"):
         self.sheet, self.label = sheet, label
+        self._rows: set[int] | None = None
 
     def apply(self, doc: Document) -> Command:
-
         doc.settle()
-        old = doc.workbook.set_filtered(self.sheet, filtered_rows(self.sheet))
+        self._rows = filtered_rows(self.sheet)
+        old = doc.workbook.set_filtered(self.sheet, self._rows)
         return SetFiltered(self.sheet, old, self.label)
+
+    def effect(self) -> Command:
+        # values may differ elsewhere (RAND, NOW)
+        if self._rows is None:
+            raise _not_applied(self)
+        return SetFiltered(self.sheet, self._rows, self.label)
 
 
 class SetTables(SetSheetAttr):
@@ -354,7 +382,7 @@ class RenameTable(Command):
 
     def apply(self, doc: Document) -> Command:
         rewritten = doc.workbook.rename_table(self.old, self.new)
-        return _UndoRename(self, lambda w: w.rename_table(self.new, self.old), rewritten)
+        return UndoRename(self, RenameTable(self.new, self.old, self.label), rewritten)
 
 
 class RenameTableColumn(Command):
@@ -365,20 +393,19 @@ class RenameTableColumn(Command):
 
     def apply(self, doc: Document) -> Command:
         rewritten = doc.workbook.rename_table_column(self.table, self.old, self.new)
-        return _UndoRename(
-            self, lambda w: w.rename_table_column(self.table, self.new, self.old), rewritten
-        )
+        back = RenameTableColumn(self.table, self.new, self.old, self.label)
+        return UndoRename(self, back, rewritten)
 
 
-class _UndoRename(Command):
-    """Rename back, restoring exact old formula text; inverse is the rename."""
+class UndoRename(Command):
+    """Rename back and restore formula text {(sheet, row, col): raw}; inverse: `forward`."""
 
-    def __init__(self, forward: Command, back, rewritten: dict):
+    def __init__(self, forward: Command, back: Command, rewritten: dict):
         self.forward, self.back, self.rewritten = forward, back, rewritten
         self.label = forward.label
 
     def apply(self, doc: Document) -> Command:
-        self.back(doc.workbook)
+        self.back.apply(doc)
         for command in _restore_formulas(self.rewritten):
             command.apply(doc)
         return self.forward
@@ -473,12 +500,22 @@ class MoveNameScope(Command):
 
 
 class AddSheet(Command):
+    """Insert `sheet` with its contents."""
+
     def __init__(self, sheet: Sheet, index: int, label: str = "Add Sheet"):
         self.sheet, self.index, self.label = sheet, index, label
+        self._added: Sheet | None = None
 
     def apply(self, doc: Document) -> Command:
         doc.workbook.insert_sheet(self.sheet, self.index)
+        # later commands of the same step may change it
+        self._added = self.sheet.copy()
         return RemoveSheet(self.sheet, self.label)
+
+    def effect(self) -> Command:
+        if self._added is None:
+            raise _not_applied(self)
+        return AddSheet(self._added, self.index, self.label)
 
 
 class RemoveSheet(Command):
@@ -567,21 +604,23 @@ class UndoStack(GObject.Object):
             self._base = self._undo.pop(0)[0]
         self._notify()
 
-    def undo(self, doc: Document) -> bool:
+    def undo(self, doc: Document) -> Command | None:
+        """Command applied, or None."""
         if not self._undo:
-            return False
+            return None
         sid, label, inverse = self._undo.pop()
         self._redo.append((sid, label, inverse.apply(doc)))
         self._notify()
-        return True
+        return inverse
 
-    def redo(self, doc: Document) -> bool:
+    def redo(self, doc: Document) -> Command | None:
+        """Command applied, or None."""
         if not self._redo:
-            return False
+            return None
         sid, label, command = self._redo.pop()
         self._undo.append((sid, label, command.apply(doc)))
         self._notify()
-        return True
+        return command
 
     def _notify(self) -> None:
         now = (self.can_undo, self.can_redo, self.modified)

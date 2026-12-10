@@ -21,6 +21,7 @@ LAYERS = {
     "L3 evaluation": ["evaluation"],
     "L4 rule features": ["features", "registry"],
     "L5 view, editing and persistence": ["presentation", "editing", "fileio"],
+    "L6 copies kept in step": ["sync"],  # uses editing and fileio
 }
 
 
