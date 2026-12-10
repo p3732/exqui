@@ -75,6 +75,9 @@ class Workbook:
                 return s
         return None
 
+    def sheet_by_id(self, sheet_id: str) -> Sheet | None:
+        return next((s for s in self.sheets if s.id == sheet_id), None)
+
     def unique_sheet_name(self, base: str = "Sheet") -> str:
         return unique_name(
             base, lambda name: self.sheet_by_name(name) is not None, len(self.sheets) + 1

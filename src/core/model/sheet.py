@@ -3,6 +3,7 @@
 
 """Sheet storage: sparse cells, styles and row/column sizes."""
 
+import uuid
 from bisect import bisect_left
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
@@ -247,9 +248,11 @@ class LineSizes:
 
 
 class Sheet:
-    """A worksheet; identity-hashed so it can be used in dict keys."""
+    """A worksheet; identity-hashed so it can be used in dict keys. `id`: stable
+    across renames and document copies."""
 
-    def __init__(self, name: str):
+    def __init__(self, name: str, sheet_id: str | None = None):
+        self.id = sheet_id or uuid.uuid4().hex
         self.name = name
         self.cells: dict[tuple[int, int], Cell] = {}
         self.cols = LineSizes(DEFAULT_COL_WIDTH, MAX_COLS)
