@@ -133,7 +133,7 @@ class GridEditMixin:
         if not self.allowed(Operation.EDIT, Range.cell(r, c)):
             return False
         try:
-            command = sheet_ops.cell_input(self.sheet, r, c, text, self.locale)
+            command = sheet_ops.cell_input(self.sheet, r, c, text, self.locale, self.wb)
         except ParseError as e:
             self.emit("message", _("Invalid formula: {error}").format(error=e))
             return False

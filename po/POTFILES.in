@@ -19,6 +19,7 @@ src/core/fileio/ods/charts.py
 src/core/fileio/ods/reader.py
 src/core/fileio/ods/writer.py
 src/core/fileio/xlsx_io.py
+src/core/formula/excel_compat.py
 src/core/formula/parser.py
 src/core/model/tables.py
 src/core/model/workbook.py

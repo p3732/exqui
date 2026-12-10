@@ -14,7 +14,7 @@ from ..base.address import MAX_COLS, MAX_ROWS, Axis, Range
 from ..base.values import format_general, is_number
 from ..features import filters, validation
 from ..features.linking import with_link_look
-from ..formula import ParseError, defaults, parse_formula, to_formula
+from ..formula import ParseError, defaults, excel_compat, parse_formula, to_formula
 from ..model import tables
 from ..model.borders import DIAGONALS, SIDES, style_key
 from ..model.filter_state import AutoFilter
@@ -301,14 +301,23 @@ def clear_style(sheet: Sheet, rng: Ranges) -> Command | None:
 
 
 def cell_input(
-    sheet: Sheet, r: int, c: int, text: str, loc: NumberLocale = CANONICAL
+    sheet: Sheet,
+    r: int,
+    c: int,
+    text: str,
+    loc: NumberLocale = CANONICAL,
+    wb=None,
 ) -> Command | None:
-    """ParseError for an invalid formula; fills in omitted optional arguments; None if
-    unchanged."""
+    """ParseError for a formula invalid or refused by Excel (chart sheets from wb);
+    fills in omitted optional arguments; None if unchanged."""
     style = sheet.style(r, c)
     raw, suggested = to_raw(text, style.number_format, loc)
     if is_formula_text(raw):
-        raw = to_formula(defaults.with_defaults(parse_formula(raw)))
+        sheets = wb.sheets if wb is not None else ()
+        charts = frozenset(s.name.casefold() for s in sheets if s.chart is not None)
+        node = parse_formula(raw)
+        excel_compat.check(node, charts)
+        raw = to_formula(defaults.with_defaults(node))
     if suggested and style.number_format == "General":
         style = style.with_(number_format=suggested)
     if raw == sheet.raw(r, c) and style == sheet.style(r, c):
