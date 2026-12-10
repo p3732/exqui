@@ -210,7 +210,10 @@ def _restore_rewrites(rewritten: dict, names_old: dict) -> list[Command]:
 
 def _restore_names(names_old: dict) -> list[Command]:
     """names_old: {(scope sheet or None, key): old DefinedName}."""
-    return [SetName(d.name, d.target, scope=scope) for (scope, _k), d in names_old.items()]
+    return [
+        SetName(d.name, d.target, scope=scope, hidden=d.hidden, comment=d.comment)
+        for (scope, _k), d in names_old.items()
+    ]
 
 
 class SetSheetAttr(Command):

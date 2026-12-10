@@ -13,6 +13,7 @@ from exqui.core.editing.commands import (
     AddSheet,
     Chain,
     Command,
+    InsertLines,
     MoveNameScope,
     MoveSheet,
     ReapplyFilters,
@@ -328,3 +329,12 @@ def test_sheet_copy_keeps_stored_state():
     assert copy.cells[(0, 0)] is not sheet.cells[(0, 0)]
     copy.rows.set_size(3, 99)
     assert sheet.rows.stored_size(3) != 99
+
+
+def test_undo_of_line_insert_keeps_hidden_names():
+    doc, sheet = make({"A5": "1"})
+    doc.execute(SetName("Hidden", ref_target("A5", "Sheet1"), hidden=True, comment="note"))
+    doc.execute(InsertLines(sheet, Axis.ROW, 1, 2))
+    doc.undo()
+    defined = doc.workbook.names["hidden"]
+    assert defined.hidden and defined.comment == "note"
