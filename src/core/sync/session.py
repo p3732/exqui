@@ -1,0 +1,97 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 The Exqui Contributors
+
+"""One order of changes for all copies of a document.
+
+Every change gets a key (Lamport clock, author); each copy applies all changes
+by key. A change arriving with a key below already applied ones is applied
+after undoing those, which are then applied again ("rebase"). A change that no
+longer applies (its sheet was removed, …) is skipped on every copy alike.
+
+Message: {"author": str, "lamport": int, "command": codec data}.
+"""
+
+import bisect
+import weakref
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from ..editing.commands import Command, Transaction
+from ..editing.document import Document
+from ..model.sheet import Sheet
+from . import codec
+
+
+@dataclass(slots=True)
+class _Change:
+    key: tuple[int, str]
+    data: dict
+    inverse: Command | None = None  # None: not applied here
+    undo_id: int | None = None  # own changes: undo history entry
+
+
+class Session:
+    """Sends the document's changes via `send` and applies received ones."""
+
+    def __init__(self, doc: Document, author: str, send: Callable[[dict], None]):
+        self.doc, self.author, self._send = doc, author, send
+        self.clock = 0
+        self._log: list[_Change] = []  # by key
+        self._keys: set[tuple[int, str]] = set()
+        self._sheets: weakref.WeakValueDictionary[str, Sheet] = weakref.WeakValueDictionary()
+        self._handler = doc.connect("applied", self._applied)
+
+    def close(self) -> None:
+        self.doc.disconnect(self._handler)
+
+    def _applied(self, doc: Document, command: Command) -> None:
+        self.clock += 1
+        undo_id, inverse = doc.history.latest()
+        change = _Change((self.clock, self.author), codec.encode(command), inverse, undo_id)
+        # as on other copies: an undo touching a sheet removed by others is skipped
+        self._undo(change)
+        self._apply(change)
+        doc.flush()
+        self._log.append(change)
+        self._keys.add(change.key)
+        self._send({"author": self.author, "lamport": self.clock, "command": change.data})
+
+    def receive(self, message: dict) -> None:
+        """Apply a change from any copy; repeated ones are ignored."""
+        try:
+            key = (int(message["lamport"]), str(message["author"]))
+            data = message["command"]
+        except (KeyError, TypeError, ValueError) as e:
+            raise codec.WireError(f"damaged message: {e}") from e
+        if key in self._keys:
+            return
+        self._keys.add(key)
+        self.clock = max(self.clock, key[0])
+        index = bisect.bisect(self._log, key, key=lambda c: c.key)
+        later = self._log[index:]
+        for change in reversed(later):
+            self._undo(change)
+        change = _Change(key, data)
+        self._log.insert(index, change)
+        for c in (change, *later):
+            self._apply(c)
+        self.doc.flush()
+
+    def _undo(self, change: _Change) -> None:
+        if change.inverse is not None:
+            self._remember_sheets()
+            change.inverse.apply(self.doc)
+
+    def _apply(self, change: _Change) -> None:
+        self._remember_sheets()
+        try:
+            command = codec.decode(change.data, self.doc.workbook, self._sheets)
+            change.inverse = command.apply(self.doc)
+        except ValueError, LookupError:
+            change.inverse = None
+        if change.undo_id is not None:
+            self.doc.history.replace(change.undo_id, change.inverse or Transaction([]))
+
+    def _remember_sheets(self) -> None:
+        for sheet in self.doc.workbook.sheets:
+            self._sheets[sheet.id] = sheet
