@@ -30,7 +30,10 @@ def test_match(formula, cells, expected):
 @pytest.mark.parametrize(("formula", "expected"), [
     ("=INDEX(A1:C1,3)", 30),  # one row: the number picks the column
     ("=INDEX(A1:C1,4)", REF),
-    ("=INDEX(A1:C1,1,0)", REF),
+    ("=SUM(INDEX(A1:C1,1,0))", 60),  # column 0: the whole row
+    ("=SUM(INDEX(A1:C2,0,2))", 20),  # row 0: the whole column
+    ("=SUM(INDEX({1,2;3,4},0,1))", 4),
+    ("=INDEX(A1:C1,1,-1)", REF),
     ("=ROW(B5)", 5),
     ("=COLUMN()", 26),  # Z99
     ("=XLOOKUP(10,A1:C1,A1:C1,,3)", VALUE),  # bad match mode
