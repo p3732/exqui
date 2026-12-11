@@ -88,6 +88,10 @@ def test_datedif_units(unit, expected):
     assert ev(f'=DATEDIF(DATE(2020,1,15),DATE(2021,3,10),"{unit}")') == expected
 
 
+def test_datedif_md_overflows_the_month_like_excel():
+    assert ev('=DATEDIF(DATE(2020,1,31),DATE(2024,3,1),"MD")') == -1
+
+
 def test_datedif_yd_before_the_anniversary():
     assert ev('=DATEDIF(DATE(2020,6,1),DATE(2021,3,1),"YD")') == 273
 
