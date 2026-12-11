@@ -16,7 +16,7 @@ from ...base.values import (
     to_number,
     to_text,
 )
-from ...formula.function_names import FunctionName
+from ...formula.function_names import SINGLE_VALUE_ARGS, FunctionName
 from ..evaluator import Context, Grid, MultiRange, scalar
 
 
@@ -54,7 +54,8 @@ def fn(
     volatile: bool = False,
 ):
     def register(impl):
-        FUNCTIONS[name] = Function(name, impl, min_args, max_args, lazy, volatile)
+        lift = SINGLE_VALUE_ARGS.get(name)
+        FUNCTIONS[name] = Function(name, impl, min_args, max_args, lazy, volatile, lift)
         return impl
 
     return register
