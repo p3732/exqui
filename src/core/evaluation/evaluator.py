@@ -275,6 +275,7 @@ def _arith(op: str, a: float, b: float) -> float:
 
 
 ARRAY_CELL_LIMIT = 1_000_000
+ARRAY_COMPUTE_LIMIT = 1 << 22
 
 
 def _binary_scalar(op: str, a, b):
