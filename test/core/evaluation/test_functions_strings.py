@@ -61,3 +61,15 @@ def test_textafter_not_found_is_na():
 )
 def test_omitted_arguments_take_their_defaults(formula, expected):
     assert ev(formula) == expected
+
+
+@pytest.mark.parametrize(
+    ("formula", "expected"),
+    [
+        ('=UPPER("straße")', "STRAßE"),
+        ('=UPPER("äöü")', "ÄÖÜ"),
+        ('=PROPER("ßtraße hallo")', "ßtraße Hallo"),
+    ],
+)
+def test_case_changes_letter_by_letter(formula, expected):
+    assert ev(formula) == expected
