@@ -26,7 +26,11 @@ def test_legacy_formulas_from_files():
         return to_formula(from_file(parse_formula(text), dynamic))
 
     assert legacy("=A1:A3*2") == "=@A1:A3*2"
-    assert legacy("=SUM(A1:A3)+B1") == "=SUM(A1:A3)+B1"  # function arguments unchanged
+    assert legacy("=SUM(A1:A3)+B1") == "=SUM(A1:A3)+B1"  # ranges -> unchanged
+    # single value intersect -> marked
+    assert legacy("=SUM(IF(A1:A3>2,1,0))") == "=SUM(IF(@A1:A3>2,1,0))"
+    assert legacy("=VLOOKUP(A1:A2,B1:C9,2,FALSE)") == "=VLOOKUP(@A1:A2,B1:C9,2,FALSE)"
+    assert legacy("=SUMPRODUCT((A1:A3>2)*1)") == "=SUMPRODUCT((A1:A3>2)*1)"
     assert legacy("=INDEX(A1:B3,2,0)") == "=@INDEX(A1:B3,2,0)"
     assert (
         legacy("=IF(A1,1,2)") == "=IF(A1,1,2)" and legacy("=IF(A1,B1:B3,0)") == "=@IF(A1,B1:B3,0)"

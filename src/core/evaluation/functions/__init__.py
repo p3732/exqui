@@ -46,33 +46,3 @@ __all__ = [
     "num",
     "text",
 ]
-
-
-def _mark_lifted() -> None:
-    """Single-value functions Excel 365 applies per element (=ABS(A1:A3) spills)."""
-    from dataclasses import replace
-
-    every = """ABS CEILING CEILING.MATH CHAR CLEAN CODE DATE DATEDIF DATEVALUE DAY DAYS
-        EDATE EOMONTH EXACT EXP FIND FLOOR FLOOR.MATH HOUR INT ISBLANK ISERROR ISEVEN
-        ISLOGICAL ISNA ISNUMBER ISODD ISTEXT LEFT LEN LN LOG10 LOWER MID MINUTE MOD
-        MONTH MROUND N NOT PMT POWER PROPER QUOTIENT REPT RIGHT ROUND ROUNDDOWN ROUNDUP
-        SEARCH SECOND SIGN SQRT SUBSTITUTE T TEXT TEXTAFTER TEXTBEFORE TIME TIMEVALUE
-        TRIM TRUNC UPPER VALUE WEEKDAY YEAR""".split()
-    positions = {
-        "VLOOKUP": (0,),
-        "HLOOKUP": (0,),
-        "MATCH": (0,),
-        "XLOOKUP": (0,),
-        "COUNTIF": (1,),
-        "SUMIF": (1,),
-        "AVERAGEIF": (1,),
-    }
-    for name in every:
-        positions[name] = "all"
-    for name, lift in positions.items():
-        spec = FUNCTIONS[name]
-        if not spec.lazy:  # lazy functions handle arrays themselves
-            FUNCTIONS[name] = replace(spec, lift=lift)
-
-
-_mark_lifted()
