@@ -21,7 +21,7 @@ def fake_xattr(monkeypatch, value=None, error=None):
             raise error
         return value
 
-    monkeypatch.setattr(os, "getxattr", getxattr)
+    monkeypatch.setattr(os, "getxattr", getxattr, raising=False)
     return calls
 
 
@@ -61,7 +61,7 @@ def test_host_path_without_xattr_keeps_the_path(monkeypatch, error):
 
 
 def test_host_path_without_xattr_support(monkeypatch):
-    monkeypatch.delattr(os, "getxattr")
+    monkeypatch.delattr(os, "getxattr", raising=False)
     assert host.host_path(PORTAL) == PORTAL
 
 

@@ -75,7 +75,11 @@ def test_group_chars(group, accepted):
 
 def test_short_date_strftime_uses_nl_langinfo(monkeypatch):
     monkeypatch.setattr(localization.sys, "platform", "linux")
-    monkeypatch.setattr(locale, "nl_langinfo", lambda item: {locale.D_FMT: "%d.%m.%y"}[item])
+    # Fake attributes that don't exist on Windows
+    d_fmt = object()
+    monkeypatch.setattr(locale, "D_FMT", d_fmt, raising=False)
+    fake = {d_fmt: "%d.%m.%y"}.__getitem__
+    monkeypatch.setattr(locale, "nl_langinfo", fake, raising=False)
     assert localization._short_date_strftime() == "%d.%m.%y"
 
 
