@@ -16,7 +16,12 @@ from ._registry import fn, integer, num, text
 
 
 def _date_of(ctx, v) -> dt.datetime:
-    serial = num(ctx, v)
+    try:
+        serial = num(ctx, v)
+    except FormulaError as e:
+        if e.error != VALUE:
+            raise
+        serial = _parsed_serial(ctx, v)  # "2024-03-05", "12:34:56"
     if serial < 0:
         raise FormulaError(NUM)
     return dates.from_serial(serial)

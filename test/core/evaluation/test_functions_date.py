@@ -27,6 +27,9 @@ def ev(formula, **cells):
     ("=MINUTE(TIME(1,2,3))", 2),
     ("=SECOND(TIME(1,2,3))", 3),
     ("=HOUR(DATE(2026,1,1)+TIME(13,30,0))", 13),
+    ('=SECOND("12:34:56")', 56),  # date and time text, as in Excel
+    ('=YEAR("2024-03-05")', 2024),
+    ('=DAY("x")', VALUE),
 ])  # fmt: skip
 def test_date_and_time_parts(formula, expected):
     got = ev(formula)
