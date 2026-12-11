@@ -416,3 +416,11 @@ def test_parse_value(kind, text, canonical):
 def test_parse_value_errors(kind, text):
     with pytest.raises(ValueError):
         validation.parse_value(kind, text, EN)
+
+
+@pytest.mark.parametrize(
+    ("value", "ok"),
+    [("Banana", True), (" Banana ", True), ("BANANA", True), ("Ban ana", False), ("x", False)],
+)
+def test_list_ignores_case_and_outer_spaces(value, ok):  # as in Excel
+    assert check(rule("list", values=('"Apple,Banana"',)), value) is ok

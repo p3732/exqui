@@ -202,6 +202,15 @@ def list_items(wb, sheet, rule: ValidationRule, r: int, c: int) -> list[Item]:
     return items
 
 
+def list_match(wb, sheet, rule: ValidationRule, r: int, c: int, value) -> Item | None:
+    if isinstance(value, str):
+        value = value.strip(" ")
+    return next(
+        (item for item in list_items(wb, sheet, rule, r, c) if same_value(value, item.value)),
+        None,
+    )
+
+
 def same_value(a, b) -> bool:
     if isinstance(a, str) and not isinstance(b, str):
         a = _typed_value(a)
@@ -262,7 +271,7 @@ def check(wb, sheet, rule: ValidationRule, r: int, c: int, value) -> bool:
                 result = _evaluate_at(wb, sheet, rule, 0, r, c)
             return not isinstance(result, CellError) and to_bool(result)
         if rule.kind == "list":
-            return any(same_value(value, item.value) for item in list_items(wb, sheet, rule, r, c))
+            return list_match(wb, sheet, rule, r, c, value) is not None
         if rule.kind == "length":
             x = float(len(to_text(value)))
         elif is_number(value):
