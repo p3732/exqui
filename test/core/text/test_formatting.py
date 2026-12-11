@@ -3,6 +3,7 @@
 
 """Cell types of number formats."""
 
+import pytest
 from exqui.core.text.formatting import (
     CELL_TYPE_SAMPLES,
     CELL_TYPES,
@@ -76,3 +77,18 @@ def test_change_decimals():
     assert change_decimals("General", 1, 7) == "0.0"
     assert change_decimals("General", -1, "text") == "0"
     assert change_decimals("0." + "0" * 15, 1).count("0") == 16
+
+
+@pytest.mark.parametrize(
+    ("x", "fmt", "shown"),
+    [
+        (5, "000", "005"),
+        (-5, "000", "-005"),
+        (5.5, "000.0", "005.5"),
+        (7, "#,000,000", "000,007"),
+        (1234, "000", "1234"),
+        (5, "?00", " 05"),
+    ],
+)
+def test_zero_placeholders_pad(x, fmt, shown):
+    assert format_value(x, fmt) == shown
