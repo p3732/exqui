@@ -11,6 +11,7 @@ ANCHORARRAY(A1) and SINGLE(x).
 
 from dataclasses import replace
 
+from .function_names import SINGLE_VALUE_ARGS
 from .nodes import (
     Area,
     Binary,
@@ -24,7 +25,6 @@ from .nodes import (
     Unary,
     Union,
     transform,
-    walk,
 )
 
 # functions whose result can be a range or array
@@ -67,15 +67,16 @@ def _maybe_multi_cell(node) -> bool:
 
 
 def _intersect(node):
-    """'@' where legacy Excel expects one value: the formula root and operator operands
-    outside function arguments."""
+    """'@' where legacy Excel expects one value: the formula root, operator operands
+    outside function arguments and arguments that take one value."""
     if isinstance(node, Single):
         return node
     if _maybe_multi_cell(node):
         return Single(node)
     if isinstance(node, Call):
+        node = _arguments(node)
         if node.name in _REFERENCE_RESULTS or (
-            node.name in _PASS_THROUGH and any(_maybe_multi_cell(n) for n in walk(node))
+            node.name in _PASS_THROUGH and _has_multi_cell(node)
         ):
             return Single(node)
         return node
@@ -86,3 +87,46 @@ def _intersect(node):
     if isinstance(node, Paren):
         return replace(node, expr=_intersect(node.expr))
     return node
+
+
+def _arguments(call: Call) -> Call:
+    single = SINGLE_VALUE_ARGS.get(call.name, ())
+    args = tuple(
+        _intersect(a) if single == "all" or i in single else _in_argument(a)
+        for i, a in enumerate(call.args)
+    )
+    return replace(call, args=args)
+
+
+def _in_argument(node):
+    """Inside an argument taking ranges: only nested calls' single-value arguments."""
+    if isinstance(node, Call):
+        return _arguments(node)
+    if isinstance(node, Binary):
+        return replace(node, left=_in_argument(node.left), right=_in_argument(node.right))
+    if isinstance(node, Unary):
+        return replace(node, operand=_in_argument(node.operand))
+    if isinstance(node, Paren):
+        return replace(node, expr=_in_argument(node.expr))
+    return node
+
+
+def _has_multi_cell(node) -> bool:
+    """A possibly multi-cell part not already under '@'."""
+    if isinstance(node, Single):
+        return False
+    if _maybe_multi_cell(node):
+        return True
+    return any(_has_multi_cell(n) for n in _children(node))
+
+
+def _children(node) -> tuple:
+    if isinstance(node, Binary):
+        return (node.left, node.right)
+    if isinstance(node, Unary):
+        return (node.operand,)
+    if isinstance(node, Paren):
+        return (node.expr,)
+    if isinstance(node, Call):
+        return node.args
+    return ()

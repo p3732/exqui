@@ -201,11 +201,12 @@ def formulas():
     ws.set_column(0, 0, 34)
     ws.set_column(1, 1, 22)
     ws.write_row(0, 0, ["What", "Formula", "Result"], bold)
+    # optional 4th param: dynamic array formula
     rows = [
         ("Sum across sheets (3D)", "=SUM(Jan:Mar!B2:B3)", 3480),
         ("Array constant", "=SUM({1,2;3,4})", 10),
         ("Array arithmetic", '=SUMPRODUCT((Jan!A2:A3="Food")*Jan!B2:B3)', 250),
-        ("IF inside SUM", "=SUM(IF(Jan!B2:B3>300,Jan!B2:B3))", 900),
+        ("IF inside SUM", "=SUM(IF(Jan!B2:B3>300,Jan!B2:B3))", 900, True),
         ("XLOOKUP (_xlfn.)", '=XLOOKUP("Food",Jan!A2:A3,Jan!B2:B3)', 250),
         ("IFS", '=IFS(Jan!B2>1000,"high",Jan!B2>500,"mid",TRUE,"low")', "mid"),
         ("TEXTJOIN", '=TEXTJOIN(", ",TRUE,Jan!A2:A3)', "Rent, Food"),
@@ -219,10 +220,13 @@ def formulas():
         # y = 900, 250 at x = 1, 2: the line gives -400 at x = 3
         ("Unsupported: FORECAST.LINEAR", "=FORECAST.LINEAR(3,Jan!B2:B3,{1;2})", -400),
     ]
-    for r, (what, formula, result) in enumerate(rows, 1):
+    for r, (what, formula, result, *dynamic) in enumerate(rows, 1):
         ws.write_string(r, 0, what)
         ws.write_string(r, 1, formula)
-        ws.write_formula(r, 2, formula, None, result)
+        if dynamic:
+            ws.write_dynamic_array_formula(r, 2, r, 2, formula, None, result)
+        else:
+            ws.write_formula(r, 2, formula, None, result)
     # Excel table: calculated column, totals row, structured references
     ts = book.add_worksheet("Table")
     ts.add_table(

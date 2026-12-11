@@ -2244,6 +2244,11 @@ def _format_props(style: Style) -> dict:
     return props
 
 
+def _would_intersect(tree) -> bool:
+    """A legacy (non-dynamic array) formula would gain an '@'."""
+    return legacy.from_file(legacy.to_legacy(tree), False) != tree
+
+
 def _excel_formula(cell, dynamic: bool) -> str:
     """Excel form: _xlpm. params (XlsxWriter adds _xlfn.), full structured refs, A1#, @ and
     trim references as functions; '@' implied in non-dynamic formulas."""
@@ -2593,7 +2598,11 @@ class _SheetWriter:
             for rr, cc, ghost in self.sheet.iter_range(spill.area) if spill else ():
                 if (rr, cc) != (r, c):
                     self.value(rr, cc, ghost.value, self.fmt(self.style(ghost.style, rr, cc)))
-        elif spill is not None or (r, c) in self.sheet.blocked_spills:
+        elif (
+            spill is not None
+            or (r, c) in self.sheet.blocked_spills
+            or (cell.formula is not None and _would_intersect(cell.formula))
+        ):
             area = spill.area if spill is not None else Range.cell(r, c)
             ws.write_dynamic_array_formula(
                 r,
