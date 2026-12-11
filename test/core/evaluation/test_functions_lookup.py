@@ -4,7 +4,7 @@
 """Lookup and reference functions."""
 
 import pytest
-from exqui.core.base.values import NA, REF, VALUE
+from exqui.core.base.values import DIV0, NA, REF, VALUE
 from helpers import make, val
 
 
@@ -87,3 +87,18 @@ def test_r1c1(formula, expected):
 )
 def test_table_lookup_errors(formula, expected):
     assert ev(formula, A1="1", B1="2", A2="3", B2="4") == expected
+
+
+@pytest.mark.parametrize(
+    ("formula", "expected"),
+    [
+        ("=ROWS(5)", 1),
+        ("=COLUMNS(5)", 1),
+        ('=ROWS("a")', 1),
+        ("=ROWS({1;2;3})", 3),
+        ("=COLUMNS(A1:C2)", 3),
+        ("=ROWS(1/0)", DIV0),
+    ],
+)
+def test_rows_and_columns(formula, expected):
+    assert ev(formula) == expected

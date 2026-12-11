@@ -9,7 +9,7 @@ from ...formula import r1c1
 from ...formula.criteria import wildcard_regex
 from ...formula.function_names import FunctionName as F
 from ...formula.nodes import Area, Name, Ref
-from ..evaluator import ArrayValue, RangeValue, evaluate_node, scalar, trimmed_range
+from ..evaluator import ArrayValue, Grid, RangeValue, evaluate_node, scalar, trimmed_range
 from ._registry import boolean, fn, integer, range_arg, text, value
 
 
@@ -117,12 +117,19 @@ def _column(ctx, ref=None):
 
 @fn(F.ROWS, 1, 1)
 def _rows(ctx, ref):
-    return float(range_arg(ref).rows)
+    return float(_shape(ctx, ref)[0])
 
 
 @fn(F.COLUMNS, 1, 1)
 def _columns(ctx, ref):
-    return float(range_arg(ref).cols)
+    return float(_shape(ctx, ref)[1])
+
+
+def _shape(ctx, v) -> tuple[int, int]:
+    if isinstance(v, Grid):
+        return v.rows, v.cols
+    value(ctx, v)  # errors stay errors
+    return 1, 1
 
 
 def _next_value(values: list, order, key, mode: int) -> int | None:
