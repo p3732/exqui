@@ -154,9 +154,11 @@ def test_bounds_that_are_no_numbers_reject_everything(bound):
     assert not check(rule("decimal", ">", (bound,)), 5)
 
 
-def test_empty_bound_cell_counts_as_zero():
-    assert check(rule("decimal", ">", ("B1",)), 5)
-    assert not check(rule("decimal", "<", ("B1",)), 5)
+def test_empty_bound_cell_accepts_anything():  # as in Excel
+    assert check(rule("decimal", ">", ("B1",)), -1)
+    assert check(rule("whole", "between", ("B1", "10")), -1)
+    assert check(rule("whole", "between", ("B1", "10")), 11)
+    assert not check(rule("whole", "between", ("B1", "10")), 1.5)  # still whole numbers
 
 
 def test_missing_bound_rejects():
