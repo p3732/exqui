@@ -308,8 +308,8 @@ def cell_input(
     loc: NumberLocale = CANONICAL,
     wb=None,
 ) -> Command | None:
-    """ParseError for a formula invalid or refused by Excel (chart sheets from wb);
-    fills in omitted optional arguments; None if unchanged."""
+    """ParseError for a formula invalid or refused by Excel. Fill in omitted
+    optional arguments and match to validation spelling; None if unchanged."""
     style = sheet.style(r, c)
     raw, suggested = to_raw(text, style.number_format, loc)
     if is_formula_text(raw):
@@ -318,6 +318,8 @@ def cell_input(
         node = parse_formula(raw)
         excel_compat.check(node, charts)
         raw = to_formula(defaults.with_defaults(node))
+    elif wb is not None:
+        raw = validation.list_spelling(wb, sheet, r, c, raw, style.number_format)
     if suggested and style.number_format == "General":
         style = style.with_(number_format=suggested)
     if raw == sheet.raw(r, c) and style == sheet.style(r, c):

@@ -211,6 +211,18 @@ def list_match(wb, sheet, rule: ValidationRule, r: int, c: int, value) -> Item |
     )
 
 
+def list_spelling(wb, sheet, r: int, c: int, raw: str, number_format: str = GENERAL) -> str:
+    """For list rules, use the spelling defined by the rule."""
+    rule = rule_at(sheet, r, c)
+    if rule is None or rule.kind != "list":
+        return raw
+    parsed = parse_input(raw, number_format)
+    if parsed.kind == "formula":
+        return raw
+    item = list_match(wb, sheet, rule, r, c, parsed.value)
+    return raw if item is None else item.raw
+
+
 def same_value(a, b) -> bool:
     if isinstance(a, str) and not isinstance(b, str):
         a = _typed_value(a)
