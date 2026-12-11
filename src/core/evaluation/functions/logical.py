@@ -140,11 +140,9 @@ def _switch(ctx, expr, *args):
     pairs, default = (args[:-1], args[-1]) if len(args) % 2 else (args, None)
     for k in range(0, len(pairs), 2):
         candidate = scalar(evaluate_node(pairs[k], ctx), ctx)
-        if (
-            not isinstance(candidate, CellError)
-            and type_rank(candidate) == type_rank(value)
-            and compare(candidate, value) == 0
-        ):
+        if isinstance(candidate, CellError):
+            raise FormulaError(candidate)
+        if type_rank(candidate) == type_rank(value) and compare(candidate, value) == 0:
             return evaluate_node(pairs[k + 1], ctx)
     if default is None:
         raise FormulaError(NA)
