@@ -58,14 +58,16 @@ def _table_lookup(ctx, key, table, index, approx, vertical: bool):
     table = range_arg(table)
     k = value(ctx, key)
     n = integer(ctx, index)
-    if n < 1 or n > (table.cols if vertical else table.rows):
-        raise FormulaError(VALUE if n < 1 else REF)
+    if n < 1:
+        raise FormulaError(VALUE)
     rows, cols = table.used_shape()
     if vertical:
         first = [table.get(i, 0) for i in range(rows)]
     else:
         first = [table.get(0, j) for j in range(cols)]
     i = _lookup_index(first, k, 1 if boolean(ctx, approx) else 0)
+    if n > (table.cols if vertical else table.rows):
+        raise FormulaError(REF)
     return table.get(i, n - 1) if vertical else table.get(n - 1, i)
 
 

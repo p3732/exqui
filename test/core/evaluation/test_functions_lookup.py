@@ -74,3 +74,16 @@ def test_reference_functions(formula, expected):
 ])  # fmt: skip
 def test_r1c1(formula, expected):
     assert ev(formula, A1="10", B1="20", C1="30") == expected
+
+
+@pytest.mark.parametrize(
+    ("formula", "expected"),
+    [
+        ("=VLOOKUP(9,A1:B2,3,FALSE)", NA),  # not found comes before the column check
+        ("=VLOOKUP(1,A1:B2,3,FALSE)", REF),
+        ("=HLOOKUP(9,A1:B2,3,FALSE)", NA),
+        ("=VLOOKUP(1,A1:B2,0,FALSE)", VALUE),
+    ],
+)
+def test_table_lookup_errors(formula, expected):
+    assert ev(formula, A1="1", B1="2", A2="3", B2="4") == expected
