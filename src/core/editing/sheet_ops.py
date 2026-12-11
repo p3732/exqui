@@ -441,11 +441,11 @@ def autofill(
     cell refs."""
     columns = tables.column_map(wb) if wb is not None else None
     contents = fill(sheet, source, target, series, columns)
-    # merges, notes, links and validation repeat like copies of the source
+    # merges, links and validation repeat like copies of the source; notes don't
     parts = Parts.of(sheet)
     extras = Extras.of(sheet, source)
     for drow, dcol, area in fill_tiles(source, target):
-        paste_parts(parts, extras, drow, dcol, area)
+        paste_parts(parts, extras, drow, dcol, area, notes=False)
     commands = parts.commands(sheet)
     if not contents and not commands:
         return None
