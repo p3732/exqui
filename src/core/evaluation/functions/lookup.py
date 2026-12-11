@@ -96,9 +96,20 @@ def _index(ctx, rng, row, col=None):
     c = integer(ctx, col) if col is not None else 1
     if col is None and rng.rows == 1:  # INDEX(A1:E1, 3) indexes the row
         r, c = 1, r
-    if not (1 <= r <= rng.rows and 1 <= c <= rng.cols):
+    if not (0 <= r <= rng.rows and 0 <= c <= rng.cols):
         raise FormulaError(REF)
-    return rng.get(r - 1, c - 1)
+    if r and c:
+        return rng.get(r - 1, c - 1)
+    # 0 refers to the whole column/row
+    top, bottom = (0, rng.rows - 1) if r == 0 else (r - 1, r - 1)
+    left, right = (0, rng.cols - 1) if c == 0 else (c - 1, c - 1)
+    if isinstance(rng, RangeValue):
+        base = rng.range
+        part = Range(base.top + top, base.left + left, base.top + bottom, base.left + right)
+        return RangeValue(rng.sheet, part)
+    return ArrayValue(
+        [[rng.get(i, j) for j in range(left, right + 1)] for i in range(top, bottom + 1)]
+    )
 
 
 @fn(F.ROW, 0, 1)
