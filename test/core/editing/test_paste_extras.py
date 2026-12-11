@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 The Exqui Contributors
 
-"""Copy + paste and autofill carry merges, notes, links and data validation."""
+"""Copy + paste carries merges, notes, links and data validation; autofill skips notes."""
 
 from exqui.core.base.address import Range
 from exqui.core.editing import sheet_ops
@@ -44,13 +44,13 @@ def test_paste_carries_merges_notes_links_validation():
     assert sheet.merges == [R("A1:B1"), R("D6:E6")] and (5, 4) in sheet.notes
 
 
-def test_autofill_repeats_them():
+def test_autofill_repeats_them_but_notes():
     wb, sheet = decorated()
     command = sheet_ops.autofill(sheet, R("A1:B2"), R("A1:B7"))
     wb.execute(command)
     # copies of the 2-row source at rows 3–4 and 5–6; row 7 gets the first row's merge only partly
     assert sheet.merges == [R("A1:B1"), R("A3:B3"), R("A5:B5"), R("A7:B7")]
-    assert set(sheet.notes) == {(1, 0), (3, 0), (5, 0)}
+    assert set(sheet.notes) == {(1, 0)}  # notes stay where they are
     assert set(sheet.links) == {(1, 1), (3, 1), (5, 1)}
     rules = {(r.ranges, r.values) for r in sheet.validation}
     assert ((R("B4:B4"),), ("A4>0",)) in rules and ((R("B6:B6"),), ("A6>0",)) in rules
