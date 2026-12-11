@@ -7,7 +7,7 @@ from ...base.address import MAX_COLS, MAX_ROWS
 from ...base.values import CALC, NA, NUM, VALUE, FormulaError
 from ...formula.function_names import FunctionName as F
 from ...formula.nodes import Name, Optional
-from ..evaluator import ARRAY_CELL_LIMIT, ArrayValue, Lambda, is_multi, scalar
+from ..evaluator import ARRAY_CELL_LIMIT, ArrayValue, Grid, Lambda, is_multi, scalar
 from ._registry import fn, integer
 from .arrays import matrix
 
@@ -65,6 +65,8 @@ def _element(ctx, f: Lambda, args: list):
 @fn(F.MAP, 2, None)
 def _map(ctx, *args):
     f = _function(args[-1])
+    if not all(isinstance(a, Grid) for a in args[:-1]):
+        raise FormulaError(VALUE)
     arrays = [matrix(ctx, a) for a in args[:-1]]
     rows = max(len(m) for m in arrays)
     cols = max(len(m[0]) for m in arrays)
