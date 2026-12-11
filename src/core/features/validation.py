@@ -213,6 +213,13 @@ def same_value(a, b) -> bool:
         return False
 
 
+def _blank_bound(wb, sheet, rule: ValidationRule, index: int, r: int, c: int) -> bool:
+    v = _evaluate_at(wb, sheet, rule, index, r, c, scalar_only=False)
+    if isinstance(v, RangeValue) and v.rows == v.cols == 1:
+        v = v.get(0, 0)
+    return v is None
+
+
 def _meets_bounds(operator: str, x: float, bounds: list[float]) -> bool:
     if operator in ("between", "notBetween"):
         lo, hi = min(bounds), max(bounds)
@@ -268,6 +275,8 @@ def check(wb, sheet, rule: ValidationRule, r: int, c: int, value) -> bool:
             return False
         bounds = []
         for i in range(bound_count(rule)):
+            if _blank_bound(wb, sheet, rule, i, r, c):
+                return True
             b = _evaluate_at(wb, sheet, rule, i, r, c)
             if isinstance(b, bool) or not is_number(b):
                 return False
