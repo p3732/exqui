@@ -29,6 +29,7 @@ def ev(formula, **cells):
     ("=LN(EXP(2))", 2), ("=LN(0)", NUM), ("=LN(-1)", NUM),
     ("=LOG10(1000)", 3), ("=LOG10(0)", NUM),
     ("=PI()", math.pi),
+    ("=POWER(2,3)", 8), ("=POWER(0,0)", 1), ("=0^-1", DIV0),
     ("=QUOTIENT(7,2)", 3), ("=QUOTIENT(-7,2)", -3), ("=QUOTIENT(1,0)", DIV0),
 ])  # fmt: skip
 def test_scalar_math(formula, expected):
