@@ -167,7 +167,9 @@ def _text(ctx, value, fmt):
 
 def _text_split_at(ctx, value, delimiter, instance, match_mode, match_end, if_not_found, before):
     t, d = text(ctx, value), text(ctx, delimiter)
-    n = integer(ctx, instance)
+    n = integer(ctx, instance) if instance is not None else 1
+    match_mode = 0.0 if match_mode is None else match_mode
+    match_end = 0.0 if match_end is None else match_end
     if n == 0 or not d:
         raise FormulaError(VALUE)
     hay, needle = (t.lower(), d.lower()) if integer(ctx, match_mode) == 1 else (t, d)
