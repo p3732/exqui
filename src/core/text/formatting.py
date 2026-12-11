@@ -270,6 +270,11 @@ def _format_date(x: float, fmt: str) -> str:
     return "".join(out)
 
 
+def _grouped(digits: str) -> str:
+    head = len(digits) % 3 or 3
+    return ",".join([digits[:head]] + [digits[i : i + 3] for i in range(head, len(digits), 3)])
+
+
 def _format_numeric(x: float, fmt: str, loc: NumberLocale) -> str:
     m = _NUM_PART_RE.match(fmt)
     if m is None:  # no digit placeholders: only literal text
@@ -305,6 +310,10 @@ def _format_numeric(x: float, fmt: str, loc: NumberLocale) -> str:
     q_int = int_part.count("?")
     if min_int == 0 and head == "0":
         head = ""
+    plain = head.replace(",", "")
+    if len(plain) < min_int:  # '0' padding: 5 in "000" is 005
+        plain = plain.rjust(min_int, "0")
+        head = _grouped(plain) if group else plain
     pad = min_int + q_int - max(len(head.replace(",", "")), min_int)
     if q_int and pad > 0:
         head = " " * min(pad, q_int) + head
