@@ -71,19 +71,28 @@ def _mid(ctx, s, start, n):
     return text(ctx, s)[a - 1 : a - 1 + k]
 
 
+def _per_char(t: str, change) -> str:
+    """Change case letter by letter: ß stays ß instead of becoming SS."""
+    return "".join(c2 if len(c2 := change(c)) == 1 else c for c in t)
+
+
 @fn(F.UPPER, 1, 1)
 def _upper(ctx, s):
-    return text(ctx, s).upper()
+    return _per_char(text(ctx, s), str.upper)
 
 
 @fn(F.LOWER, 1, 1)
 def _lower(ctx, s):
-    return text(ctx, s).lower()
+    return _per_char(text(ctx, s), str.lower)
 
 
 @fn(F.PROPER, 1, 1)
 def _proper(ctx, s):
-    return re.sub(r"[^\W\d_]+", lambda m: m.group().capitalize(), text(ctx, s).lower())
+    def word(m):
+        w = m.group()
+        return _per_char(w[0], str.upper) + w[1:]
+
+    return re.sub(r"[^\W\d_]+", word, _per_char(text(ctx, s), str.lower))
 
 
 @fn(F.TRIM, 1, 1)
