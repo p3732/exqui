@@ -27,6 +27,7 @@ def test_lambda_functions(formula, expected):
     assert ev(formula) == expected
 
 
-def test_map_repeats_a_single_value():
-    _doc, sheet = make({"H1": "=MAP({1,2},5,LAMBDA(a,b,a+b))"})
-    assert [val(sheet, "H1"), val(sheet, "I1")] == [6, 7]
+def test_map_refuses_a_single_value():
+    assert ev("=MAP({1,2},5,LAMBDA(a,b,a+b))") == VALUE
+    _doc, sheet = make({"A1": "5", "H1": "=MAP({1,2},A1,LAMBDA(a,b,a+b))"})
+    assert [val(sheet, "H1"), val(sheet, "I1")] == [6, 7]  # a one-cell range repeats
