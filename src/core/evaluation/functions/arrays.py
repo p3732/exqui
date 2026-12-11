@@ -21,7 +21,7 @@ from ...base.values import (
     to_number,
 )
 from ...formula.function_names import FunctionName as F
-from ..evaluator import ARRAY_CELL_LIMIT, ArrayValue, Grid, as_matrix, scalar
+from ..evaluator import ARRAY_COMPUTE_LIMIT, ArrayValue, Grid, as_matrix, scalar
 from ._registry import fn, integer, text, value
 
 
@@ -60,7 +60,9 @@ def _sequence(ctx, rows, cols=None, start=None, step=None):
         raise FormulaError(VALUE)
     if n == 0 or m == 0:
         raise FormulaError(CALC)
-    if n > MAX_ROWS or m > MAX_COLS or n * m > ARRAY_CELL_LIMIT:
+    if n > MAX_ROWS or m > MAX_COLS:
+        raise FormulaError(VALUE)
+    if n * m > ARRAY_COMPUTE_LIMIT:
         raise FormulaError(NUM)
     first = 1.0 if start is None else to_number(value(ctx, start))
     inc = 1.0 if step is None else to_number(value(ctx, step))
@@ -255,7 +257,7 @@ def _stack(ctx, arrays, vertical: bool) -> ArrayValue:
     width = max(len(p[0]) for p in parts)
     out = [row + [NA] * (width - len(row)) for p in parts for row in p]
     rows, cols = (len(out), width) if vertical else (width, len(out))
-    if rows > MAX_ROWS or cols > MAX_COLS:
+    if rows > MAX_ROWS or rows * cols > ARRAY_COMPUTE_LIMIT:
         raise FormulaError(NUM)
     return ArrayValue(out if vertical else _transpose(out))
 

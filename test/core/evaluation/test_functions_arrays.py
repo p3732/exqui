@@ -26,8 +26,9 @@ GRID = {"A1": "1", "B1": "2", "C1": "3", "A2": "4", "B2": "5", "C2": "6", "D1": 
 @pytest.mark.parametrize(("formula", "expected"), [
     ("=SEQUENCE(-1)", VALUE),
     ("=SEQUENCE(1,0)", CALC),
-    ("=SEQUENCE(1048577)", NUM),  # more rows than the sheet
-    ("=SEQUENCE(1000,1001)", NUM),  # over the array cell limit
+    ("=SEQUENCE(1048577)", VALUE),  # more rows than the sheet
+    ("=ROWS(SEQUENCE(1000,1001))", 1000),  # larger only matters when spilling
+    ("=SEQUENCE(2049,2049)", NUM),  # over Exqui's result cell limit
     ("=FILTER(A1:A3,{TRUE,FALSE})", VALUE),  # include fits neither way
     ("=FILTER(A1:A2,D1:D2)", DIV0),  # error in include
     ("=FILTER(A1:C1,{FALSE,FALSE,FALSE})", CALC),
@@ -42,7 +43,7 @@ GRID = {"A1": "1", "B1": "2", "C1": "3", "A2": "4", "B2": "5", "C2": "6", "D1": 
     ('=TEXTSPLIT("abc","")', VALUE),
     ('=TEXTSPLIT("abc",)', VALUE),  # no delimiter at all
     ("=VSTACK(SEQUENCE(1000000),SEQUENCE(48577))", NUM),  # more rows than the sheet
-    ("=HSTACK(SEQUENCE(1,16384),1)", NUM),  # more columns than the sheet
+    ("=COLUMNS(HSTACK(SEQUENCE(1,16384),1))", 16385),  # more columns than the sheet
     ("=ROWS(HSTACK(SEQUENCE(20000),1))", 20000),  # taller than the column limit
 ])  # fmt: skip
 def test_errors(formula, expected):
