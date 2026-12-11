@@ -49,3 +49,15 @@ def test_value_and_text(formula, expected):
 
 def test_textafter_not_found_is_na():
     assert ev('=TEXTAFTER("abc","-")') == NA
+
+
+@pytest.mark.parametrize(
+    ("formula", "expected"),
+    [
+        ('=TEXTAFTER("a-b-c","x",,,,"none")', "none"),
+        ('=TEXTAFTER("a-b-c","-",,,,"none")', "b-c"),
+        ('=TEXTBEFORE("a-b-c","-",,1)', "a"),
+    ],
+)
+def test_omitted_arguments_take_their_defaults(formula, expected):
+    assert ev(formula) == expected
