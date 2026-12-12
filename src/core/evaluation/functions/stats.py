@@ -19,7 +19,7 @@ from ...base.values import (
 )
 from ...formula.function_names import FunctionName as F
 from ...formula.nodes import Call, walk
-from ..evaluator import Grid, RangeValue
+from ..evaluator import Grid, RangeValue, evaluate_node
 from ._registry import (
     alias,
     expand,
@@ -66,18 +66,27 @@ def _stdev(ctx, *args):
     return statistics.stdev(nums)
 
 
-@fn(F.COUNT, 1)
-def _count(ctx, *args):
+def _count_argument(a) -> int:
+    if isinstance(a, Grid):
+        return sum(1 for v in a.values() if is_number(v))
+    if is_number(a) or isinstance(a, bool):
+        return 1
+    if isinstance(a, str):
+        to_number(a) # needed for exception raising
+        return 1
+    return 0
+
+
+@fn(F.COUNT, 1, lazy=True)
+def _count(ctx, *nodes):
     n = 0
-    for a in expand(args):
-        if isinstance(a, Grid):
-            n += sum(1 for v in a.values() if is_number(v))
-        elif is_number(a) or isinstance(a, bool):
-            n += 1
-        elif isinstance(a, str):
-            with suppress(FormulaError):
-                to_number(a)
-                n += 1
+    outer, ctx.array = ctx.array, True
+    try:
+        for node in nodes:
+            with suppress(FormulaError):  # errors are not counted
+                n += sum(_count_argument(a) for a in expand([evaluate_node(node, ctx)]))
+    finally:
+        ctx.array = outer
     return float(n)
 
 
