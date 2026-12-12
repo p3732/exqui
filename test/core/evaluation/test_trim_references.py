@@ -5,7 +5,7 @@
 
 import pytest
 from exqui.core.base.address import Axis, Range
-from exqui.core.base.values import VALUE
+from exqui.core.base.values import REF, VALUE
 from exqui.core.editing.commands import InsertLines
 from exqui.core.formula import parse_formula, to_formula
 from exqui.core.formula.nodes import Area
@@ -64,7 +64,7 @@ def test_cell_ranges_trim_rows_and_columns():
 def test_formulas_giving_empty_text_count_and_blank_ranges_shrink():
     _wb, sheet = make({"A1": "1", "A4": '=""', "B1": "=ROWS(A1:.A9)", "C1": "=SUM(D1:.D9)"})
     assert val(sheet, "B1") == 4  # a formula giving "" is not blank
-    assert val(sheet, "C1") == 0  # empty: first cell (assumed, see todo.md)
+    assert val(sheet, "C1") == REF  # nothing left
 
 
 def test_trimrange():
