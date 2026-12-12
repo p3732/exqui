@@ -383,25 +383,21 @@ def trimmed_range(sheet: Sheet, rng: Range, rows: int = 3, cols: int = 3) -> Ran
 
 
 def _reference(node, ctx: Context):
-    """Sheet1:Sheet3!A1 gives a MultiRange; A:.A only each sheet's used part, #REF! if
-    there is none."""
+    """Sheet1:Sheet3!A1 gives a MultiRange; A:.A only the used part, #REF! if there is
+    none."""
     rng = Range.cell(node.row, node.col) if isinstance(node, Ref) else node.range
     trim = node.trim if isinstance(node, Area) else 0
-
-    def used(sheet: Sheet) -> RangeValue | None:
-        part = sheet.trimmed(rng, trim, trim) if trim else rng
-        return None if part is None else RangeValue(sheet, part)
-
-    if node.sheet_end is None:
-        value = used(ctx.resolve_sheet(node.sheet, node.book))
-        if value is None:
+    if node.sheet_end is not None:
+        if trim:
+            raise FormulaError(VALUE)
+        sheets = ctx.resolve_sheets(node.sheet, node.sheet_end)
+        return MultiRange([RangeValue(sheet, rng) for sheet in sheets])
+    sheet = ctx.resolve_sheet(node.sheet, node.book)
+    if trim:
+        rng = sheet.trimmed(rng, trim, trim)
+        if rng is None:
             raise FormulaError(REF)
-        return value
-    sheets = ctx.resolve_sheets(node.sheet, node.sheet_end)
-    parts = [part for sheet in sheets if (part := used(sheet)) is not None]
-    if trim and not parts:
-        raise FormulaError(REF)
-    return MultiRange(parts)
+    return RangeValue(sheet, rng)
 
 
 def _array(node, ctx: Context):

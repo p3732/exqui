@@ -18,7 +18,7 @@ from xml.sax.saxutils import escape, quoteattr
 
 from ...base import dates
 from ...base.address import MAX_COLS, MAX_ROWS, Range
-from ...base.values import REF, CellError, is_number
+from ...base.values import REF, VALUE, CellError, is_number
 from ...features import anchoring
 from ...formula import ParseError, legacy, parse_formula
 from ...formula.nodes import Area, ErrorLit, Ref, transform, walk
@@ -373,28 +373,17 @@ def _trims_as_ranges(tree, wb: Workbook, sheet: Sheet | None):
     def fix(node):
         if not (isinstance(node, Area) and node.trim):
             return None
-        plain = replace(node, trim_leading=False, trim_trailing=False)
-        first = sheet if node.sheet is None else wb.sheet_by_name(node.sheet)
-        if node.book is not None or first is None:
-            return plain
-        sheets = [first]
         if node.sheet_end is not None:
-            last = wb.sheet_by_name(node.sheet_end)
-            if last is None:
-                return plain
-            i, j = sorted((wb.sheets.index(first), wb.sheets.index(last)))
-            sheets = wb.sheets[i : j + 1]
-        found = [s.trimmed(node.range, node.trim, node.trim) for s in sheets if s.chart is None]
-        ranges = [r for r in found if r is not None]
-        if not ranges:  # #REF!, as when evaluating
+            return ErrorLit(VALUE)
+        plain = replace(node, trim_leading=False, trim_trailing=False)
+        target = sheet if node.sheet is None else wb.sheet_by_name(node.sheet)
+        if node.book is not None or target is None:
+            return plain
+        used = target.trimmed(node.range, node.trim, node.trim)
+        if used is None:
             return ErrorLit(REF)
         return replace(
-            plain,
-            top=min(r.top for r in ranges),
-            left=min(r.left for r in ranges),
-            bottom=max(r.bottom for r in ranges),
-            right=max(r.right for r in ranges),
-            kind="cells",
+            plain, top=used.top, left=used.left, bottom=used.bottom, right=used.right, kind="cells"
         )
 
     return transform(tree, fix)
