@@ -153,7 +153,9 @@ def _round_to_multiple(ctx, x, significance, up: bool) -> float:
     v = num(ctx, x)
     s = num(ctx, significance) if significance is not None else 1.0
     if s == 0:
-        return 0.0
+        if up or v == 0:
+            return 0.0
+        raise FormulaError(DIV0)
     if v > 0 and s < 0:
         raise FormulaError(NUM)
     q = v / s
