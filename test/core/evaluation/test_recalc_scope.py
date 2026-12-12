@@ -57,6 +57,15 @@ def test_content_keeps_fallback_through_undo():
     assert sheet.content(0, 0).fallback == 42.0
 
 
+def test_fallback_is_dropped_when_an_input_changes():
+    wb, sheet = make({"A1": "1"})
+    wb.execute(SetCells(sheet, {(0, 1): Content("=NOSUCHFUNC(A1)", DEFAULT_STYLE, 42.0)}))
+    wb.execute(InsertLines(sheet, Axis.COL, 5, 1))  # everything recalculated: kept
+    assert val(sheet, "B1") == 42.0
+    wb.execute(SetCells(sheet, {(0, 0): ("2", DEFAULT_STYLE)}))
+    assert val(sheet, "B1") == NAME and sheet.content(0, 1).fallback is None
+
+
 # ------------------------------------------------- recalculation scope
 
 
