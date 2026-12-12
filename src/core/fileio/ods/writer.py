@@ -18,10 +18,10 @@ from xml.sax.saxutils import escape, quoteattr
 
 from ...base import dates
 from ...base.address import MAX_COLS, MAX_ROWS, Range
-from ...base.values import CellError, is_number
+from ...base.values import REF, CellError, is_number
 from ...features import anchoring
 from ...formula import ParseError, legacy, parse_formula
-from ...formula.nodes import Area, Ref, transform, walk
+from ...formula.nodes import Area, ErrorLit, Ref, transform, walk
 from ...model import tables as table_model
 from ...model.borders import parse_border
 from ...model.drawing import NO_CROP
@@ -386,8 +386,8 @@ def _trims_as_ranges(tree, wb: Workbook, sheet: Sheet | None):
             sheets = wb.sheets[i : j + 1]
         found = [s.trimmed(node.range, node.trim, node.trim) for s in sheets if s.chart is None]
         ranges = [r for r in found if r is not None]
-        if not ranges:  # empty: first cell, as when evaluating
-            ranges = [Range.cell(node.top, node.left)]
+        if not ranges:  # #REF!, as when evaluating
+            return ErrorLit(REF)
         return replace(
             plain,
             top=min(r.top for r in ranges),
