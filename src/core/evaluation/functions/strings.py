@@ -71,19 +71,28 @@ def _mid(ctx, s, start, n):
     return text(ctx, s)[a - 1 : a - 1 + k]
 
 
+def _per_char(t: str, change) -> str:
+    """Change case letter by letter: ß stays ß instead of becoming SS."""
+    return "".join(c2 if len(c2 := change(c)) == 1 else c for c in t)
+
+
 @fn(F.UPPER, 1, 1)
 def _upper(ctx, s):
-    return text(ctx, s).upper()
+    return _per_char(text(ctx, s), str.upper)
 
 
 @fn(F.LOWER, 1, 1)
 def _lower(ctx, s):
-    return text(ctx, s).lower()
+    return _per_char(text(ctx, s), str.lower)
 
 
 @fn(F.PROPER, 1, 1)
 def _proper(ctx, s):
-    return re.sub(r"[^\W\d_]+", lambda m: m.group().capitalize(), text(ctx, s).lower())
+    def word(m):
+        w = m.group()
+        return _per_char(w[0], str.upper) + w[1:]
+
+    return re.sub(r"[^\W\d_]+", word, _per_char(text(ctx, s), str.lower))
 
 
 @fn(F.TRIM, 1, 1)
@@ -167,7 +176,9 @@ def _text(ctx, value, fmt):
 
 def _text_split_at(ctx, value, delimiter, instance, match_mode, match_end, if_not_found, before):
     t, d = text(ctx, value), text(ctx, delimiter)
-    n = integer(ctx, instance)
+    n = integer(ctx, instance) if instance is not None else 1
+    match_mode = 0.0 if match_mode is None else match_mode
+    match_end = 0.0 if match_end is None else match_end
     if n == 0 or not d:
         raise FormulaError(VALUE)
     hay, needle = (t.lower(), d.lower()) if integer(ctx, match_mode) == 1 else (t, d)

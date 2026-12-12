@@ -297,3 +297,13 @@ def test_undo_move_of_validation_to_sheet_without_rules():
     assert other.validation == []
     wb.redo()
     assert sheet.validation == [] and len(other.validation) == 1
+
+
+@pytest.mark.parametrize(("typed", "stored"), [("apple", "Apple"), (" Banana ", "Banana")])
+def test_list_input_takes_the_item_spelling(typed, stored):
+    wb, sheet = make({"C1": "Apple", "C2": "Banana"})
+    put(wb, sheet, "A1", ValidationRule((R("A1"),), "list", "between", ("$C$1:$C$2",)))
+    wb.execute(sheet_ops.cell_input(sheet, 0, 0, typed, wb=wb.workbook))
+    assert sheet.raw(0, 0) == stored
+    wb.execute(sheet_ops.cell_input(sheet, 0, 1, typed, wb=wb.workbook))  # B1: no rule
+    assert sheet.raw(0, 1) == typed

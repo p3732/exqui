@@ -202,6 +202,27 @@ def list_items(wb, sheet, rule: ValidationRule, r: int, c: int) -> list[Item]:
     return items
 
 
+def list_match(wb, sheet, rule: ValidationRule, r: int, c: int, value) -> Item | None:
+    if isinstance(value, str):
+        value = value.strip(" ")
+    return next(
+        (item for item in list_items(wb, sheet, rule, r, c) if same_value(value, item.value)),
+        None,
+    )
+
+
+def list_spelling(wb, sheet, r: int, c: int, raw: str, number_format: str = GENERAL) -> str:
+    """For list rules, use the spelling defined by the rule."""
+    rule = rule_at(sheet, r, c)
+    if rule is None or rule.kind != "list":
+        return raw
+    parsed = parse_input(raw, number_format)
+    if parsed.kind == "formula":
+        return raw
+    item = list_match(wb, sheet, rule, r, c, parsed.value)
+    return raw if item is None else item.raw
+
+
 def same_value(a, b) -> bool:
     if isinstance(a, str) and not isinstance(b, str):
         a = _typed_value(a)
@@ -211,6 +232,13 @@ def same_value(a, b) -> bool:
         return compare(a, b) == 0
     except FormulaError:
         return False
+
+
+def _blank_bound(wb, sheet, rule: ValidationRule, index: int, r: int, c: int) -> bool:
+    v = _evaluate_at(wb, sheet, rule, index, r, c, scalar_only=False)
+    if isinstance(v, RangeValue) and v.rows == v.cols == 1:
+        v = v.get(0, 0)
+    return v is None
 
 
 def _meets_bounds(operator: str, x: float, bounds: list[float]) -> bool:
@@ -255,7 +283,7 @@ def check(wb, sheet, rule: ValidationRule, r: int, c: int, value) -> bool:
                 result = _evaluate_at(wb, sheet, rule, 0, r, c)
             return not isinstance(result, CellError) and to_bool(result)
         if rule.kind == "list":
-            return any(same_value(value, item.value) for item in list_items(wb, sheet, rule, r, c))
+            return list_match(wb, sheet, rule, r, c, value) is not None
         if rule.kind == "length":
             x = float(len(to_text(value)))
         elif is_number(value):
@@ -268,6 +296,8 @@ def check(wb, sheet, rule: ValidationRule, r: int, c: int, value) -> bool:
             return False
         bounds = []
         for i in range(bound_count(rule)):
+            if _blank_bound(wb, sheet, rule, i, r, c):
+                return True
             b = _evaluate_at(wb, sheet, rule, i, r, c)
             if isinstance(b, bool) or not is_number(b):
                 return False

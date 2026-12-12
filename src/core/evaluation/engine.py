@@ -307,6 +307,8 @@ class CalcEngine:
             sheet, r, c = key
             cell = sheet.cells.get((r, c))
             if cell is not None and cell.formula is not None:
+                if cell.fallback is not None and key not in start:
+                    cell.fallback = None  # input changed -> imported result is stale
                 if cell.fallback is not None:
                     result = cell.fallback  # imported result, not calculable here
                 else:

@@ -5,10 +5,11 @@
 
 import pytest
 from exqui.core.base.address import Axis, Range
-from exqui.core.base.values import VALUE
-from exqui.core.editing.commands import InsertLines
+from exqui.core.base.values import REF, VALUE
+from exqui.core.editing.commands import AddSheet, InsertLines
 from exqui.core.formula import parse_formula, to_formula
 from exqui.core.formula.nodes import Area
+from exqui.core.model.sheet import Sheet
 from helpers import make, put, raw, val
 
 R = Range.parse
@@ -64,7 +65,14 @@ def test_cell_ranges_trim_rows_and_columns():
 def test_formulas_giving_empty_text_count_and_blank_ranges_shrink():
     _wb, sheet = make({"A1": "1", "A4": '=""', "B1": "=ROWS(A1:.A9)", "C1": "=SUM(D1:.D9)"})
     assert val(sheet, "B1") == 4  # a formula giving "" is not blank
-    assert val(sheet, "C1") == 0  # empty: first cell (assumed, see todo.md)
+    assert val(sheet, "C1") == REF  # nothing left
+
+
+def test_3d_trim_references_are_value_errors():
+    wb, sheet = make({"A1": "1"})
+    wb.execute(AddSheet(Sheet("Other"), 1))
+    put(wb, sheet, {"B1": "=SUM(Sheet1:Other!A1:.A9)", "B2": "=COUNT(Sheet1:Other!A1:.A9)"})
+    assert val(sheet, "B1") == VALUE
 
 
 def test_trimrange():
@@ -74,11 +82,13 @@ def test_trimrange():
         "F2": "=ROWS(TRIMRANGE(A1:E9,1))", "G2": "=COLUMNS(TRIMRANGE(A1:E9,0,2))",
         "F3": "=ROWS(TRIMRANGE({0,1;0,2},3,1))",
         "F4": "=TRIMRANGE(A1:E9,4)", "F5": "=SUM(TRIMRANGE(A1:E9))",
+        "F6": "=ROWS(TRIMRANGE(H11:H19))", "F7": "=ROWS(TRIMRANGE(H11:H19,0,0))",
     })  # fmt: skip
     assert (val(sheet, "F1"), val(sheet, "G1")) == (3, 3)  # B2:D4
     assert (val(sheet, "F2"), val(sheet, "G2")) == (8, 4)  # B2:E9, A1:D9
     assert val(sheet, "F3") == 2  # arrays: nothing blank, all rows stay
     assert val(sheet, "F4") == VALUE and val(sheet, "F5") == 3
+    assert val(sheet, "F6") == REF and val(sheet, "F7") == 9  # empty; untrimmed
 
 
 def test_structure_changes_keep_the_trim():

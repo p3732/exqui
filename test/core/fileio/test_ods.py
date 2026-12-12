@@ -373,4 +373,4 @@ def test_trim_references_are_written_trimmed():
     # written as currently trimmed
     assert 'table:formula="of:=SUM([.A$1:.A$3])"' in content  # rows of A:A are absolute
     assert 'table:formula="of:=SUM([.A2:.A3])"' in content
-    assert 'table:formula="of:=SUM([.C1:.C1])"' in content  # empty: first cell
+    assert 'table:formula="of:=SUM(#REF!)"' in content  # nothing left

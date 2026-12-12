@@ -275,6 +275,7 @@ def _arith(op: str, a: float, b: float) -> float:
 
 
 ARRAY_CELL_LIMIT = 1_000_000
+ARRAY_COMPUTE_LIMIT = 1 << 22
 
 
 def _binary_scalar(op: str, a, b):
@@ -374,24 +375,22 @@ def _error(node, ctx: Context):
     raise FormulaError(node.error)
 
 
-def trimmed_range(sheet: Sheet, rng: Range, rows: int = 3, cols: int = 3) -> Range:
-    """TRIMRANGE; an empty rng gives its first cell."""
-    if not (rows or cols):
-        return rng
-    return sheet.trimmed(rng, rows, cols) or Range.cell(rng.top, rng.left)
-
-
 def _reference(node, ctx: Context):
-    """Sheet1:Sheet3!A1 gives a MultiRange; A:.A only each sheet's used part."""
+    """Sheet1:Sheet3!A1 gives a MultiRange; A:.A only the used part, #REF! if there is
+    none."""
     rng = Range.cell(node.row, node.col) if isinstance(node, Ref) else node.range
     trim = node.trim if isinstance(node, Area) else 0
-
-    def value(sheet: Sheet) -> RangeValue:
-        return RangeValue(sheet, trimmed_range(sheet, rng, trim, trim) if trim else rng)
-
     if node.sheet_end is not None:
-        return MultiRange([value(s) for s in ctx.resolve_sheets(node.sheet, node.sheet_end)])
-    return value(ctx.resolve_sheet(node.sheet, node.book))
+        if trim:
+            raise FormulaError(VALUE)
+        sheets = ctx.resolve_sheets(node.sheet, node.sheet_end)
+        return MultiRange([RangeValue(sheet, rng) for sheet in sheets])
+    sheet = ctx.resolve_sheet(node.sheet, node.book)
+    if trim:
+        rng = sheet.trimmed(rng, trim, trim)
+        if rng is None:
+            raise FormulaError(REF)
+    return RangeValue(sheet, rng)
 
 
 def _array(node, ctx: Context):

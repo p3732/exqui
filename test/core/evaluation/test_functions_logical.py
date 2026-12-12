@@ -65,9 +65,11 @@ def test_and_or_xor(formula, expected):
     ('=SWITCH(3,1,"a",2,"b")', NA),
     ('=SWITCH(1,"1","text","number")', "number"),  # types must match
     ('=SWITCH("A","a","yes","no")', "yes"),  # case-insensitive
+    ('=SWITCH(2,NA(),"a",2,"b")', NA),  # an error case is the result
+    ('=SWITCH(2,B1,"a",2,"b")', NA),  # also one from a cell
     ("=LET(x,2,y,x*3,x+y)", 8),
     ("=LET(x,1,y,2)", VALUE),  # no result expression
     ("=LET(1,2,3)", VALUE),  # not a name
 ])  # fmt: skip
 def test_ifs_switch_let(formula, expected):
-    assert ev(formula) == expected
+    assert ev(formula, B1="=NA()") == expected

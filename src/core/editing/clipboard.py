@@ -63,14 +63,16 @@ class Parts:
         ]
 
 
-def paste_parts(parts: Parts, extras: Extras, drow: int, dcol: int, area: Range) -> None:
+def paste_parts(
+    parts: Parts, extras: Extras, drow: int, dcol: int, area: Range, notes: bool = True
+) -> None:
     """Replace parts within area by extras moved by (drow, dcol); extras
-    outside area (clipped fill tile) dropped."""
+    outside area (clipped fill tile) dropped. notes=False leaves notes alone."""
     parts.merges = [m for m in parts.merges if m.intersect(area) is None]
     parts.merges += [
         moved for m in extras.merges if area.contains_range(moved := m.shifted(drow, dcol))
     ]
-    for attr in ("notes", "links"):
+    for attr in ("notes", "links") if notes else ("links",):
         kept = {pos: v for pos, v in getattr(parts, attr).items() if not area.contains(*pos)}
         for (r, c), v in getattr(extras, attr).items():
             if area.contains(r + drow, c + dcol):

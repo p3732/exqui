@@ -16,7 +16,12 @@ from ._registry import fn, integer, num, text
 
 
 def _date_of(ctx, v) -> dt.datetime:
-    serial = num(ctx, v)
+    try:
+        serial = num(ctx, v)
+    except FormulaError as e:
+        if e.error != VALUE:
+            raise
+        serial = _parsed_serial(ctx, v)  # "2024-03-05", "12:34:56"
     if serial < 0:
         raise FormulaError(NUM)
     return dates.from_serial(serial)
@@ -200,9 +205,9 @@ def _datedif(ctx, start, end, unit):
         anchor_month = b.month - (1 if b.day < a.day else 0)
         anchor_year = b.year + (anchor_month - 1) // 12 if anchor_month >= 1 else b.year - 1
         anchor_month = (anchor_month - 1) % 12 + 1
-
-        day = min(a.day, calendar.monthrange(anchor_year, anchor_month)[1])
-        return float((b.date() - dt.date(anchor_year, anchor_month, day)).days)
+        # allow days to overflow like DATE(): 31 Feb -> 2 Mar
+        anchor = dt.date(anchor_year, anchor_month, 1) + dt.timedelta(days=a.day - 1)
+        return float((b.date() - anchor).days)
     if u == "YD":
         year = b.year if (b.month, b.day) >= (a.month, a.day) else b.year - 1
         day = min(a.day, calendar.monthrange(year, a.month)[1])

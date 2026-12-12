@@ -159,3 +159,20 @@ class FunctionName(StrEnum):
     XLOOKUP = "XLOOKUP"
     XOR = "XOR"
     YEAR = "YEAR"
+
+
+# arguments that take one value: Excel 365 applies the function per element of an array
+# there (lifting), legacy formulas intersect a range there ('@'); "all" or positions
+SINGLE_VALUE_ARGS: dict[str, tuple[int, ...] | str] = {
+    **dict.fromkeys(
+        """ABS CEILING CEILING.MATH CHAR CLEAN CODE DATE DATEDIF DATEVALUE DAY DAYS
+        EDATE EOMONTH EXACT EXP FIND FLOOR FLOOR.MATH HOUR INT ISBLANK ISERROR ISEVEN
+        ISLOGICAL ISNA ISNUMBER ISODD ISTEXT LEFT LEN LN LOG10 LOWER MID MINUTE MOD
+        MONTH MROUND N NOT PMT POWER PROPER QUOTIENT REPT RIGHT ROUND ROUNDDOWN ROUNDUP
+        SEARCH SECOND SIGN SQRT SUBSTITUTE T TEXT TEXTAFTER TEXTBEFORE TIME TIMEVALUE
+        TRIM TRUNC UPPER VALUE WEEKDAY YEAR""".split(),
+        "all",
+    ),
+    **dict.fromkeys("IF VLOOKUP HLOOKUP MATCH XLOOKUP".split(), (0,)),
+    **dict.fromkeys("COUNTIF SUMIF AVERAGEIF".split(), (1,)),
+}

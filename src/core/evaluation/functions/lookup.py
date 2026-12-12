@@ -9,7 +9,7 @@ from ...formula import r1c1
 from ...formula.criteria import wildcard_regex
 from ...formula.function_names import FunctionName as F
 from ...formula.nodes import Area, Name, Ref
-from ..evaluator import ArrayValue, RangeValue, evaluate_node, scalar, trimmed_range
+from ..evaluator import ArrayValue, Grid, RangeValue, evaluate_node, scalar
 from ._registry import boolean, fn, integer, range_arg, text, value
 
 
@@ -58,14 +58,16 @@ def _table_lookup(ctx, key, table, index, approx, vertical: bool):
     table = range_arg(table)
     k = value(ctx, key)
     n = integer(ctx, index)
-    if n < 1 or n > (table.cols if vertical else table.rows):
-        raise FormulaError(VALUE if n < 1 else REF)
+    if n < 1:
+        raise FormulaError(VALUE)
     rows, cols = table.used_shape()
     if vertical:
         first = [table.get(i, 0) for i in range(rows)]
     else:
         first = [table.get(0, j) for j in range(cols)]
     i = _lookup_index(first, k, 1 if boolean(ctx, approx) else 0)
+    if n > (table.cols if vertical else table.rows):
+        raise FormulaError(REF)
     return table.get(i, n - 1) if vertical else table.get(n - 1, i)
 
 
@@ -94,9 +96,20 @@ def _index(ctx, rng, row, col=None):
     c = integer(ctx, col) if col is not None else 1
     if col is None and rng.rows == 1:  # INDEX(A1:E1, 3) indexes the row
         r, c = 1, r
-    if not (1 <= r <= rng.rows and 1 <= c <= rng.cols):
+    if not (0 <= r <= rng.rows and 0 <= c <= rng.cols):
         raise FormulaError(REF)
-    return rng.get(r - 1, c - 1)
+    if r and c:
+        return rng.get(r - 1, c - 1)
+    # 0 refers to the whole column/row
+    top, bottom = (0, rng.rows - 1) if r == 0 else (r - 1, r - 1)
+    left, right = (0, rng.cols - 1) if c == 0 else (c - 1, c - 1)
+    if isinstance(rng, RangeValue):
+        base = rng.range
+        part = Range(base.top + top, base.left + left, base.top + bottom, base.left + right)
+        return RangeValue(rng.sheet, part)
+    return ArrayValue(
+        [[rng.get(i, j) for j in range(left, right + 1)] for i in range(top, bottom + 1)]
+    )
 
 
 @fn(F.ROW, 0, 1)
@@ -115,12 +128,19 @@ def _column(ctx, ref=None):
 
 @fn(F.ROWS, 1, 1)
 def _rows(ctx, ref):
-    return float(range_arg(ref).rows)
+    return float(_shape(ctx, ref)[0])
 
 
 @fn(F.COLUMNS, 1, 1)
 def _columns(ctx, ref):
-    return float(range_arg(ref).cols)
+    return float(_shape(ctx, ref)[1])
+
+
+def _shape(ctx, v) -> tuple[int, int]:
+    if isinstance(v, Grid):
+        return v.rows, v.cols
+    value(ctx, v)  # errors stay errors
+    return 1, 1
 
 
 def _next_value(values: list, order, key, mode: int) -> int | None:
@@ -207,7 +227,7 @@ def _trim_lines(lines: list, mode: int) -> tuple[int, int]:
     """(first, end) without blank (all-None) lines: mode 1 leading, 2 trailing, 3 both."""
     filled = [i for i, line in enumerate(lines) if any(v is not None for v in line)]
     if not filled:
-        return (0, 1) if mode else (0, len(lines))  # all blank: first only, as for ranges
+        return (0, 1) if mode else (0, len(lines))  # all blank: first only
     return (filled[0] if mode & 1 else 0), (filled[-1] + 1 if mode & 2 else len(lines))
 
 
@@ -220,9 +240,12 @@ def _trimrange(ctx, reference, trim_rows=None, trim_cols=None):
     if not (0 <= rows <= 3 and 0 <= cols <= 3):
         raise FormulaError(VALUE)
     if isinstance(reference, RangeValue):
-        return RangeValue(
-            reference.sheet, trimmed_range(reference.sheet, reference.range, rows, cols)
-        )
+        if not (rows or cols):
+            return reference
+        used = reference.sheet.trimmed(reference.range, rows, cols)
+        if used is None:
+            raise FormulaError(REF)
+        return RangeValue(reference.sheet, used)
     if isinstance(reference, ArrayValue):
         matrix = reference.matrix
         top, bottom = _trim_lines(matrix, rows)

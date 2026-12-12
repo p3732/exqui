@@ -4,7 +4,7 @@
 """Lookup and reference functions."""
 
 import pytest
-from exqui.core.base.values import NA, REF, VALUE
+from exqui.core.base.values import DIV0, NA, REF, VALUE
 from helpers import make, val
 
 
@@ -30,7 +30,10 @@ def test_match(formula, cells, expected):
 @pytest.mark.parametrize(("formula", "expected"), [
     ("=INDEX(A1:C1,3)", 30),  # one row: the number picks the column
     ("=INDEX(A1:C1,4)", REF),
-    ("=INDEX(A1:C1,1,0)", REF),
+    ("=SUM(INDEX(A1:C1,1,0))", 60),  # column 0: the whole row
+    ("=SUM(INDEX(A1:C2,0,2))", 20),  # row 0: the whole column
+    ("=SUM(INDEX({1,2;3,4},0,1))", 4),
+    ("=INDEX(A1:C1,1,-1)", REF),
     ("=ROW(B5)", 5),
     ("=COLUMN()", 26),  # Z99
     ("=XLOOKUP(10,A1:C1,A1:C1,,3)", VALUE),  # bad match mode
@@ -74,3 +77,31 @@ def test_reference_functions(formula, expected):
 ])  # fmt: skip
 def test_r1c1(formula, expected):
     assert ev(formula, A1="10", B1="20", C1="30") == expected
+
+
+@pytest.mark.parametrize(
+    ("formula", "expected"),
+    [
+        ("=VLOOKUP(9,A1:B2,3,FALSE)", NA),  # not found comes before the column check
+        ("=VLOOKUP(1,A1:B2,3,FALSE)", REF),
+        ("=HLOOKUP(9,A1:B2,3,FALSE)", NA),
+        ("=VLOOKUP(1,A1:B2,0,FALSE)", VALUE),
+    ],
+)
+def test_table_lookup_errors(formula, expected):
+    assert ev(formula, A1="1", B1="2", A2="3", B2="4") == expected
+
+
+@pytest.mark.parametrize(
+    ("formula", "expected"),
+    [
+        ("=ROWS(5)", 1),
+        ("=COLUMNS(5)", 1),
+        ('=ROWS("a")', 1),
+        ("=ROWS({1;2;3})", 3),
+        ("=COLUMNS(A1:C2)", 3),
+        ("=ROWS(1/0)", DIV0),
+    ],
+)
+def test_rows_and_columns(formula, expected):
+    assert ev(formula) == expected

@@ -27,6 +27,9 @@ def ev(formula, **cells):
     ("=MINUTE(TIME(1,2,3))", 2),
     ("=SECOND(TIME(1,2,3))", 3),
     ("=HOUR(DATE(2026,1,1)+TIME(13,30,0))", 13),
+    ('=SECOND("12:34:56")', 56),  # date and time text, as in Excel
+    ('=YEAR("2024-03-05")', 2024),
+    ('=DAY("x")', VALUE),
 ])  # fmt: skip
 def test_date_and_time_parts(formula, expected):
     got = ev(formula)
@@ -83,6 +86,10 @@ def test_datevalue_timevalue(formula, expected):
 ])  # fmt: skip
 def test_datedif_units(unit, expected):
     assert ev(f'=DATEDIF(DATE(2020,1,15),DATE(2021,3,10),"{unit}")') == expected
+
+
+def test_datedif_md_overflows_the_month_like_excel():
+    assert ev('=DATEDIF(DATE(2020,1,31),DATE(2024,3,1),"MD")') == -1
 
 
 def test_datedif_yd_before_the_anniversary():
