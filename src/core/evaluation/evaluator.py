@@ -375,13 +375,6 @@ def _error(node, ctx: Context):
     raise FormulaError(node.error)
 
 
-def trimmed_range(sheet: Sheet, rng: Range, rows: int = 3, cols: int = 3) -> Range:
-    """TRIMRANGE; an empty rng gives its first cell."""
-    if not (rows or cols):
-        return rng
-    return sheet.trimmed(rng, rows, cols) or Range.cell(rng.top, rng.left)
-
-
 def _reference(node, ctx: Context):
     """Sheet1:Sheet3!A1 gives a MultiRange; A:.A only the used part, #REF! if there is
     none."""
