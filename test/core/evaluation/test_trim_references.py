@@ -82,11 +82,13 @@ def test_trimrange():
         "F2": "=ROWS(TRIMRANGE(A1:E9,1))", "G2": "=COLUMNS(TRIMRANGE(A1:E9,0,2))",
         "F3": "=ROWS(TRIMRANGE({0,1;0,2},3,1))",
         "F4": "=TRIMRANGE(A1:E9,4)", "F5": "=SUM(TRIMRANGE(A1:E9))",
+        "F6": "=ROWS(TRIMRANGE(H11:H19))", "F7": "=ROWS(TRIMRANGE(H11:H19,0,0))",
     })  # fmt: skip
     assert (val(sheet, "F1"), val(sheet, "G1")) == (3, 3)  # B2:D4
     assert (val(sheet, "F2"), val(sheet, "G2")) == (8, 4)  # B2:E9, A1:D9
     assert val(sheet, "F3") == 2  # arrays: nothing blank, all rows stay
     assert val(sheet, "F4") == VALUE and val(sheet, "F5") == 3
+    assert val(sheet, "F6") == REF and val(sheet, "F7") == 9  # empty; untrimmed
 
 
 def test_structure_changes_keep_the_trim():
