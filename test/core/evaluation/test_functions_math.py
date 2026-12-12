@@ -44,7 +44,7 @@ def test_scalar_math(formula, expected):
     ("=CEILING(4.2,2)", 6), ("=CEILING(-4.5,2)", -4), ("=CEILING(-4.5,-2)", -6),
     ("=CEILING(4.5,-2)", NUM), ("=CEILING(4.5,0)", 0), ("=CEILING(0.3,0.1)", 0.3),
     ("=FLOOR(4.8,2)", 4), ("=FLOOR(-4.5,2)", -6), ("=FLOOR(-4.5,-2)", -4),
-    ("=FLOOR(5,-2)", NUM), ("=FLOOR(5,0)", 0),
+    ("=FLOOR(5,-2)", NUM), ("=FLOOR(5,0)", DIV0), ("=FLOOR(-5,0)", DIV0), ("=FLOOR(0,0)", 0),
     ("=CEILING.MATH(4.2)", 5), ("=CEILING.MATH(-4.5)", -4), ("=CEILING.MATH(-4.5,1,1)", -5),
     ("=CEILING.MATH(4.5,-2)", 6), ("=CEILING.MATH(-4.5,-2)", -4), ("=CEILING.MATH(4.5,0)", 0),
     ("=FLOOR.MATH(4.8)", 4), ("=FLOOR.MATH(-4.5)", -5), ("=FLOOR.MATH(-4.5,1,1)", -4),
