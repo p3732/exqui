@@ -37,6 +37,7 @@ def test_aggregates(formula, expected):
     ('=COUNT(1,TRUE,"2","x")', 3),  # direct: logicals and numeric text count
     ("=COUNT(A1:A8,C1)", 9),
     ("=COUNT(C2:C3)", 0),  # in cells: not
+    ("=COUNT(1,1/0,#N/A)", 1),  # errors are not counted
     ("=COUNTBLANK(1)", VALUE),
 ])  # fmt: skip
 def test_count(formula, expected):
