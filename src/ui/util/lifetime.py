@@ -1,32 +1,26 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 The Exqui Contributors
+# human-comments-only
 
-"""Letting closed windows and dialogs, with their widgets, be freed.
+"""Functionality to free widgets with cyclic references, e.g. windows and dialogs.
 
-A widget whose child has a signal connected to one of the widget's methods forms a cycle
-through C (child -> closure -> bound method -> widget wrapper -> child) invisible to Python's
-GC: PyGObject reports a closure only while the wrapper holds the object's only reference,
-which a child in a widget tree never does. GTK 3 disposed destroyed windows, breaking such
-cycles; GTK 4 and Adw.Dialog do not.
+Connecting a child's signal to a widget's method forms a cycle, invisible to Python
+(child -> closure -> bound method -> widget wrapper -> child). PyGObject reports a
+closure only while the wrapper holds the object's only reference (which a child in a
+widget tree never does), so Python's garbage collector can never resolve this cycle.
+Template callbacks and handlers on the widget itself never form such a cycle, so they
+don't need any workaround.
 
-- `dispose_later`: disposing a closed window or dialog detaches its children, breaking their
-  handlers' cycles.
-- `connect_weak`, `weak_callback`: for handlers connected in code to objects below the widget
-  that Python still references (a template child, built rows, signal groups); disposing
-  does not release those.
-- Widgets keep no references to their ancestors; they look them up (`get_ancestor`).
-
-Template callbacks (Blueprint) and handlers on the dialog/window itself (disposing drops
-them) never form such a cycle.
+These methods can help work around this issue. For them to work, widgets can not keep
+referencess to their ancestors, they look them up with `get_ancestor` instead.
 """
 
 from gi.repository import GLib, GObject
 
 
 def dispose_later(obj: GObject.Object) -> None:
-    """Dispose `obj` from an idle; code running after that must not use its widgets."""
-    # after the other closing handlers and what they started from the main loop; the
-    # source keeps the object alive until then
+    """On idle disposes `obj`.
+    `obj` or its widgets must not be used after this call."""
     GLib.idle_add(_dispose, obj)
 
 
@@ -36,13 +30,8 @@ def _dispose(obj: GObject.Object) -> bool:
 
 
 def weak_callback(method):
-    """Function calling `method` (bound to a GObject) without keeping that object alive; a
-    no-op returning None once it is gone. For callbacks GTK keeps (signal handlers, signal
-    groups, draw functions, list box row factories).
-
-    Holds GObject's own weak ref, not one to the Python wrapper: PyGObject drops a wrapper
-    only C references and makes a new one when needed (keeping __dict__), so a
-    weakref.WeakMethod would die with the old wrapper and the callback silently stop."""
+    """Calls bound `method` as long as the method's GObject exists, a no-op otherwise.
+    Only holds a (GObject) weak reference"""
     owner: GObject.Object = method.__self__
     ref, func = owner.weak_ref(), method.__func__
 
@@ -54,5 +43,5 @@ def weak_callback(method):
 
 
 def connect_weak(obj: GObject.Object, signal: str, method, *extra) -> int:
-    """obj.connect(signal, method, *extra) without a strong ref to `method`'s GObject."""
+    """Connect using `weak_callback`."""
     return obj.connect(signal, weak_callback(method), *extra)
