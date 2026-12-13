@@ -152,6 +152,7 @@ def test_reads_a_file_as_libreoffice_writes_it():
         (b"not a zip file", "OpenDocument"),
         (ods_file(BOOK, mimetype="application/vnd.oasis.opendocument.text"), "spreadsheet"),
     ],
+    ids=["not a zip file", "text document"],
 )
 def test_rejects_other_files(data, match):
     with pytest.raises(reader.OdsError):
