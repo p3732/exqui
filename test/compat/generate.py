@@ -892,7 +892,7 @@ def all_functions_file(book, exqui):
 
 def check_function_coverage() -> None:
     """Every registered function has a check."""
-    from exqui.core.evaluation.functions._registry import FUNCTIONS
+    from exqui.core.evaluation.functions import FUNCTIONS
 
     tested = {name.split(" ")[0] for name, _f in ALL_FUNCTIONS}
     missing = sorted(str(name) for name in FUNCTIONS if str(name) not in tested)
