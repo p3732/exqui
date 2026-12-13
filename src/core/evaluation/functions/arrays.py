@@ -22,7 +22,7 @@ from ...base.values import (
 )
 from ...formula.function_names import FunctionName as F
 from ..evaluator import ARRAY_COMPUTE_LIMIT, ArrayValue, Grid, as_matrix, scalar
-from ._registry import fn, integer, text, value
+from ._registry import builtin, integer, text, value
 
 
 def matrix(ctx, v) -> list[list]:
@@ -53,7 +53,7 @@ def _whole(ctx, v, default: int) -> int:
     return default if v is None else integer(ctx, v)
 
 
-@fn(F.SEQUENCE, 1, 4)
+@builtin(F.SEQUENCE, 1, 4)
 def _sequence(ctx, rows, cols=None, start=None, step=None):
     n, m = _whole(ctx, rows, 1), _whole(ctx, cols, 1)
     if n < 0 or m < 0:
@@ -86,7 +86,7 @@ def _include(ctx, v, rows: int, cols: int) -> tuple[list[bool], bool]:
     return flags, by_col
 
 
-@fn(F.FILTER, 2, 3)
+@builtin(F.FILTER, 2, 3)
 def _filter(ctx, array, include, if_empty=None):
     rows = matrix(ctx, array)
     flags, by_col = _include(ctx, include, len(rows), len(rows[0]))
@@ -132,7 +132,7 @@ def _sorted(rows: list[list], keys: list[tuple[list, bool]]) -> list[list]:
     return [rows[i] for _k, i in sorted(prepared, key=cmp_to_key(compare))]
 
 
-@fn(F.SORT, 1, 4)
+@builtin(F.SORT, 1, 4)
 def _sort(ctx, array, sort_index=None, sort_order=None, by_col=None):
     rows = matrix(ctx, array)
     horizontal = _flag(ctx, by_col)
@@ -150,7 +150,7 @@ def _sort(ctx, array, sort_index=None, sort_order=None, by_col=None):
     return ArrayValue(_transpose(out) if horizontal else out)
 
 
-@fn(F.SORTBY, 2, None)
+@builtin(F.SORTBY, 2, None)
 def _sortby(ctx, array, *by_and_orders):
     rows = matrix(ctx, array)
     pairs = list(by_and_orders) + ([None] if len(by_and_orders) % 2 else [])
@@ -181,7 +181,7 @@ def _unique_key(v):
     return ("n", 0.0 if v is None else float(v))
 
 
-@fn(F.UNIQUE, 1, 3)
+@builtin(F.UNIQUE, 1, 3)
 def _unique(ctx, array, by_col=None, exactly_once=None):
     rows = matrix(ctx, array)
     horizontal = _flag(ctx, by_col)
@@ -220,7 +220,7 @@ def _splitter(delims: list[str], ignore_case: bool):
     return pattern.split
 
 
-@fn(F.TEXTSPLIT, 2, 6)
+@builtin(F.TEXTSPLIT, 2, 6)
 def _textsplit(
     ctx,
     source,
@@ -245,7 +245,7 @@ def _textsplit(
     return ArrayValue([row + [pad] * (width - len(row)) for row in rows])
 
 
-@fn(F.TRANSPOSE, 1, 1)
+@builtin(F.TRANSPOSE, 1, 1)
 def _transpose_fn(ctx, array):
     return _result(_transpose(matrix(ctx, array)))
 
@@ -262,11 +262,11 @@ def _stack(ctx, arrays, vertical: bool) -> ArrayValue:
     return ArrayValue(out if vertical else _transpose(out))
 
 
-@fn(F.VSTACK, 1, None)
+@builtin(F.VSTACK, 1, None)
 def _vstack(ctx, *arrays):
     return _stack(ctx, arrays, vertical=True)
 
 
-@fn(F.HSTACK, 1, None)
+@builtin(F.HSTACK, 1, None)
 def _hstack(ctx, *arrays):
     return _stack(ctx, arrays, vertical=False)

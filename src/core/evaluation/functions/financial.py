@@ -5,10 +5,10 @@
 
 from ...base.values import NUM, FormulaError
 from ...formula.function_names import FunctionName as F
-from ._registry import fn, num
+from ._registry import builtin, num
 
 
-@fn(F.PMT, 3, 5)
+@builtin(F.PMT, 3, 5)
 def _pmt(ctx, rate, nper, pv, fv=None, kind=None):
     """Payment per period of a loan or annuity: rate per period, nper periods, present
     value pv, future value fv (0), payments at the end (kind 0) or beginning (else)."""

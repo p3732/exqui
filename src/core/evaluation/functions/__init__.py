@@ -26,7 +26,7 @@ from ._registry import (
     Function,
     alias,
     boolean,
-    fn,
+    builtin,
     integer,
     iter_numbers,
     iter_values,
@@ -37,7 +37,7 @@ from ._registry import (
 __all__ = [
     "alias",
     "boolean",
-    "fn",
+    "builtin",
     "Function",
     "FUNCTIONS",
     "integer",

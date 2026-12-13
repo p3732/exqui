@@ -9,7 +9,7 @@ from ...base.values import DIV0, VALUE, CellError, FormulaError, is_number
 from ...formula.criteria import make_criterion
 from ...formula.function_names import FunctionName as F
 from ..evaluator import Grid, scalar
-from ._registry import fn, range_arg, scan_shape
+from ._registry import builtin, range_arg, scan_shape
 
 
 def _pairs(rng: Grid, other: Grid | None):
@@ -23,7 +23,7 @@ def _pairs(rng: Grid, other: Grid | None):
             yield v, (other.get(i, j) if other is not None else v)
 
 
-@fn(F.COUNTIF, 2, 2)
+@builtin(F.COUNTIF, 2, 2)
 def _countif(ctx, rng, crit):
     pred = make_criterion(scalar(crit, ctx))
     rng = range_arg(rng)
@@ -34,7 +34,7 @@ def _countif(ctx, rng, crit):
     return float(hits)
 
 
-@fn(F.SUMIF, 2, 3)
+@builtin(F.SUMIF, 2, 3)
 def _sumif(ctx, rng, crit, sum_rng=None):
     return math.fsum(_if_numbers(ctx, rng, crit, sum_rng))
 
@@ -53,7 +53,7 @@ def _if_numbers(ctx, rng, crit, target) -> list[float]:
     return values
 
 
-@fn(F.AVERAGEIF, 2, 3)
+@builtin(F.AVERAGEIF, 2, 3)
 def _averageif(ctx, rng, crit, avg_rng=None):
     vals = _if_numbers(ctx, rng, crit, avg_rng)
     if not vals:
@@ -90,17 +90,17 @@ def _ifs_numbers(ctx, target, criteria) -> list[float]:
     return values
 
 
-@fn(F.COUNTIFS, 2)
+@builtin(F.COUNTIFS, 2)
 def _countifs(ctx, *args):
     return float(len(_criteria_cells(ctx, args)))
 
 
-@fn(F.SUMIFS, 3)
+@builtin(F.SUMIFS, 3)
 def _sumifs(ctx, target, *criteria):
     return math.fsum(_ifs_numbers(ctx, target, criteria))
 
 
-@fn(F.AVERAGEIFS, 3)
+@builtin(F.AVERAGEIFS, 3)
 def _averageifs(ctx, target, *criteria):
     values = _ifs_numbers(ctx, target, criteria)
     if not values:
@@ -108,11 +108,11 @@ def _averageifs(ctx, target, *criteria):
     return math.fsum(values) / len(values)
 
 
-@fn(F.MAXIFS, 3)
+@builtin(F.MAXIFS, 3)
 def _maxifs(ctx, target, *criteria):
     return max(_ifs_numbers(ctx, target, criteria), default=0.0)
 
 
-@fn(F.MINIFS, 3)
+@builtin(F.MINIFS, 3)
 def _minifs(ctx, target, *criteria):
     return min(_ifs_numbers(ctx, target, criteria), default=0.0)

@@ -19,11 +19,11 @@ from ...base.values import (
 from ...formula.function_names import FunctionName as F
 from ...formula.nodes import Name
 from ..evaluator import Grid, broadcast, evaluate_node, is_multi, scalar
-from ._registry import boolean, fn
+from ._registry import boolean, builtin
 from ._registry import value as scalar_value  # 'value' is a common local name
 
 
-@fn(F.IF, 2, 3, lazy=True)
+@builtin(F.IF, 2, 3, lazy=True)
 def _if(ctx, cond, then, otherwise=None):
     cond_value = evaluate_node(cond, ctx)
     if ctx.array and is_multi(cond_value):
@@ -43,7 +43,7 @@ def _if(ctx, cond, then, otherwise=None):
     return evaluate_node(then if c else otherwise, ctx)
 
 
-@fn(F.IFERROR, 2, 2, lazy=True)
+@builtin(F.IFERROR, 2, 2, lazy=True)
 def _iferror(ctx, value, fallback):
     try:
         v = scalar(evaluate_node(value, ctx), ctx)
@@ -54,7 +54,7 @@ def _iferror(ctx, value, fallback):
     return v
 
 
-@fn(F.IFNA, 2, 2, lazy=True)
+@builtin(F.IFNA, 2, 2, lazy=True)
 def _ifna(ctx, value, fallback):
     try:
         v = scalar(evaluate_node(value, ctx), ctx)
@@ -65,7 +65,7 @@ def _ifna(ctx, value, fallback):
     return evaluate_node(fallback, ctx) if v is NA else v
 
 
-@fn(F.CHOOSE, 2, None, lazy=True)
+@builtin(F.CHOOSE, 2, None, lazy=True)
 def _choose(ctx, index, *options):
     i = math.trunc(to_number(scalar(evaluate_node(index, ctx), ctx)))
     if not 1 <= i <= len(options):
@@ -89,42 +89,42 @@ def _bools(args) -> list[bool]:
     return out
 
 
-@fn(F.AND, 1)
+@builtin(F.AND, 1)
 def _and(ctx, *args):
     return all(_bools(args))
 
 
-@fn(F.OR, 1)
+@builtin(F.OR, 1)
 def _or(ctx, *args):
     return any(_bools(args))
 
 
-@fn(F.XOR, 1)
+@builtin(F.XOR, 1)
 def _xor(ctx, *args):
     return sum(_bools(args)) % 2 == 1
 
 
-@fn(F.NOT, 1, 1)
+@builtin(F.NOT, 1, 1)
 def _not(ctx, x):
     return not boolean(ctx, x)
 
 
-@fn(F.TRUE, 0, 0)
+@builtin(F.TRUE, 0, 0)
 def _true(ctx):
     return True
 
 
-@fn(F.FALSE, 0, 0)
+@builtin(F.FALSE, 0, 0)
 def _false(ctx):
     return False
 
 
-@fn(F.NA, 0, 0)
+@builtin(F.NA, 0, 0)
 def _na(ctx):
     raise FormulaError(NA)
 
 
-@fn(F.IFS, 2, None, lazy=True)
+@builtin(F.IFS, 2, None, lazy=True)
 def _ifs(ctx, *args):
     if len(args) % 2:
         raise FormulaError(VALUE)
@@ -134,7 +134,7 @@ def _ifs(ctx, *args):
     raise FormulaError(NA)
 
 
-@fn(F.SWITCH, 3, None, lazy=True)
+@builtin(F.SWITCH, 3, None, lazy=True)
 def _switch(ctx, expr, *args):
     value = scalar_value(ctx, evaluate_node(expr, ctx))
     pairs, default = (args[:-1], args[-1]) if len(args) % 2 else (args, None)
@@ -149,7 +149,7 @@ def _switch(ctx, expr, *args):
     return evaluate_node(default, ctx)
 
 
-@fn(F.LET, 3, None, lazy=True)
+@builtin(F.LET, 3, None, lazy=True)
 def _let(ctx, *args):
     if len(args) % 2 == 0:
         raise FormulaError(VALUE)

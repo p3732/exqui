@@ -10,7 +10,7 @@ from ...formula.criteria import wildcard_regex
 from ...formula.function_names import FunctionName as F
 from ...formula.nodes import Area, Name, Ref
 from ..evaluator import ArrayValue, Grid, RangeValue, evaluate_node, scalar
-from ._registry import boolean, fn, integer, range_arg, text, value
+from ._registry import boolean, builtin, integer, range_arg, text, value
 
 
 def _same_value(v, key) -> bool:
@@ -71,17 +71,17 @@ def _table_lookup(ctx, key, table, index, approx, vertical: bool):
     return table.get(i, n - 1) if vertical else table.get(n - 1, i)
 
 
-@fn(F.VLOOKUP, 3, 4)
+@builtin(F.VLOOKUP, 3, 4)
 def _vlookup(ctx, key, table, col, approx=True):
     return _table_lookup(ctx, key, table, col, approx, vertical=True)
 
 
-@fn(F.HLOOKUP, 3, 4)
+@builtin(F.HLOOKUP, 3, 4)
 def _hlookup(ctx, key, table, row, approx=True):
     return _table_lookup(ctx, key, table, row, approx, vertical=False)
 
 
-@fn(F.MATCH, 2, 3)
+@builtin(F.MATCH, 2, 3)
 def _match(ctx, key, rng, mode=1.0):
     k = value(ctx, key)
     m = integer(ctx, mode)
@@ -89,7 +89,7 @@ def _match(ctx, key, rng, mode=1.0):
     return float(_lookup_index(range_arg(rng).line(), k, m) + 1)
 
 
-@fn(F.INDEX, 2, 3)
+@builtin(F.INDEX, 2, 3)
 def _index(ctx, rng, row, col=None):
     rng = range_arg(rng)
     r = integer(ctx, row)
@@ -112,26 +112,26 @@ def _index(ctx, rng, row, col=None):
     )
 
 
-@fn(F.ROW, 0, 1)
+@builtin(F.ROW, 0, 1)
 def _row(ctx, ref=None):
     if ref is None:
         return float(ctx.row + 1)
     return float(range_arg(ref).range.top + 1)
 
 
-@fn(F.COLUMN, 0, 1)
+@builtin(F.COLUMN, 0, 1)
 def _column(ctx, ref=None):
     if ref is None:
         return float(ctx.col + 1)
     return float(range_arg(ref).range.left + 1)
 
 
-@fn(F.ROWS, 1, 1)
+@builtin(F.ROWS, 1, 1)
 def _rows(ctx, ref):
     return float(_shape(ctx, ref)[0])
 
 
-@fn(F.COLUMNS, 1, 1)
+@builtin(F.COLUMNS, 1, 1)
 def _columns(ctx, ref):
     return float(_shape(ctx, ref)[1])
 
@@ -159,7 +159,7 @@ def _next_value(values: list, order, key, mode: int) -> int | None:
     return best
 
 
-@fn(F.XLOOKUP, 3, 6)
+@builtin(F.XLOOKUP, 3, 6)
 def _xlookup(ctx, key, lookup, returns, if_not_found=None, match_mode=0.0, search_mode=1.0):
     k = value(ctx, key)
     lookup, returns = range_arg(lookup), range_arg(returns)
@@ -185,7 +185,7 @@ def _xlookup(ctx, key, lookup, returns, if_not_found=None, match_mode=0.0, searc
     return returns.get(found, 0) if vertical else returns.get(0, found)
 
 
-@fn(F.INDIRECT, 1, 2, volatile=True)
+@builtin(F.INDIRECT, 1, 2, volatile=True)
 def _indirect(ctx, ref_text, a1=True):
     from ...formula.parser import ParseError, parse_formula
 
@@ -208,7 +208,7 @@ def _indirect(ctx, ref_text, a1=True):
     return evaluate_node(node, ctx)
 
 
-@fn(F.ADDRESS, 2, 5)
+@builtin(F.ADDRESS, 2, 5)
 def _address(ctx, row, col, abs_num=1.0, a1=True, sheet=None):
     from ...formula.parser import quote_sheet
 
@@ -231,7 +231,7 @@ def _trim_lines(lines: list, mode: int) -> tuple[int, int]:
     return (filled[0] if mode & 1 else 0), (filled[-1] + 1 if mode & 2 else len(lines))
 
 
-@fn(F.TRIMRANGE, 1, 3)
+@builtin(F.TRIMRANGE, 1, 3)
 def _trimrange(ctx, reference, trim_rows=None, trim_cols=None):
     """Without blank outer rows/columns; trim_rows/trim_cols: 0 none, 1 leading, 2 trailing,
     3 both (default)."""
@@ -258,7 +258,7 @@ def _trimrange(ctx, reference, trim_rows=None, trim_cols=None):
     return reference
 
 
-@fn(F.OFFSET, 3, 5, volatile=True)
+@builtin(F.OFFSET, 3, 5, volatile=True)
 def _offset(ctx, reference, rows, cols, height=None, width=None):
 
     if not isinstance(reference, RangeValue):

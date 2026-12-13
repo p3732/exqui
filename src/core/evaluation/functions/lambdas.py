@@ -7,11 +7,11 @@ from ...base.values import CALC, NA, NUM, VALUE, FormulaError
 from ...formula.function_names import FunctionName as F
 from ...formula.nodes import Name, Optional
 from ..evaluator import ARRAY_COMPUTE_LIMIT, ArrayValue, Grid, Lambda, is_multi, scalar
-from ._registry import fn, integer
+from ._registry import builtin, integer
 from .arrays import matrix
 
 
-@fn(F.LAMBDA, 1, 254, lazy=True)
+@builtin(F.LAMBDA, 1, 254, lazy=True)
 def _lambda(ctx, *args):
     params = args[:-1]
     required = 0
@@ -29,7 +29,7 @@ def _lambda(ctx, *args):
     return Lambda(names, args[-1], captured, required)
 
 
-@fn(F.ISOMITTED, 1, 1, lazy=True)
+@builtin(F.ISOMITTED, 1, 1, lazy=True)
 def _isomitted(ctx, arg):
     """True for MyFn(1,) and an omitted optional [y]: MyFn(1)."""
     if not isinstance(arg, Name) or ctx.locals is None:
@@ -61,7 +61,7 @@ def _element(ctx, f: Lambda, args: list):
         return e.error
 
 
-@fn(F.MAP, 2, None)
+@builtin(F.MAP, 2, None)
 def _map(ctx, *args):
     f = _function(args[-1])
     if not all(isinstance(a, Grid) for a in args[:-1]):
@@ -96,23 +96,23 @@ def _accumulate(ctx, initial, array, function, keep: bool):
     return ArrayValue(out) if keep else acc
 
 
-@fn(F.REDUCE, 3, 3)
+@builtin(F.REDUCE, 3, 3)
 def _reduce(ctx, initial, array, function):
     return _accumulate(ctx, initial, array, function, keep=False)
 
 
-@fn(F.SCAN, 3, 3)
+@builtin(F.SCAN, 3, 3)
 def _scan(ctx, initial, array, function):
     return _accumulate(ctx, initial, array, function, keep=True)
 
 
-@fn(F.BYROW, 2, 2)
+@builtin(F.BYROW, 2, 2)
 def _byrow(ctx, array, function):
     f = _function(function)
     return ArrayValue([[_element(ctx, f, [ArrayValue([row])])] for row in matrix(ctx, array)])
 
 
-@fn(F.BYCOL, 2, 2)
+@builtin(F.BYCOL, 2, 2)
 def _bycol(ctx, array, function):
     f = _function(function)
     rows = matrix(ctx, array)
@@ -120,7 +120,7 @@ def _bycol(ctx, array, function):
     return ArrayValue([[_element(ctx, f, [ArrayValue(col)]) for col in cols]])
 
 
-@fn(F.MAKEARRAY, 3, 3)
+@builtin(F.MAKEARRAY, 3, 3)
 def _makearray(ctx, rows, cols, function):
     n, m, f = integer(ctx, rows), integer(ctx, cols), _function(function)
     if n < 1 or m < 1:
