@@ -15,17 +15,33 @@ These methods can help work around this issue. For them to work, widgets can not
 referencess to their ancestors, they look them up with `get_ancestor` instead.
 """
 
+import gc
+
 from gi.repository import GLib, GObject
+
+_collect_pending = False
 
 
 def dispose_later(obj: GObject.Object) -> None:
-    """On idle disposes `obj`.
+    """On idle disposes `obj` and frees it via garbage collection.
     `obj` or its widgets must not be used after this call."""
+    global _collect_pending
     GLib.idle_add(_dispose, obj)
+    if not _collect_pending:
+        # Lower priority makes this run after all pending disposes finished
+        _collect_pending = True
+        GLib.idle_add(_collect, priority=GLib.PRIORITY_LOW)
 
 
 def _dispose(obj: GObject.Object) -> bool:
     obj.run_dispose()
+    return GLib.SOURCE_REMOVE
+
+
+def _collect() -> bool:
+    global _collect_pending
+    _collect_pending = False
+    gc.collect()
     return GLib.SOURCE_REMOVE
 
 
