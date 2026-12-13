@@ -124,7 +124,7 @@ def external_change(ctx):
         os.remove(path)
     win.file = Gio.File.new_for_path(path)
     win.save()
-    banner = win.file_banner
+    banner = win.file_changed_banner
     check(win._file_monitor is not None, "saved file is watched")
     yield from _emit_file_change(win)
     check(not banner.get_revealed(), "own save: no changed-file banner")

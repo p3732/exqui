@@ -255,8 +255,8 @@ class ExquiWindow(
     ods_dialog = Gtk.Template.Child()
     tab_view = Gtk.Template.Child()
     selection_indicator = Gtk.Template.Child()
-    file_banner = Gtk.Template.Child()
-    links_banner = Gtk.Template.Child()
+    file_changed_banner = Gtk.Template.Child()
+    links_changed_banner = Gtk.Template.Child()
     formula_bar = Gtk.Template.Child()
     tab_overview = Gtk.Template.Child()
     sheet_switcher = Gtk.Template.Child()
@@ -1146,9 +1146,9 @@ class ExquiWindow(
         self._pivot_refresher.changed(cs)
         if cs.structure:
             self._sync_tabs()
-        if self.links_banner.get_revealed():
+        if self.links_changed_banner.get_revealed():
             if not external.has_external_refs(self.workbook):
-                self.links_banner.set_revealed(False)  # no links left (e.g. undone)
+                self.links_changed_banner.set_revealed(False)
         elif any("]" in sheet.raw(r, c) for sheet, r, c in cs.cells):
             self._update_links_banner(new_only=True)  # a formula may name another workbook
         for grid in self._grids.values():
