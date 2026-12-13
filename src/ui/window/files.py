@@ -405,7 +405,7 @@ class FilesMixin:
         if not report and _writes_back(origin):
             self.set_document(doc, origin, etag=etag)
             return
-        self.set_document(doc, None, name, origin=origin)
+        self.set_document(doc, None, name, origin=origin, etag=etag)
         if report:
             self._show_import_report(name, report)
 

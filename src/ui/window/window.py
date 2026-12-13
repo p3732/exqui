@@ -300,6 +300,8 @@ class ExquiWindow(
         self._pivot_refresher = PivotRefresher(self._pivot_problems)
         self.file: Gio.File | None = None  # where the workbook is saved
         self._etag: str | None = None  # of `file` as last read or written
+        self.origin: Gio.File | None = None  # untitled copy imported from
+        self._origin_etag: str | None = None
         self._watched_file: Gio.File | None = None
         self._file_monitor: Gio.FileMonitor | None = None
         self._pending_check = SourceId()
@@ -1081,12 +1083,14 @@ class ExquiWindow(
         csv_format=None,
         etag: str | None = None,
     ):
-        """Show the document saved in file (etag: as read). origin: file imported from;
-        csv_format: file is a CSV of the first sheet."""
+        """Show the document saved in file. etag: of file, else origin, as read; origin:
+        imported from; csv_format: file is a CSV of the first sheet."""
         self.document = document
         self.workbook = workbook = document.workbook
         self.file = file
-        self._etag = etag
+        self._etag = etag if file is not None else None
+        self.origin = origin if file is None else None
+        self._origin_etag = etag if file is None else None
         self.title_hint = title_hint
         self.csv_format = csv_format
         self.csv_sheet = workbook.sheets[0] if csv_format is not None else None

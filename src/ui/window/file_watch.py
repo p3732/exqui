@@ -32,6 +32,8 @@ class FileWatchHost(Protocol):
     locale: NumberLocale
     file: Gio.File | None
     _etag: str | None  # of `file` as last read or written
+    origin: Gio.File | None  # untitled copy imported from
+    _origin_etag: str | None
     csv_format: csv_io.CsvFormat | None
     file_changed_banner: Adw.Banner
     _watched_file: Gio.File | None
@@ -42,13 +44,20 @@ class FileWatchHost(Protocol):
     set_document: Callable[..., None]
     select_sheet: Callable[..., None]
     _show_import_report: Callable[..., None]
+    _show_imported: Callable[..., None]
     toast: Callable[..., None]
 
 
 class FileWatchMixin:
+    def _source(self) -> tuple[Gio.File | None, str | None]:
+        """`file`, else `origin`; with etag as read."""
+        if self.file is not None:
+            return self.file, self._etag
+        return self.origin, self._origin_etag
+
     def _watch_file(self) -> None:
         """Call after `file` or `_etag` changed."""
-        file = self.file
+        file = self._source()[0]
         if file is not None and self._watched_file is not None and file.equal(self._watched_file):
             self._update_file_banner()  # saved over the change
             return
@@ -74,8 +83,8 @@ class FileWatchMixin:
 
     def _update_file_banner(self) -> None:
         self._pending_check.remove()
-        file = self.file
-        if file is None or self._etag is None:  # no etag: own saves look external
+        file, read_etag = self._source()
+        if file is None or read_etag is None:  # no etag: own saves look external
             self.file_changed_banner.set_revealed(False)
             return
         name = gfile.basename(file)
@@ -87,12 +96,12 @@ class FileWatchMixin:
                     _("“{name}” was deleted or moved by another program").format(name=name)
                 )
             )
-            self.file_changed_banner.set_button_label(None)  # Save recreates it
+            self.file_changed_banner.set_button_label(None)
             self.file_changed_banner.set_revealed(True)
             return
         except OSError:
             return
-        if etag == self._etag:
+        if etag == read_etag:
             self.file_changed_banner.set_revealed(False)
             return
         self.file_changed_banner.set_title(
@@ -102,19 +111,21 @@ class FileWatchMixin:
         self.file_changed_banner.set_revealed(True)
 
     def reload(self) -> None:
-        """Read `file` again; asks before discarding changes."""
-        if self.file is None:
+        """Re-read `file` or re-import `origin`; asks before discarding changes."""
+        file = self._source()[0]
+        if file is None:
             return
         if self.document.history.modified:
-            present_alert(ReloadDialog(gfile.basename(self.file)), self, {"reload": self._reload})
+            present_alert(ReloadDialog(gfile.basename(file)), self, {"reload": self._reload})
         else:
             self._reload()
 
     def _reload(self) -> None:
-        """Unlike opening, keeps xlsx/ods as the window's file."""
-        file = self.file
+        """Keeps xlsx/ods as the window's file (unlike opening); re-imports copies."""
+        file = self._source()[0]
         if file is None:
             return
+        copy = self.file is None
         grid = self.grid()
         if grid is not None and grid.editing:
             grid.cancel_edit()
@@ -144,9 +155,12 @@ class FileWatchMixin:
             error = (e.strerror if isinstance(e, OSError) else None) or str(e)
             self.toast(_("Could not reload “{name}”: {error}").format(name=name, error=error))
             return
-        self.set_document(Document(wb), file, csv_format=csv_format, etag=etag)
+        if copy:  # in place if now lossless
+            self._show_imported(Document(wb), report, name, file, etag)
+        else:
+            self.set_document(Document(wb), file, csv_format=csv_format, etag=etag)
         reloaded = self.document.workbook.sheet_by_name(sheet_name) if sheet_name else None
         if reloaded is not None and not reloaded.hidden:
             self.select_sheet(reloaded)
-        if report:
+        if report and not copy:  # _show_imported shows it
             self._show_import_report(name, report)
