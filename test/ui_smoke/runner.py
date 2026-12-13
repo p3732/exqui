@@ -6,6 +6,8 @@
 Environment variables:
 - EXQUI_SMOKE_ONLY=data.tables,toolbar picks steps (`area.step`) or areas
 - EXQUI_SMOKE_SHUFFLE=<seed> shuffles them
+- EXQUI_SMOKE_SHARD=<i>/<n> runs every n-th of them, starting with the i-th (from 0); set by
+  build-aux/run-ui-smoke.sh for EXQUI_SMOKE_JOBS parallel processes
 - EXQUI_SMOKE_LANG sets the locale (default de_DE.UTF-8; via build-aux/run-ui-smoke.sh)
 - EXQUI_SMOKE_STEP_MS=<ms> fixed pause per step instead of waiting for the next painted
   frame (tells timing problems from real failures)
@@ -123,7 +125,8 @@ def step_name(step):
 
 
 def selected_steps():
-    """STEPS narrowed by EXQUI_SMOKE_ONLY, shuffled by EXQUI_SMOKE_SHUFFLE."""
+    """STEPS narrowed by EXQUI_SMOKE_ONLY, shuffled by EXQUI_SMOKE_SHUFFLE, of the shard
+    EXQUI_SMOKE_SHARD."""
     chosen = list(STEPS)
     only = [s for n in os.environ.get("EXQUI_SMOKE_ONLY", "").split(",") if (s := n.strip())]
     if only:
@@ -139,6 +142,10 @@ def selected_steps():
     if seed:
         random.Random(seed).shuffle(chosen)
         print(f"     order shuffled with seed {seed}")
+    shard = os.environ.get("EXQUI_SMOKE_SHARD")
+    if shard:
+        index, count = map(int, shard.split("/"))
+        chosen = chosen[index::count]
     return chosen
 
 
