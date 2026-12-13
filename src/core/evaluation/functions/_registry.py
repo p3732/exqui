@@ -45,7 +45,7 @@ class Function:
 FUNCTIONS: dict[FunctionName, Function] = {}
 
 
-def fn(
+def builtin(
     name: FunctionName,
     min_args: int = 0,
     max_args: int | None = None,
@@ -53,6 +53,12 @@ def fn(
     lazy: bool = False,
     volatile: bool = False,
 ):
+    """Register a decorated callable as `name` that can be used in formulas.
+    It accepts `min_args` to `max_args` arguments (None -> unlimited).
+    `lazy`: the callable gets unevaluated AST nodes instead of argument values.
+    `volatile`: the result is recomputed on every recalculation (e.g. NOW, RAND).
+    """
+
     def register(impl):
         lift = SINGLE_VALUE_ARGS.get(name)
         FUNCTIONS[name] = Function(name, impl, min_args, max_args, lazy, volatile, lift)

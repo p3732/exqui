@@ -8,7 +8,7 @@ import math
 from ...base.values import NA, CellError, FormulaError, is_number
 from ...formula.function_names import FunctionName as F
 from ..evaluator import MultiRange, RangeValue, broadcast, evaluate_node, is_multi, scalar
-from ._registry import fn, num, value
+from ._registry import builtin, num, value
 
 
 def _test(ctx, node, predicate):
@@ -26,37 +26,37 @@ def _test(ctx, node, predicate):
         return predicate(e.error)
 
 
-@fn(F.ISBLANK, 1, 1, lazy=True)
+@builtin(F.ISBLANK, 1, 1, lazy=True)
 def _isblank(ctx, x):
     return _test(ctx, x, lambda v: v is None)
 
 
-@fn(F.ISNUMBER, 1, 1, lazy=True)
+@builtin(F.ISNUMBER, 1, 1, lazy=True)
 def _isnumber(ctx, x):
     return _test(ctx, x, is_number)
 
 
-@fn(F.ISTEXT, 1, 1, lazy=True)
+@builtin(F.ISTEXT, 1, 1, lazy=True)
 def _istext(ctx, x):
     return _test(ctx, x, lambda v: isinstance(v, str))
 
 
-@fn(F.ISLOGICAL, 1, 1, lazy=True)
+@builtin(F.ISLOGICAL, 1, 1, lazy=True)
 def _islogical(ctx, x):
     return _test(ctx, x, lambda v: isinstance(v, bool))
 
 
-@fn(F.ISERROR, 1, 1, lazy=True)
+@builtin(F.ISERROR, 1, 1, lazy=True)
 def _iserror(ctx, x):
     return _test(ctx, x, lambda v: isinstance(v, CellError))
 
 
-@fn(F.ISNA, 1, 1, lazy=True)
+@builtin(F.ISNA, 1, 1, lazy=True)
 def _isna(ctx, x):
     return _test(ctx, x, lambda v: v is NA)
 
 
-@fn(F.ISREF, 1, 1, lazy=True)
+@builtin(F.ISREF, 1, 1, lazy=True)
 def _isref(ctx, x):
     """TRUE for a reference (also from a name, INDEX/OFFSET, a union or a 3D reference);
     one result even for a range. An invalid reference (#REF!) is FALSE."""
@@ -67,7 +67,7 @@ def _isref(ctx, x):
     return isinstance(v, (RangeValue, MultiRange))
 
 
-@fn(F.N, 1, 1)
+@builtin(F.N, 1, 1)
 def _n(ctx, v):
     v = value(ctx, v)
     if isinstance(v, bool):
@@ -75,17 +75,17 @@ def _n(ctx, v):
     return float(v) if is_number(v) else 0.0
 
 
-@fn(F.T, 1, 1)
+@builtin(F.T, 1, 1)
 def _t(ctx, v):
     v = value(ctx, v)
     return v if isinstance(v, str) else ""
 
 
-@fn(F.ISEVEN, 1, 1)
+@builtin(F.ISEVEN, 1, 1)
 def _iseven(ctx, x):
     return math.trunc(num(ctx, x)) % 2 == 0
 
 
-@fn(F.ISODD, 1, 1)
+@builtin(F.ISODD, 1, 1)
 def _isodd(ctx, x):
     return math.trunc(num(ctx, x)) % 2 == 1

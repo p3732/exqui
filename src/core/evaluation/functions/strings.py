@@ -10,7 +10,7 @@ from ...formula.criteria import wildcard_regex
 from ...formula.function_names import FunctionName as F
 from ...text.formatting import format_value, parse_input
 from ..evaluator import Grid, scalar
-from ._registry import boolean, expand, fn, integer, text
+from ._registry import boolean, builtin, expand, integer, text
 
 
 def _texts(args):
@@ -25,28 +25,28 @@ def _texts(args):
             yield to_text(a)
 
 
-@fn(F.CONCAT, 1)
+@builtin(F.CONCAT, 1)
 def _concat(ctx, *args):
     return "".join(_texts(args))
 
 
-@fn(F.CONCATENATE, 1)
+@builtin(F.CONCATENATE, 1)
 def _concatenate(ctx, *args):
     return "".join(text(ctx, a) for a in args)
 
 
-@fn(F.TEXTJOIN, 3)
+@builtin(F.TEXTJOIN, 3)
 def _textjoin(ctx, delim, ignore_empty, *args):
     sep, skip = text(ctx, delim), boolean(ctx, ignore_empty)
     return sep.join(s for s in _texts(args) if s or not skip)
 
 
-@fn(F.LEN, 1, 1)
+@builtin(F.LEN, 1, 1)
 def _len(ctx, x):
     return float(len(text(ctx, x)))
 
 
-@fn(F.LEFT, 1, 2)
+@builtin(F.LEFT, 1, 2)
 def _left(ctx, s, n=1.0):
     k = integer(ctx, n)
     if k < 0:
@@ -54,7 +54,7 @@ def _left(ctx, s, n=1.0):
     return text(ctx, s)[:k]
 
 
-@fn(F.RIGHT, 1, 2)
+@builtin(F.RIGHT, 1, 2)
 def _right(ctx, s, n=1.0):
     k = integer(ctx, n)
     if k < 0:
@@ -63,7 +63,7 @@ def _right(ctx, s, n=1.0):
     return t[max(len(t) - k, 0) :] if k else ""
 
 
-@fn(F.MID, 3, 3)
+@builtin(F.MID, 3, 3)
 def _mid(ctx, s, start, n):
     a, k = integer(ctx, start), integer(ctx, n)
     if a < 1 or k < 0:
@@ -76,17 +76,17 @@ def _per_char(t: str, change) -> str:
     return "".join(c2 if len(c2 := change(c)) == 1 else c for c in t)
 
 
-@fn(F.UPPER, 1, 1)
+@builtin(F.UPPER, 1, 1)
 def _upper(ctx, s):
     return _per_char(text(ctx, s), str.upper)
 
 
-@fn(F.LOWER, 1, 1)
+@builtin(F.LOWER, 1, 1)
 def _lower(ctx, s):
     return _per_char(text(ctx, s), str.lower)
 
 
-@fn(F.PROPER, 1, 1)
+@builtin(F.PROPER, 1, 1)
 def _proper(ctx, s):
     def word(m):
         w = m.group()
@@ -95,12 +95,12 @@ def _proper(ctx, s):
     return re.sub(r"[^\W\d_]+", word, _per_char(text(ctx, s), str.lower))
 
 
-@fn(F.TRIM, 1, 1)
+@builtin(F.TRIM, 1, 1)
 def _trim(ctx, s):
     return re.sub(r" +", " ", text(ctx, s)).strip(" ")
 
 
-@fn(F.REPT, 2, 2)
+@builtin(F.REPT, 2, 2)
 def _rept(ctx, s, n):
     k = integer(ctx, n)
     if k < 0:
@@ -108,7 +108,7 @@ def _rept(ctx, s, n):
     return text(ctx, s) * k
 
 
-@fn(F.FIND, 2, 3)
+@builtin(F.FIND, 2, 3)
 def _find(ctx, needle, hay, start=1.0):
     i = integer(ctx, start)
     h = text(ctx, hay)
@@ -120,7 +120,7 @@ def _find(ctx, needle, hay, start=1.0):
     return float(pos + 1)
 
 
-@fn(F.SEARCH, 2, 3)
+@builtin(F.SEARCH, 2, 3)
 def _search(ctx, needle, hay, start=1.0):
     i = integer(ctx, start)
     h = text(ctx, hay)
@@ -132,7 +132,7 @@ def _search(ctx, needle, hay, start=1.0):
     return float(m.start() + 1)
 
 
-@fn(F.SUBSTITUTE, 3, 4)
+@builtin(F.SUBSTITUTE, 3, 4)
 def _substitute(ctx, s, old, new, instance=None):
     t, o, n = text(ctx, s), text(ctx, old), text(ctx, new)
     if not o:
@@ -150,7 +150,7 @@ def _substitute(ctx, s, old, new, instance=None):
     return t[:pos] + n + t[pos + len(o) :]
 
 
-@fn(F.VALUE, 1, 1)
+@builtin(F.VALUE, 1, 1)
 def _value(ctx, s):
 
     v = scalar(s, ctx)
@@ -162,7 +162,7 @@ def _value(ctx, s):
     raise FormulaError(VALUE)
 
 
-@fn(F.TEXT, 2, 2)
+@builtin(F.TEXT, 2, 2)
 def _text(ctx, value, fmt):
 
     v = scalar(value, ctx)
@@ -203,7 +203,7 @@ def _text_split_at(ctx, value, delimiter, instance, match_mode, match_end, if_no
     return t[:pos] if before else t[pos + length :]
 
 
-@fn(F.TEXTBEFORE, 2, 6)
+@builtin(F.TEXTBEFORE, 2, 6)
 def _textbefore(
     ctx, value, delimiter, instance=1.0, match_mode=0.0, match_end=0.0, if_not_found=None
 ):
@@ -212,7 +212,7 @@ def _textbefore(
     )
 
 
-@fn(F.TEXTAFTER, 2, 6)
+@builtin(F.TEXTAFTER, 2, 6)
 def _textafter(
     ctx, value, delimiter, instance=1.0, match_mode=0.0, match_end=0.0, if_not_found=None
 ):
@@ -221,17 +221,17 @@ def _textafter(
     )
 
 
-@fn(F.EXACT, 2, 2)
+@builtin(F.EXACT, 2, 2)
 def _exact(ctx, a, b):
     return text(ctx, a) == text(ctx, b)
 
 
-@fn(F.CLEAN, 1, 1)
+@builtin(F.CLEAN, 1, 1)
 def _clean(ctx, s):
     return "".join(ch for ch in text(ctx, s) if ord(ch) >= 32)
 
 
-@fn(F.CHAR, 1, 1)
+@builtin(F.CHAR, 1, 1)
 def _char(ctx, n):
     code = integer(ctx, n)
     if not 1 <= code <= 255:
@@ -239,7 +239,7 @@ def _char(ctx, n):
     return bytes([code]).decode("cp1252", errors="replace")
 
 
-@fn(F.CODE, 1, 1)
+@builtin(F.CODE, 1, 1)
 def _code(ctx, s):
     t = text(ctx, s)
     if not t:
@@ -250,6 +250,6 @@ def _code(ctx, s):
         return float(ord(t[0]))
 
 
-@fn(F.HYPERLINK, 1, 2)
+@builtin(F.HYPERLINK, 1, 2)
 def _hyperlink(ctx, link, friendly=None):
     return scalar(friendly, ctx) if friendly is not None else text(ctx, link)

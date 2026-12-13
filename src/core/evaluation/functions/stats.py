@@ -22,8 +22,8 @@ from ...formula.nodes import Call, walk
 from ..evaluator import Grid, RangeValue, evaluate_node
 from ._registry import (
     alias,
+    builtin,
     expand,
-    fn,
     integer,
     iter_numbers,
     iter_values,
@@ -32,17 +32,17 @@ from ._registry import (
 )
 
 
-@fn(F.MIN, 1)
+@builtin(F.MIN, 1)
 def _min(ctx, *args):
     return min(iter_numbers(args), default=0.0)
 
 
-@fn(F.MAX, 1)
+@builtin(F.MAX, 1)
 def _max(ctx, *args):
     return max(iter_numbers(args), default=0.0)
 
 
-@fn(F.AVERAGE, 1)
+@builtin(F.AVERAGE, 1)
 def _average(ctx, *args):
     nums = list(iter_numbers(args))
     if not nums:
@@ -50,7 +50,7 @@ def _average(ctx, *args):
     return math.fsum(nums) / len(nums)
 
 
-@fn(F.MEDIAN, 1)
+@builtin(F.MEDIAN, 1)
 def _median(ctx, *args):
     nums = list(iter_numbers(args))
     if not nums:
@@ -58,7 +58,7 @@ def _median(ctx, *args):
     return float(statistics.median(nums))
 
 
-@fn(F.STDEV, 1)
+@builtin(F.STDEV, 1)
 def _stdev(ctx, *args):
     nums = list(iter_numbers(args))
     if len(nums) < 2:
@@ -77,7 +77,7 @@ def _count_argument(a) -> int:
     return 0
 
 
-@fn(F.COUNT, 1, lazy=True)
+@builtin(F.COUNT, 1, lazy=True)
 def _count(ctx, *nodes):
     n = 0
     outer, ctx.array = ctx.array, True
@@ -90,12 +90,12 @@ def _count(ctx, *nodes):
     return float(n)
 
 
-@fn(F.COUNTA, 1)
+@builtin(F.COUNTA, 1)
 def _counta(ctx, *args):
     return float(sum(1 for v in iter_values(args) if v is not None))
 
 
-@fn(F.COUNTBLANK, 1, 1)
+@builtin(F.COUNTBLANK, 1, 1)
 def _countblank(ctx, rng):
     if not isinstance(rng, Grid):
         raise FormulaError(VALUE)
@@ -107,7 +107,7 @@ def _sorted_numbers(args) -> list[float]:
     return sorted(iter_numbers(args))
 
 
-@fn(F.LARGE, 2, 2)
+@builtin(F.LARGE, 2, 2)
 def _large(ctx, values, k):
     nums, n = _sorted_numbers([values]), integer(ctx, k)
     if not 1 <= n <= len(nums):
@@ -115,7 +115,7 @@ def _large(ctx, values, k):
     return nums[-n]
 
 
-@fn(F.SMALL, 2, 2)
+@builtin(F.SMALL, 2, 2)
 def _small(ctx, values, k):
     nums, n = _sorted_numbers([values]), integer(ctx, k)
     if not 1 <= n <= len(nums):
@@ -123,7 +123,7 @@ def _small(ctx, values, k):
     return nums[n - 1]
 
 
-@fn(F.RANK, 2, 3)
+@builtin(F.RANK, 2, 3)
 def _rank(ctx, number, ref, order=0.0):
     x = num(ctx, number)
     nums = list(iter_numbers([range_arg(ref)]))
@@ -145,17 +145,17 @@ def _variance(nums: list[float], sample: bool) -> float:
     return statistics.variance(nums) if sample else statistics.pvariance(nums)
 
 
-@fn(F.VAR, 1)
+@builtin(F.VAR, 1)
 def _var(ctx, *args):
     return _variance(list(iter_numbers(args)), True)
 
 
-@fn(F.VARP, 1)
+@builtin(F.VARP, 1)
 def _varp(ctx, *args):
     return _variance(list(iter_numbers(args)), False)
 
 
-@fn(F.STDEVP, 1)
+@builtin(F.STDEVP, 1)
 def _stdevp(ctx, *args):
     return math.sqrt(_variance(list(iter_numbers(args)), False))
 
@@ -191,7 +191,7 @@ def _subtotal_values(refs, skip_hidden: bool) -> list:
     return out
 
 
-@fn(F.SUBTOTAL, 2)
+@builtin(F.SUBTOTAL, 2)
 def _subtotal(ctx, function_num, *refs):
     n = integer(ctx, function_num)
     base, skip_hidden = (n - 100, True) if n > 100 else (n, False)

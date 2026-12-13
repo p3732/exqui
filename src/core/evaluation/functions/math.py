@@ -9,25 +9,25 @@ import random
 from ...base.values import DIV0, NUM, CellError, FormulaError, check_number, is_number
 from ...formula.function_names import FunctionName as F
 from ..evaluator import power
-from ._registry import alias, fn, integer, iter_numbers, num, range_arg, scan_shape
+from ._registry import alias, builtin, integer, iter_numbers, num, range_arg, scan_shape
 
 
-@fn(F.SUM, 1)
+@builtin(F.SUM, 1)
 def _sum(ctx, *args):
     return math.fsum(iter_numbers(args))
 
 
-@fn(F.PRODUCT, 1)
+@builtin(F.PRODUCT, 1)
 def _product(ctx, *args):
     return check_number(math.prod(iter_numbers(args)))
 
 
-@fn(F.ABS, 1, 1)
+@builtin(F.ABS, 1, 1)
 def _abs(ctx, x):
     return abs(num(ctx, x))
 
 
-@fn(F.SIGN, 1, 1)
+@builtin(F.SIGN, 1, 1)
 def _sign(ctx, x):
     v = num(ctx, x)
     return float((v > 0) - (v < 0))
@@ -41,34 +41,34 @@ def _round_half_away(x: float, digits: int) -> float:
     return math.copysign(y / factor, x)
 
 
-@fn(F.ROUND, 1, 2)
+@builtin(F.ROUND, 1, 2)
 def _round(ctx, x, digits=0.0):
     return _round_half_away(num(ctx, x), integer(ctx, digits))
 
 
-@fn(F.ROUNDUP, 1, 2)
+@builtin(F.ROUNDUP, 1, 2)
 def _roundup(ctx, x, digits=0.0):
     v, factor = num(ctx, x), 10.0 ** integer(ctx, digits)
     return math.copysign(math.ceil(round(abs(v) * factor, 9)) / factor, v)
 
 
-@fn(F.ROUNDDOWN, 1, 2)
+@builtin(F.ROUNDDOWN, 1, 2)
 def _rounddown(ctx, x, digits=0.0):
     v, factor = num(ctx, x), 10.0 ** integer(ctx, digits)
     return math.copysign(math.floor(round(abs(v) * factor, 9)) / factor, v)
 
 
-@fn(F.TRUNC, 1, 2)
+@builtin(F.TRUNC, 1, 2)
 def _trunc(ctx, x, digits=0.0):
     return _rounddown(ctx, x, digits)
 
 
-@fn(F.INT, 1, 1)
+@builtin(F.INT, 1, 1)
 def _int(ctx, x):
     return float(math.floor(num(ctx, x)))
 
 
-@fn(F.MOD, 2, 2)
+@builtin(F.MOD, 2, 2)
 def _mod(ctx, a, b):
     d = num(ctx, b)
     if d == 0:
@@ -77,12 +77,12 @@ def _mod(ctx, a, b):
     return n - d * math.floor(n / d)
 
 
-@fn(F.POWER, 2, 2)
+@builtin(F.POWER, 2, 2)
 def _power(ctx, a, b):
     return power(num(ctx, a), num(ctx, b))
 
 
-@fn(F.SQRT, 1, 1)
+@builtin(F.SQRT, 1, 1)
 def _sqrt(ctx, x):
     v = num(ctx, x)
     if v < 0:
@@ -90,7 +90,7 @@ def _sqrt(ctx, x):
     return math.sqrt(v)
 
 
-@fn(F.EXP, 1, 1)
+@builtin(F.EXP, 1, 1)
 def _exp(ctx, x):
     try:
         return math.exp(num(ctx, x))
@@ -98,7 +98,7 @@ def _exp(ctx, x):
         raise FormulaError(NUM)
 
 
-@fn(F.LN, 1, 1)
+@builtin(F.LN, 1, 1)
 def _ln(ctx, x):
     v = num(ctx, x)
     if v <= 0:
@@ -106,7 +106,7 @@ def _ln(ctx, x):
     return math.log(v)
 
 
-@fn(F.LOG10, 1, 1)
+@builtin(F.LOG10, 1, 1)
 def _log10(ctx, x):
     v = num(ctx, x)
     if v <= 0:
@@ -114,17 +114,17 @@ def _log10(ctx, x):
     return math.log10(v)
 
 
-@fn(F.PI, 0, 0)
+@builtin(F.PI, 0, 0)
 def _pi(ctx):
     return math.pi
 
 
-@fn(F.RAND, 0, 0, volatile=True)
+@builtin(F.RAND, 0, 0, volatile=True)
 def _rand(ctx):
     return random.random()
 
 
-@fn(F.RANDBETWEEN, 2, 2, volatile=True)
+@builtin(F.RANDBETWEEN, 2, 2, volatile=True)
 def _randbetween(ctx, lo, hi):
     a, b = math.ceil(num(ctx, lo)), math.floor(num(ctx, hi))
     if a > b:
@@ -132,7 +132,7 @@ def _randbetween(ctx, lo, hi):
     return float(random.randint(a, b))
 
 
-@fn(F.SUMPRODUCT, 1)
+@builtin(F.SUMPRODUCT, 1)
 def _sumproduct(ctx, *ranges):
     grids = [range_arg(r) for r in ranges]
     rows, cols = scan_shape(grids)
@@ -163,12 +163,12 @@ def _round_to_multiple(ctx, x, significance, up: bool) -> float:
     return q * s
 
 
-@fn(F.CEILING, 1, 2)
+@builtin(F.CEILING, 1, 2)
 def _ceiling(ctx, x, significance=None):
     return _round_to_multiple(ctx, x, significance, up=True)
 
 
-@fn(F.FLOOR, 1, 2)
+@builtin(F.FLOOR, 1, 2)
 def _floor(ctx, x, significance=None):
     return _round_to_multiple(ctx, x, significance, up=False)
 
@@ -186,17 +186,17 @@ def _round_to_multiple_math(ctx, x, significance, mode, up: bool) -> float:
     return q * s
 
 
-@fn(F.CEILING_MATH, 1, 3)
+@builtin(F.CEILING_MATH, 1, 3)
 def _ceiling_math(ctx, x, significance=None, mode=None):
     return _round_to_multiple_math(ctx, x, significance, mode, up=True)
 
 
-@fn(F.FLOOR_MATH, 1, 3)
+@builtin(F.FLOOR_MATH, 1, 3)
 def _floor_math(ctx, x, significance=None, mode=None):
     return _round_to_multiple_math(ctx, x, significance, mode, up=False)
 
 
-@fn(F.MROUND, 2, 2)
+@builtin(F.MROUND, 2, 2)
 def _mround(ctx, x, multiple):
     v, m = num(ctx, x), num(ctx, multiple)
     if m == 0:
@@ -206,7 +206,7 @@ def _mround(ctx, x, multiple):
     return _round_half_away(v / m, 0) * m
 
 
-@fn(F.QUOTIENT, 2, 2)
+@builtin(F.QUOTIENT, 2, 2)
 def _quotient(ctx, a, b):
     d = num(ctx, b)
     if d == 0:

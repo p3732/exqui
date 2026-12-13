@@ -12,7 +12,7 @@ from ...base.values import NUM, VALUE, FormulaError, is_number
 from ...formula.function_names import FunctionName as F
 from ...text.formatting import parse_input
 from ..evaluator import Grid
-from ._registry import fn, integer, num, text
+from ._registry import builtin, integer, num, text
 
 
 def _date_of(ctx, v) -> dt.datetime:
@@ -27,7 +27,7 @@ def _date_of(ctx, v) -> dt.datetime:
     return dates.from_serial(serial)
 
 
-@fn(F.DATE, 3, 3)
+@builtin(F.DATE, 3, 3)
 def _date(ctx, y, m, d):
     year = integer(ctx, y)
     if 0 <= year < 1900:
@@ -38,7 +38,7 @@ def _date(ctx, y, m, d):
         raise FormulaError(NUM)
 
 
-@fn(F.TIME, 3, 3)
+@builtin(F.TIME, 3, 3)
 def _time(ctx, h, m, s):
     total = integer(ctx, h) * 3600 + integer(ctx, m) * 60 + integer(ctx, s)
     if total < 0:
@@ -46,47 +46,47 @@ def _time(ctx, h, m, s):
     return (total % 86400) / 86400
 
 
-@fn(F.TODAY, 0, 0, volatile=True)
+@builtin(F.TODAY, 0, 0, volatile=True)
 def _today(ctx):
     return dates.to_serial(dt.date.today())
 
 
-@fn(F.NOW, 0, 0, volatile=True)
+@builtin(F.NOW, 0, 0, volatile=True)
 def _now(ctx):
     return dates.to_serial(dt.datetime.now())
 
 
-@fn(F.YEAR, 1, 1)
+@builtin(F.YEAR, 1, 1)
 def _year(ctx, d):
     return float(_date_of(ctx, d).year)
 
 
-@fn(F.MONTH, 1, 1)
+@builtin(F.MONTH, 1, 1)
 def _month(ctx, d):
     return float(_date_of(ctx, d).month)
 
 
-@fn(F.DAY, 1, 1)
+@builtin(F.DAY, 1, 1)
 def _day(ctx, d):
     return float(_date_of(ctx, d).day)
 
 
-@fn(F.HOUR, 1, 1)
+@builtin(F.HOUR, 1, 1)
 def _hour(ctx, d):
     return float(_date_of(ctx, d).hour)
 
 
-@fn(F.MINUTE, 1, 1)
+@builtin(F.MINUTE, 1, 1)
 def _minute(ctx, d):
     return float(_date_of(ctx, d).minute)
 
 
-@fn(F.SECOND, 1, 1)
+@builtin(F.SECOND, 1, 1)
 def _second(ctx, d):
     return float(_date_of(ctx, d).second)
 
 
-@fn(F.WEEKDAY, 1, 2)
+@builtin(F.WEEKDAY, 1, 2)
 def _weekday(ctx, d, kind=1.0):
     wd = _date_of(ctx, d).isoweekday()  # Mon=1..Sun=7
     k = integer(ctx, kind)
@@ -106,7 +106,7 @@ def _add_months(d: dt.datetime, months: int) -> tuple[int, int]:
     return index // 12, index % 12 + 1
 
 
-@fn(F.EDATE, 2, 2)
+@builtin(F.EDATE, 2, 2)
 def _edate(ctx, start, months):
     d = _date_of(ctx, start)
     year, month = _add_months(d, integer(ctx, months))
@@ -115,7 +115,7 @@ def _edate(ctx, start, months):
     return dates.to_serial(dt.date(year, month, day))
 
 
-@fn(F.EOMONTH, 2, 2)
+@builtin(F.EOMONTH, 2, 2)
 def _eomonth(ctx, start, months):
     d = _date_of(ctx, start)
     year, month = _add_months(d, integer(ctx, months))
@@ -123,7 +123,7 @@ def _eomonth(ctx, start, months):
     return dates.to_serial(dt.date(year, month, calendar.monthrange(year, month)[1]))
 
 
-@fn(F.DAYS, 2, 2)
+@builtin(F.DAYS, 2, 2)
 def _days(ctx, end, start):
     return float(math.floor(num(ctx, end)) - math.floor(num(ctx, start)))
 
@@ -136,7 +136,7 @@ def _holidays(ctx, holidays) -> set[int]:
     return {math.floor(num(ctx, holidays))}
 
 
-@fn(F.NETWORKDAYS, 2, 3)
+@builtin(F.NETWORKDAYS, 2, 3)
 def _networkdays(ctx, start, end, holidays=None):
     a, b = math.floor(num(ctx, start)), math.floor(num(ctx, end))
     sign = 1
@@ -150,7 +150,7 @@ def _networkdays(ctx, start, end, holidays=None):
     return float(sign * count)
 
 
-@fn(F.WORKDAY, 2, 3)
+@builtin(F.WORKDAY, 2, 3)
 def _workday(ctx, start, days, holidays=None):
     serial, n = math.floor(num(ctx, start)), integer(ctx, days)
     step = 1 if n >= 0 else -1
@@ -175,18 +175,18 @@ def _parsed_serial(ctx, value) -> float:
     return parsed.value
 
 
-@fn(F.DATEVALUE, 1, 1)
+@builtin(F.DATEVALUE, 1, 1)
 def _datevalue(ctx, value):
     return float(math.floor(_parsed_serial(ctx, value)))
 
 
-@fn(F.TIMEVALUE, 1, 1)
+@builtin(F.TIMEVALUE, 1, 1)
 def _timevalue(ctx, value):
     serial = _parsed_serial(ctx, value)
     return serial - math.floor(serial)
 
 
-@fn(F.DATEDIF, 3, 3)
+@builtin(F.DATEDIF, 3, 3)
 def _datedif(ctx, start, end, unit):
     a, b = _date_of(ctx, start), _date_of(ctx, end)
     if a > b:
