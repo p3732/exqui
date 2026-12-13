@@ -15,6 +15,7 @@ import inspect
 import os
 import random
 import sys
+import time
 import traceback
 
 from exqui.app import ExquiApplication
@@ -141,24 +142,48 @@ def selected_steps():
     return chosen
 
 
-def steps(app, outdir):
-    """Selected steps (yield from), each in a fresh window; yields wait for a painted frame."""
+def counted(gen, tally):
+    """`gen` (yield from), counting its yields (frames) in tally[0]."""
+    while True:
+        try:
+            next(gen)
+        except StopIteration as stop:
+            return stop.value
+        tally[0] += 1
+        yield
+
+
+def steps(app, outdir, times):
+    """Selected steps (yield from), each in a fresh window; yields wait for a painted frame.
+
+    Appends (seconds, frames, name) per step, including its fresh window, to `times`.
+    """
     configure()
     for step in selected_steps():
-        ctx = yield from fresh(app, outdir)
+        start, tally = time.monotonic(), [0]
+        ctx = yield from counted(fresh(app, outdir), tally)
         print(f"---- {step_name(step)}")
         try:
             if inspect.isgeneratorfunction(step):
-                yield from step(ctx)
+                yield from counted(step(ctx), tally)
             else:
                 step(ctx)
         except Exception:  # noqa: BLE001  (other steps still run)
             traceback.print_exc()
             util.check(False, f"{step_name(step)} raised an exception")
+        times.append((time.monotonic() - start, tally[0], step_name(step)))
 
 
-def on_activate(app, outdir):
-    gen = steps(app, outdir)
+def print_times(times, slowest=10):
+    """Slowest steps and total runtime."""
+    total = sum(t for t, _, _ in times)
+    print(f"\n{len(times)} steps in {total:.1f} s; slowest:")
+    for seconds, n, name in sorted(times, reverse=True)[:slowest]:
+        print(f"{seconds:6.2f} s {n:5d} frames  {name}")
+
+
+def on_activate(app, outdir, times):
+    gen = steps(app, outdir, times)
 
     def advance():
         try:
@@ -199,7 +224,9 @@ def run(outdir):
     sys.excepthook = util.record_exception
     app = ExquiApplication("smoke")
     app.set_flags(app.get_flags() | Gio.ApplicationFlags.NON_UNIQUE)
-    app.connect("activate", on_activate, outdir)
+    times = []
+    app.connect("activate", on_activate, outdir, times)
     app.run([sys.argv[0]])
+    print_times(times)
     print(f"\n{len(util.failures)} failure(s)")
     return 1 if util.failures else 0
