@@ -15,11 +15,13 @@ files are written byte for byte (encodings, delimiters, line endings as other pr
 them). All content is made up; pictures are drawn here.
 """
 
+import contextlib
 import datetime as dt
 import io
 import math
 import pathlib
 import struct
+import sys
 import zlib
 
 import openpyxl
@@ -724,19 +726,32 @@ def outputs() -> dict:
     }
 
 
+@contextlib.contextmanager
+def exclusive():
+    """Only one process generates at a time."""
+    if sys.platform == "win32":
+        # No fcntl on Windows, but there only one test process runs
+        yield
+        return
+    import fcntl
+
+    with open(__file__) as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)  # released on close
+        yield
+
+
 def generate(missing_only: bool = False) -> list[str]:
     """Write the examples (missing_only: generators with a missing file); returns those run."""
     run = []
-    for make, names in outputs().items():
-        if missing_only and all((HERE / name).exists() for name in names):
-            continue
-        make()
-        run.append(make.__name__)
+    with exclusive():
+        for make, names in outputs().items():
+            if missing_only and all((HERE / name).exists() for name in names):
+                continue
+            make()
+            run.append(make.__name__)
     return run
 
 
 if __name__ == "__main__":
-    import sys
-
     for name in generate(missing_only="--missing" in sys.argv[1:]):
         print("wrote", name)

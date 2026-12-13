@@ -23,13 +23,23 @@ subdir('po')
 
 pytest = find_program('pytest', 'pytest-3', required: false)
 if pytest.found()
-    test(
-        'core',
-        pytest,
-        args: ['-q', meson.project_source_root() / 'test'],  # settings: pytest.ini
-        workdir: meson.project_source_root(),
-        suite: 'unit',
-    )
+    tests_dir = meson.project_source_root() / 'test'
+    # ron slowest tests in parallel on their own
+    slow = [tests_dir / 'codebase', tests_dir / 'core' / 'evaluation']
+    pytest_runs = {
+        'core-codebase': [slow[0]],
+        'core-evaluation': [slow[1]],
+        'core-other': [tests_dir, '--ignore', slow[0], '--ignore', slow[1]],
+    }
+    foreach name, args : pytest_runs
+        test(
+            name,
+            pytest,
+            args: ['-q'] + args,
+            workdir: meson.project_source_root(),
+            suite: 'unit',
+        )
+    endforeach
 endif
 
 # REUSE license/copyright check
