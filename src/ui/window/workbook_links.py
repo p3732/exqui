@@ -29,7 +29,7 @@ class LinksHost(Protocol):
     document: Document
     workbook: Workbook
     local_path: str | None  # of the shown workbook's file
-    links_banner: Adw.Banner
+    links_changed_banner: Adw.Banner
     _link_base: str | None  # folder relative link paths start from
     _link_access: dict  # casefolded book -> readable path picked this session
     _closed: bool  # window was closed
@@ -49,9 +49,9 @@ class LinksMixin:
         wb = self.workbook
         if new_only:
             if external.unread(wb):
-                self.links_banner.set_revealed(True)
+                self.links_changed_banner.set_revealed(True)
         else:
-            self.links_banner.set_revealed(external.has_external_refs(wb))
+            self.links_changed_banner.set_revealed(external.has_external_refs(wb))
 
     def _rebase_links(self, path: str | None) -> Callable[[], None]:
         """Rebase relative links onto path's folder; returns an undo."""
@@ -130,7 +130,7 @@ class LinksMixin:
                 ).format(count=len(failed))
             )
         elif read:
-            self.links_banner.set_revealed(False)
+            self.links_changed_banner.set_revealed(False)
             self.toast(
                 ngettext(
                     "Updated {count} linked workbook", "Updated {count} linked workbooks", read

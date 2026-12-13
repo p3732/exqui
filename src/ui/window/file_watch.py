@@ -33,7 +33,7 @@ class FileWatchHost(Protocol):
     file: Gio.File | None
     _etag: str | None  # of `file` as last read or written
     csv_format: csv_io.CsvFormat | None
-    file_banner: Adw.Banner
+    file_changed_banner: Adw.Banner
     _watched_file: Gio.File | None
     _file_monitor: Gio.FileMonitor | None
     _pending_check: SourceId
@@ -53,7 +53,7 @@ class FileWatchMixin:
             self._update_file_banner()  # saved over the change
             return
         self._unwatch_file()
-        self.file_banner.set_revealed(False)
+        self.file_changed_banner.set_revealed(False)
         if file is None:
             return
         try:
@@ -76,30 +76,30 @@ class FileWatchMixin:
         self._pending_check.remove()
         file = self.file
         if file is None or self._etag is None:  # no etag: own saves look external
-            self.file_banner.set_revealed(False)
+            self.file_changed_banner.set_revealed(False)
             return
         name = gfile.basename(file)
         try:
             etag = gfile.etag(file)
         except FileNotFoundError:
-            self.file_banner.set_title(
+            self.file_changed_banner.set_title(
                 GLib.markup_escape_text(
                     _("“{name}” was deleted or moved by another program").format(name=name)
                 )
             )
-            self.file_banner.set_button_label(None)  # Save recreates it
-            self.file_banner.set_revealed(True)
+            self.file_changed_banner.set_button_label(None)  # Save recreates it
+            self.file_changed_banner.set_revealed(True)
             return
         except OSError:
             return
         if etag == self._etag:
-            self.file_banner.set_revealed(False)
+            self.file_changed_banner.set_revealed(False)
             return
-        self.file_banner.set_title(
+        self.file_changed_banner.set_title(
             GLib.markup_escape_text(_("“{name}” was changed by another program").format(name=name))
         )
-        self.file_banner.set_button_label(_("_Reload"))
-        self.file_banner.set_revealed(True)
+        self.file_changed_banner.set_button_label(_("_Reload"))
+        self.file_changed_banner.set_revealed(True)
 
     def reload(self) -> None:
         """Read `file` again; asks before discarding changes."""
