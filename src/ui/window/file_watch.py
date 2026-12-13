@@ -6,7 +6,7 @@
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Protocol
 
-from gi.repository import Adw, Gio, GLib
+from gi.repository import Adw, Gio, GLib, Gtk
 
 from ...core.editing.document import Document
 from ...core.fileio import csv_io, gfile, native, xlsx_io
@@ -36,6 +36,7 @@ class FileWatchHost(Protocol):
     _origin_etag: str | None
     csv_format: csv_io.CsvFormat | None
     file_changed_banner: Adw.Banner
+    formula_bar: Gtk.Widget
     _watched_file: Gio.File | None
     _file_monitor: Gio.FileMonitor | None
     _pending_check: SourceId
@@ -104,11 +105,24 @@ class FileWatchMixin:
         if etag == read_etag:
             self.file_changed_banner.set_revealed(False)
             return
+        if self._can_reload_unasked() and self._reload():
+            self.toast(_("Reloaded “{name}”, changed by another program").format(name=name))
+            return
         self.file_changed_banner.set_title(
             GLib.markup_escape_text(_("“{name}” was changed by another program").format(name=name))
         )
         self.file_changed_banner.set_button_label(_("_Reload"))
         self.file_changed_banner.set_revealed(True)
+
+    def _can_reload_unasked(self) -> bool:
+        """Unmodified, not editing, no dialog."""
+        if self.document.history.modified or self.get_visible_dialog() is not None:
+            return False
+        grid = self.grid()
+        focus = self.get_focus()
+        return not (grid is not None and grid.editing) and not (
+            focus is not None and focus.is_ancestor(self.formula_bar)
+        )
 
     def reload(self) -> None:
         """Re-read `file` or re-import `origin`; asks before discarding changes."""
@@ -120,11 +134,11 @@ class FileWatchMixin:
         else:
             self._reload()
 
-    def _reload(self) -> None:
-        """Keeps xlsx/ods as the window's file (unlike opening); re-imports copies."""
+    def _reload(self) -> bool:
+        """Keeps xlsx/ods as the window's file; re-imports copies. False if unreadable."""
         file = self._source()[0]
         if file is None:
-            return
+            return False
         copy = self.file is None
         grid = self.grid()
         if grid is not None and grid.editing:
@@ -154,7 +168,7 @@ class FileWatchMixin:
         ) as e:
             error = (e.strerror if isinstance(e, OSError) else None) or str(e)
             self.toast(_("Could not reload “{name}”: {error}").format(name=name, error=error))
-            return
+            return False
         if copy:  # in place if now lossless
             self._show_imported(Document(wb), report, name, file, etag)
         else:
@@ -164,3 +178,4 @@ class FileWatchMixin:
             self.select_sheet(reloaded)
         if report and not copy:  # _show_imported shows it
             self._show_import_report(name, report)
+        return True

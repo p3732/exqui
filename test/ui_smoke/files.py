@@ -116,7 +116,7 @@ def _emit_file_change(win, seconds=1.0):
 
 
 def external_change(ctx):
-    """Externally changed file: banner; Reload reads it again."""
+    """External change: reload if unmodified, else banner and Reload."""
     from exqui.core.editing.document import Document
     from exqui.core.fileio import native as native_io
 
@@ -131,22 +131,32 @@ def external_change(ctx):
     yield from _emit_file_change(win)
     check(not banner.get_revealed(), "own save: no changed-file banner")
 
-    with open(path, "rb") as f:
-        other = Document(native_io.loads(f.read()))
-    put(other, other.workbook.sheets[0], {"A1": "from elsewhere"})
-    with open(path, "wb") as f:
-        f.write(native_io.dumps(other.workbook))
-    st = os.stat(path)  # else coarse mtimes may keep the etag
-    os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000_000))
-    yield from _emit_file_change(win)
-    check(banner.get_revealed(), "external change: banner shown")
-    check("watched.exqui" in banner.get_title(), f"banner names the file ({banner.get_title()!r})")
-    yield from shot(win, "41d-file-changed-banner")
+    def change_elsewhere(text):
+        with open(path, "rb") as f:
+            other = Document(native_io.loads(f.read()))
+        put(other, other.workbook.sheets[0], {"A1": text})
+        with open(path, "wb") as f:
+            f.write(native_io.dumps(other.workbook))
+        st = os.stat(path)  # coarse mtimes may keep the etag
+        os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000_000))
 
-    # unsaved changes: asks first
+    change_elsewhere("reloaded unasked")
+    yield from _emit_file_change(win)
+    check(
+        win.workbook.sheets[0].raw(0, 0) == "reloaded unasked" and not banner.get_revealed(),
+        "external change without unsaved changes: reloaded, no banner",
+    )
+
+    # modified: banner, ask for reload
     grid = win.grid()
     grid.select_range(Range.parse("B1"))
     type_text(grid, "mine")
+    change_elsewhere("from elsewhere")
+    yield from _emit_file_change(win)
+    check(banner.get_revealed(), "external change with unsaved changes: banner shown")
+    check("watched.exqui" in banner.get_title(), f"banner names the file ({banner.get_title()!r})")
+    check_eq(win.workbook.sheets[0].raw(0, 1), "mine", "unsaved changes kept")
+    yield from shot(win, "41d-file-changed-banner")
     win.activate_action("win.reload", None)
     yield
     dialog = win.get_visible_dialog()
@@ -360,18 +370,11 @@ def xlsx(ctx):
     st = os.stat(lossy)  # coarse mtimes may keep the etag
     os.utime(lossy, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000_000))
     yield from _emit_file_change(lwin)
-    banner = lwin.file_changed_banner
-    check(
-        banner.get_revealed() and "excel-lossy.xlsx" in banner.get_title(),
-        f"imported file changed: banner ({banner.get_title()!r})",
-    )
-    lwin.activate_action("win.reload", None)
-    yield
     check(
         lwin.file is None
         and lwin.workbook.sheets[0].value(0, 7) == "changed elsewhere"
-        and not banner.get_revealed(),
-        "Reload imports the changed file again as an untitled copy",
+        and not lwin.file_changed_banner.get_revealed(),
+        "changed imported file: imported again as an untitled copy",
     )
     lwin.document.history.mark_saved()
     lwin.destroy()
