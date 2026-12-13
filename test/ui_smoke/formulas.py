@@ -6,6 +6,7 @@
 import os
 
 from exqui.core.base.address import Range
+from gi.repository import Gio
 
 from .util import (
     check,
@@ -57,20 +58,50 @@ def external_links(ctx):
     linked.set_cell(linked.sheets[0], 0, 0, "42")
     native_io.save(linked, os.path.join(outdir, "linked.exqui"))
     win._link_base = outdir
-    check(not win.links_banner.get_revealed(), "no links banner without links")
+    check(not win.links_changed_banner.get_revealed(), "no links banner without links")
     grid.selection.set(0, 28)
     type_text(grid, "=[linked.exqui]Sheet1!A1*2")
     check(
-        str(sheet.value(0, 28)) == "#REF!" and win.links_banner.get_revealed(),
+        str(sheet.value(0, 28)) == "#REF!" and win.links_changed_banner.get_revealed(),
         "a new link shows the Update Links banner",
     )
     win.activate_action("win.update-links", None)
     yield from until(lambda: sheet.value(0, 28) == 84, 20)
     check(
-        sheet.value(0, 28) == 84 and not win.links_banner.get_revealed(),
+        sheet.value(0, 28) == 84 and not win.links_changed_banner.get_revealed(),
         f"Update Links reads the linked workbook ({sheet.value(0, 28)!r})",
     )
     yield from shot(win, "27-links")
+
+    # changed on disk: banner names it, Update Links rereads
+    linked_path = os.path.join(outdir, "linked.exqui")
+    check("linked.exqui" in win._link_monitors, "linked workbook is watched")
+    win._link_monitors["linked.exqui"][1].emit(
+        "changed", Gio.File.new_for_path(linked_path), None, Gio.FileMonitorEvent.CHANGES_DONE_HINT
+    )
+    yield from until(lambda: not win._pending_link_check.added, 20)
+    check(not win.links_changed_banner.get_revealed(), "unchanged linked file: no banner")
+    linked.set_cell(linked.sheets[0], 0, 0, "43")
+    native_io.save(linked, linked_path)
+    st = os.stat(linked_path)  # coarse mtimes may keep the etag
+    os.utime(linked_path, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000_000))
+    win._link_monitors["linked.exqui"][1].emit(
+        "changed", Gio.File.new_for_path(linked_path), None, Gio.FileMonitorEvent.CHANGES_DONE_HINT
+    )
+    yield from until(lambda: not win._pending_link_check.added, 20)
+    title = win.links_changed_banner.get_title()
+    check(
+        win.links_changed_banner.get_revealed() and "linked.exqui" in title,
+        f"changed linked file: banner names it ({title!r})",
+    )
+    yield from shot(win, "27a-link-changed")
+    win.activate_action("win.update-links", None)
+    yield from until(lambda: sheet.value(0, 28) == 86, 20)
+    check(
+        sheet.value(0, 28) == 86 and not win.links_changed_banner.get_revealed(),
+        f"Update Links reads the changed file ({sheet.value(0, 28)!r})",
+    )
+    check("linked.exqui" not in win.links_changed_banner.get_title(), "banner title reset")
     grid.selection.set(1, 28)
     type_text(grid, "=[missing.exqui]Sheet1!A1")
     win.activate_action("win.update-links", None)
@@ -91,9 +122,9 @@ def external_links(ctx):
     if isinstance(dialog, ExternalLinksDialog):
         dialog.close()
     yield
-    undo(win, 4)  # update (re-read), missing link, update, link
+    undo(win, 5)  # update (re-read), missing link, update, update, link
     check(sheet.cell(0, 28) is None and not sheet.cells.get((1, 28)), "links undone")
-    check(not win.links_banner.get_revealed(), "no links left: banner hidden")
+    check(not win.links_changed_banner.get_revealed(), "no links left: banner hidden")
 
 
 def named_ranges(ctx):

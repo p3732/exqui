@@ -65,6 +65,7 @@ class FilesHost(Protocol):
     set_document: Callable[..., None]
     _update_title: Callable[[], None]
     _watch_file: Callable[[], None]  # FileWatchMixin
+    _watch_links: Callable[[], None]  # LinksMixin
     _release: Callable[[], None]
     toast: Callable[..., None]
     show_toast: Callable[[Adw.Toast], None]
@@ -500,6 +501,7 @@ class FilesMixin:
             adopt()
         self._etag = etag
         self._watch_file()
+        self._watch_links()  # new link base
         self.document.history.mark_saved()
         self._update_title()
         if then is not None:

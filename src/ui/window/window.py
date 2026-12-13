@@ -329,6 +329,10 @@ class ExquiWindow(
         self._spilled_formula = False  # formula bar shows a spilled-from formula
         self._link_base: str | None = None  # folder relative links start from
         self._link_access: dict[str, str] = {}  # linked files picked this session
+        self._link_monitors: dict[str, tuple[str, Gio.FileMonitor]] = {}
+        self._link_etags: dict[str, str | None] = {}
+        self._changed_links: set[str] = set()
+        self._pending_link_check = SourceId()
         self._jumping_to_match = False
         self.formula_bar.set_locale(self.locale)
 
@@ -1128,6 +1132,7 @@ class ExquiWindow(
             return
         self._closed = True
         self._unwatch_file()
+        self._unwatch_links()
         dialog = self.get_visible_dialog()
         if dialog is not None:  # e.g. DocumentDialog stops listening to the document
             dialog.force_close()
@@ -1146,11 +1151,15 @@ class ExquiWindow(
         self._pivot_refresher.changed(cs)
         if cs.structure:
             self._sync_tabs()
+        # a formula may name another workbook
+        links_edited = cs.structure or any("]" in sheet.raw(r, c) for sheet, r, c in cs.cells)
         if self.links_changed_banner.get_revealed():
             if not external.has_external_refs(self.workbook):
                 self.links_changed_banner.set_revealed(False)
-        elif any("]" in sheet.raw(r, c) for sheet, r, c in cs.cells):
-            self._update_links_banner(new_only=True)  # a formula may name another workbook
+        elif links_edited:
+            self._update_links_banner(new_only=True)
+        if links_edited or self._link_monitors:
+            self._watch_links()
         for grid in self._grids.values():
             grid.on_model_changed(cs)
         for chart_view in self._chart_views.values():
