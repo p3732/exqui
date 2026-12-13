@@ -107,7 +107,9 @@ def _emit_file_change(win, seconds=1.0):
     """As the monitor would (polling ones take seconds); waits for the check."""
     import time
 
-    win._file_monitor.emit("changed", win.file, None, Gio.FileMonitorEvent.CHANGES_DONE_HINT)
+    win._file_monitor.emit(
+        "changed", win._watched_file, None, Gio.FileMonitorEvent.CHANGES_DONE_HINT
+    )
     deadline = time.monotonic() + seconds
     while win._pending_check.added and time.monotonic() < deadline:
         yield
@@ -351,6 +353,25 @@ def xlsx(ctx):
     check(
         lwin.file is None and lwin.title_hint == "excel-lossy.xlsx",
         "xlsx with skipped content opens as an untitled copy",
+    )
+    check(lwin._file_monitor is not None, "untitled copy watches the imported file")
+    xs["H1"] = "changed elsewhere"
+    book.save(lossy)
+    st = os.stat(lossy)  # coarse mtimes may keep the etag
+    os.utime(lossy, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000_000))
+    yield from _emit_file_change(lwin)
+    banner = lwin.file_changed_banner
+    check(
+        banner.get_revealed() and "excel-lossy.xlsx" in banner.get_title(),
+        f"imported file changed: banner ({banner.get_title()!r})",
+    )
+    lwin.activate_action("win.reload", None)
+    yield
+    check(
+        lwin.file is None
+        and lwin.workbook.sheets[0].value(0, 7) == "changed elsewhere"
+        and not banner.get_revealed(),
+        "Reload imports the changed file again as an untitled copy",
     )
     lwin.document.history.mark_saved()
     lwin.destroy()
