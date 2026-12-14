@@ -6,13 +6,13 @@
 from gi.repository import Adw, Gtk
 
 from ...core.features import validation
-from ...core.model.validation_rule import ValidationRule
+from ...core.model.validation_rule import Severity, ValidationRule
 
-# per error style: (kept responses, as in Excel; default)
+# per severity: (kept responses, as in Excel; default)
 _RESPONSES = {
-    "stop": (("retry", "cancel"), "retry"),
-    "warning": (("yes", "no", "cancel"), "no"),
-    "information": (("ok", "cancel"), "ok"),
+    Severity.STOP: (("retry", "cancel"), "retry"),
+    Severity.WARNING: (("yes", "no", "cancel"), "no"),
+    Severity.INFORMATION: (("ok", "cancel"), "ok"),
 }
 
 
@@ -25,11 +25,11 @@ class ValidationAlert(Adw.AlertDialog):
     def __init__(self, rule: ValidationRule, **kwargs):
         super().__init__(**kwargs)
         title, message = validation.error_texts(rule)
-        if rule.style == "warning":
+        if rule.severity is Severity.WARNING:
             message += "\n\n" + _("Keep this value?")
         self.set_heading(title)
         self.set_body(message)
-        keep, default = _RESPONSES[rule.style]
+        keep, default = _RESPONSES[rule.severity]
         for response in ("cancel", "no", "retry", "yes", "ok"):
             if response not in keep:
                 self.remove_response(response)

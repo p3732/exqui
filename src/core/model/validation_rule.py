@@ -30,7 +30,10 @@ class ValidationKind(StrEnum):
         return self not in (ValidationKind.ANY, ValidationKind.LIST, ValidationKind.CUSTOM)
 
 
-STYLES = ("stop", "warning", "information")
+class Severity(StrEnum):
+    STOP = "stop"
+    WARNING = "warning"
+    INFORMATION = "information"
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,14 +48,16 @@ class ValidationRule:
     prompt_title: str = ""
     prompt: str = ""
     show_error: bool = True
-    style: str = "stop"  # STYLES
+    severity: Severity = Severity.STOP
     error_title: str = ""
     error: str = ""
 
     def __post_init__(self):
-        # Convert kinds and operators to enums; unknown ones stay str for is_valid()
+        # Convert kinds, operators and severities to enums; unknown ones stay str for is_valid()
         if self.kind in ValidationKind:
             object.__setattr__(self, "kind", ValidationKind(self.kind))
+        if self.severity in Severity:
+            object.__setattr__(self, "severity", Severity(self.severity))
         if self.operator in BoundaryOperator:
             object.__setattr__(self, "operator", BoundaryOperator(self.operator))
 

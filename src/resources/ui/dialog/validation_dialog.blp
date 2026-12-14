@@ -141,8 +141,8 @@ template $ExquiValidationDialog: Adw.Dialog {
           active: true;
         }
 
-        // order must match core.model.validation_rule.STYLES
-        Adw.ComboRow style_row {
+        // order must match core.model.validation_rule.Severity
+        Adw.ComboRow severity_row {
           title: _("Style");
           use-subtitle: true;
           sensitive: bind error_switch.active;

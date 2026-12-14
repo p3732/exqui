@@ -68,7 +68,7 @@ from ..model.notes import Note
 from ..model.pivot_table import PivotTable
 from ..model.scenario import Scenario
 from ..model.sheet import DEFAULT_STYLE, Sheet, Style
-from ..model.validation_rule import STYLES, ValidationRule
+from ..model.validation_rule import Severity, ValidationRule
 from ..model.workbook import Workbook
 from ..text.formatting import GENERAL, canonical_number, parse_input
 from ..text.userinput import literal_raw
@@ -649,7 +649,7 @@ def _validation_rules(ws, report: ImportReport) -> list:
             prompt_title=dv.promptTitle or "",
             prompt=dv.prompt or "",
             show_error=bool(dv.showErrorMessage),
-            style=dv.errorStyle if dv.errorStyle in STYLES else "stop",
+            severity=dv.errorStyle if dv.errorStyle in Severity else Severity.STOP,
             error_title=dv.errorTitle or "",
             error=dv.error or "",
         )
@@ -2105,7 +2105,7 @@ def _dv_options(rule) -> dict:
         "ignore_blank": rule.ignore_blank,
         "show_input": rule.show_prompt,
         "show_error": rule.show_error,
-        "error_type": rule.style,
+        "error_type": rule.severity,
     }
     if rule.prompt_title:
         options["input_title"] = _utf16_cut(rule.prompt_title, 32)

@@ -178,7 +178,7 @@ def test_native_round_trip(tmp_path):
             ignore_blank=False,
             prompt_title="Amount",
             prompt="Enter an amount",
-            style="warning",
+            severity="warning",
             error="Too small",
         ),
         ValidationRule((R("B1"),), "list", values=('"a,b"',), dropdown=False),
@@ -211,7 +211,7 @@ def test_xlsx_import(tmp_path):
     lst, whole, length = wb.workbook.sheets[0].validation
     assert lst.kind == "list" and lst.values == ('"Yes,No"',) and lst.ranges == (R("A1:A5"),)
     assert lst.dropdown and lst.ignore_blank and lst.has_prompt and lst.prompt == "Yes or no"
-    assert whole.kind == "whole" and whole.values == ("1", "$B$1") and whole.style == "warning"
+    assert whole.kind == "whole" and whole.values == ("1", "$B$1") and whole.severity == "warning"
     assert whole.ranges == (R("C1:C2"), R("E1"))
     assert length.kind == "length" and length.operator == "<"
     assert "data validation" not in report.summary()
@@ -221,7 +221,9 @@ def test_xlsx_export_round_trip(tmp_path):
     wb, sheet = make({"Z1": "x"})
     rules = [
         ValidationRule((R("A1:A5"), R("C1")), "list", values=("$Z$1:$Z$3",), error_title="T" * 40),
-        ValidationRule((R("B1"),), "date", "notBetween", ("45292", "TODAY()"), style="information"),
+        ValidationRule(
+            (R("B1"),), "date", "notBetween", ("45292", "TODAY()"), severity="information"
+        ),
         ValidationRule((R("D1"),), "custom", values=("ISNUMBER(D1)",), show_error=False),
         ValidationRule((R("E1"),), "any", prompt="Just a note"),
         ValidationRule((R("F1"),), "list", values=('"a,b"',), dropdown=False),
@@ -233,7 +235,7 @@ def test_xlsx_export_round_trip(tmp_path):
     assert validation.reanchored(shifted, (R("A1:A2"), R("C1"))).values == ("A1>0",)
     assert back[0].error_title == "T" * 32  # Excel's limit
     assert back[1].operator == "notBetween" and back[1].values == rules[1].values
-    assert back[1].style == "information"
+    assert back[1].severity == "information"
     assert back[2].kind == "custom" and not back[2].show_error
     assert back[3].kind == "any" and back[3].prompt == "Just a note"
     assert back[4].dropdown is False

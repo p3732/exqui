@@ -884,7 +884,9 @@ class _Writer:
         inner = []
         if rule.prompt or rule.prompt_title:
             inner.append(_message("help", rule.prompt_title, rule.prompt, rule.show_prompt))
-        inner.append(_message("error", rule.error_title, rule.error, rule.show_error, rule.style))
+        inner.append(
+            _message("error", rule.error_title, rule.error, rule.show_error, rule.severity)
+        )
         self.validation_xml.append(
             f"<table:content-validation{attrs}>{''.join(inner)}</table:content-validation>"
         )
