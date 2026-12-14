@@ -43,14 +43,28 @@ class OperationError(ValueError):
     """User operation that cannot become a command; message is for the user."""
 
 
+def _apply_all(commands, doc: Document) -> list[Command]:
+    """Inverses in apply order; on failure, the applied ones are undone."""
+    inverses = []
+    try:
+        for command in commands:
+            inverses.append(command.apply(doc))
+    except BaseException:
+        for inverse in reversed(inverses):
+            inverse.apply(doc)
+        raise
+    return inverses
+
+
 class Transaction(Command):
+    """Apply list of commands, or none on failure."""
+
     def __init__(self, commands: list[Command], label: str = ""):
         self.commands = commands
         self.label = label
 
     def apply(self, doc: Document) -> Command:
-        inverses = [c.apply(doc) for c in self.commands]
-        return Transaction(inverses[::-1], self.label)
+        return Transaction(_apply_all(self.commands, doc)[::-1], self.label)
 
     def effect(self) -> Command:
         return Transaction([c.effect() for c in self.commands], self.label)
@@ -67,17 +81,16 @@ class Chain(Command):
         self._built: list[Command] | None = None
 
     def apply(self, doc: Document) -> Command:
-        inverses, built = [], []
-        try:
+        built = []
+
+        def build_all():
             for build in self.builders:
                 command = build()
                 if command is not None:
-                    inverses.append(command.apply(doc))
                     built.append(command)
-        except BaseException:
-            for inverse in reversed(inverses):
-                inverse.apply(doc)
-            raise
+                    yield command
+
+        inverses = _apply_all(build_all(), doc)
         self._built = built
         return Transaction(inverses[::-1], self.label)
 
