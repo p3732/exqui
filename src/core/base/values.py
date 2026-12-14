@@ -9,6 +9,7 @@ A cell value is one of: None (empty), float, str, bool, CellError.
 import locale
 import math
 import re
+from enum import StrEnum
 
 
 class CellError:
@@ -42,7 +43,7 @@ NULL = CellError("#NULL!")
 NUM = CellError("#NUM!")
 REF = CellError("#REF!")
 VALUE = CellError("#VALUE!")
-CIRC = CellError("#CIRC!")  # not Excel: Excel shows 0 plus a warning
+CIRC = CellError("#CIRC!")
 PARSE = CellError("#ERROR!")  # formula could not be parsed
 SPILL = CellError("#SPILL!")  # the cells an array result needs are not free
 CALC = CellError("#CALC!")  # e.g. an empty array (FILTER without matches)
@@ -150,20 +151,52 @@ def type_rank(v) -> int:
     return 0
 
 
-# operator -> test on a three-way comparison result
-COMPARISONS = {
-    "=": lambda c: c == 0,
-    "<>": lambda c: c != 0,
-    "<": lambda c: c < 0,
-    ">": lambda c: c > 0,
-    "<=": lambda c: c <= 0,
-    ">=": lambda c: c >= 0,
-}
+class Comparison(StrEnum):
+    EQ = "="
+    NE = "<>"
+    LT = "<"
+    GT = ">"
+    LE = "<="
+    GE = ">="
+
+    def holds(self, compare_result: int) -> bool:
+        match self:
+            case Comparison.EQ:
+                return compare_result == 0
+            case Comparison.NE:
+                return compare_result != 0
+            case Comparison.LT:
+                return compare_result < 0
+            case Comparison.GT:
+                return compare_result > 0
+            case Comparison.LE:
+                return compare_result <= 0
+            case Comparison.GE:
+                return compare_result >= 0
+
+    def test_numbers(self, a: float, b: float) -> bool:
+        return self.holds((a > b) - (a < b))
 
 
-def compare_numbers(a: float, b: float) -> int:
-    """Three-way comparison (-1, 0, 1)."""
-    return (a > b) - (a < b)
+class BoundaryOperator(StrEnum):
+    BETWEEN = "between"
+    NOT_BETWEEN = "notBetween"
+    EQ = Comparison.EQ.value
+    NE = Comparison.NE.value
+    GT = Comparison.GT.value
+    LT = Comparison.LT.value
+    GE = Comparison.GE.value
+    LE = Comparison.LE.value
+
+    @property
+    def two_bounds(self) -> bool:
+        return self in (BoundaryOperator.BETWEEN, BoundaryOperator.NOT_BETWEEN)
+
+    def matches(self, x: float, bounds: list[float]) -> bool:
+        if self.two_bounds:
+            inside = min(bounds) <= x <= max(bounds)
+            return inside if self is BoundaryOperator.BETWEEN else not inside
+        return Comparison(self.value).test_numbers(x, bounds[0])
 
 
 def compare(a, b) -> int:

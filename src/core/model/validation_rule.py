@@ -11,12 +11,12 @@ written for the anchor (top-left of the first range).
 from dataclasses import dataclass
 
 from ..base.address import Range
+from ..base.values import BoundaryOperator
 
 # "any" keeps only the input message (Excel: "Any value")
 KINDS = ("any", "whole", "decimal", "list", "date", "time", "length", "custom")
 # kinds compared with bounds
 BOUNDED = ("whole", "decimal", "date", "time", "length")
-OPERATORS = ("between", "notBetween", "=", "<>", ">", "<", ">=", "<=")
 STYLES = ("stop", "warning", "information")
 
 
@@ -24,7 +24,7 @@ STYLES = ("stop", "warning", "information")
 class ValidationRule:
     ranges: tuple[Range, ...]
     kind: str = "any"
-    operator: str = "between"  # bounded kinds only
+    operator: BoundaryOperator = BoundaryOperator.BETWEEN  # bounded kinds only
     values: tuple[str, ...] = ()  # bounds (1 or 2), list source or custom formula
     ignore_blank: bool = True
     dropdown: bool = True  # list: offer the items in the cell
@@ -35,6 +35,11 @@ class ValidationRule:
     style: str = "stop"  # STYLES
     error_title: str = ""
     error: str = ""
+
+    def __post_init__(self):
+        # Convert known operators to enum
+        if self.operator in BoundaryOperator:
+            object.__setattr__(self, "operator", BoundaryOperator(self.operator))
 
     @property
     def anchor(self) -> tuple[int, int]:

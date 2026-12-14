@@ -2123,7 +2123,7 @@ def _dv_options(rule) -> dict:
         options["value"] = formulas[0]
     elif rule.kind != "any":
         options["criteria"] = _xw_criteria(rule.operator)
-        if rule.operator in ("between", "notBetween"):
+        if rule.operator.two_bounds:
             options.update(minimum=formulas[0], maximum=formulas[1])
         else:
             options["value"] = formulas[0]

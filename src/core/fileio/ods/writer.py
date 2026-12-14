@@ -18,7 +18,7 @@ from xml.sax.saxutils import escape, quoteattr
 
 from ...base import dates
 from ...base.address import MAX_COLS, MAX_ROWS, Range
-from ...base.values import REF, VALUE, CellError, is_number
+from ...base.values import REF, VALUE, BoundaryOperator, CellError, is_number
 from ...features import anchoring
 from ...formula import ParseError, legacy, parse_formula
 from ...formula.nodes import Area, ErrorLit, Ref, transform, walk
@@ -1000,8 +1000,8 @@ def _validation_condition(rule) -> str | None:
     if rule.kind == "custom" and values:
         return f"of:is-true-formula({values[0]})"
     subject = "cell-content-text-length" if rule.kind == "length" else "cell-content"
-    if rule.operator in ("between", "notBetween") and len(values) == 2:
-        name = "-is-between" if rule.operator == "between" else "-is-not-between"
+    if rule.operator.two_bounds and len(values) == 2:
+        name = "-is-between" if rule.operator is BoundaryOperator.BETWEEN else "-is-not-between"
         check = f"{subject}{name}({values[0]},{values[1]})"
     elif values:
         op = "!=" if rule.operator == "<>" else rule.operator

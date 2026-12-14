@@ -7,11 +7,10 @@ import re
 from collections.abc import Callable
 
 from ..base.values import (
-    COMPARISONS,
     CellError,
+    Comparison,
     FormulaError,
     compare,
-    compare_numbers,
     is_number,
     number_from_text,
 )
@@ -45,36 +44,36 @@ def make_criterion(crit) -> Callable[[object], bool]:
             and isinstance(v, bool) == isinstance(crit, bool)
         )
     m = _CRIT_RE.match(crit)
-    op, operand = m.group(1) or "=", m.group(2)
+    op, operand = Comparison(m.group(1) or "="), m.group(2)
     target = number_from_text(operand)
     if target is not None:
 
         def pred(v):
             if not is_number(v):
-                if op == "<>":
+                if op is Comparison.NE:
                     return True
-                if op == "=" and isinstance(v, str):
+                if op is Comparison.EQ and isinstance(v, str):
                     return number_from_text(v) == target
                 return False
-            return COMPARISONS[op](compare_numbers(v, target))
+            return op.test_numbers(v, target)
 
         return pred
     if operand.upper() in ("TRUE", "FALSE"):
         b = operand.upper() == "TRUE"
-        if op == "<>":
+        if op is Comparison.NE:
             return lambda v: v is not b
-        return lambda v: isinstance(v, bool) and COMPARISONS[op](compare(v, b))
-    if op in ("=", "<>"):
+        return lambda v: isinstance(v, bool) and op.holds(compare(v, b))
+    if op in (Comparison.EQ, Comparison.NE):
         if operand == "":
             empty = lambda v: v is None or v == ""
-            return empty if op == "=" else (lambda v: not empty(v))
+            return empty if op is Comparison.EQ else (lambda v: not empty(v))
         rx = wildcard_regex(operand)
         match = lambda v: isinstance(v, str) and rx.fullmatch(v) is not None
-        return match if op == "=" else (lambda v: not match(v))
+        return match if op is Comparison.EQ else (lambda v: not match(v))
 
     def text_pred(v):
         if not isinstance(v, str):
             return False
-        return COMPARISONS[op](compare(v, operand))
+        return op.holds(compare(v, operand))
 
     return text_pred

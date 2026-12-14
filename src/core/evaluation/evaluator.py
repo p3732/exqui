@@ -13,7 +13,6 @@ from ..base.address import Range
 from ..base.values import (
     CALC,
     CIRC,
-    COMPARISONS,
     DIV0,
     NA,
     NAME,
@@ -22,6 +21,7 @@ from ..base.values import (
     REF,
     VALUE,
     CellError,
+    Comparison,
     FormulaError,
     check_number,
     compare,
@@ -279,8 +279,8 @@ ARRAY_COMPUTE_LIMIT = 1 << 22
 
 
 def _binary_scalar(op: str, a, b):
-    if op in COMPARISONS:
-        return COMPARISONS[op](compare(a, b))
+    if op in Comparison:
+        return Comparison(op).holds(compare(a, b))
     if op == "&":
         return to_text(a) + to_text(b)
     return check_number(_arith(op, to_number(a), to_number(b)))

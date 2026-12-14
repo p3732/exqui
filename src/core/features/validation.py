@@ -23,11 +23,10 @@ from functools import lru_cache
 
 from ..base.address import Range
 from ..base.values import (
-    COMPARISONS,
+    BoundaryOperator,
     CellError,
     FormulaError,
     compare,
-    compare_numbers,
     is_number,
     to_bool,
     to_text,
@@ -45,7 +44,7 @@ from ..formula.nodes import Number, String
 from ..formula.refshift import shift_for_copy
 from ..model import rule_ranges
 from ..model.sheet import Cell
-from ..model.validation_rule import BOUNDED, KINDS, OPERATORS, STYLES, ValidationRule
+from ..model.validation_rule import BOUNDED, KINDS, STYLES, ValidationRule
 from ..text.formatting import GENERAL, canonical_number, format_value, parse_input
 
 LIST_LIMIT = 10_000  # items offered by a drop-down
@@ -54,7 +53,7 @@ LIST_LIMIT = 10_000  # items offered by a drop-down
 def bound_count(rule: ValidationRule) -> int:
     """Number of formulas a rule needs."""
     if rule.kind in BOUNDED:
-        return 2 if rule.operator in ("between", "notBetween") else 1
+        return 2 if rule.operator.two_bounds else 1
     return 0 if rule.kind == "any" else 1
 
 
@@ -66,7 +65,7 @@ def _tree(text: str):
 def is_valid(rule: ValidationRule) -> bool:
     if rule.kind not in KINDS or rule.style not in STYLES or not rule.ranges:
         return False
-    if rule.kind in BOUNDED and rule.operator not in OPERATORS:
+    if rule.kind in BOUNDED and not isinstance(rule.operator, BoundaryOperator):
         return False
     if len(rule.values) < bound_count(rule):
         return False
@@ -241,14 +240,6 @@ def _blank_bound(wb, sheet, rule: ValidationRule, index: int, r: int, c: int) ->
     return v is None
 
 
-def _meets_bounds(operator: str, x: float, bounds: list[float]) -> bool:
-    if operator in ("between", "notBetween"):
-        lo, hi = min(bounds), max(bounds)
-        inside = lo <= x <= hi
-        return inside if operator == "between" else not inside
-    return COMPARISONS[operator](compare_numbers(x, bounds[0]))
-
-
 @contextmanager
 def _with_candidate(sheet, r: int, c: int, value):
     """Temporarily put `value` into (r, c) so formulas see it."""
@@ -302,7 +293,7 @@ def check(wb, sheet, rule: ValidationRule, r: int, c: int, value) -> bool:
             if isinstance(b, bool) or not is_number(b):
                 return False
             bounds.append(float(b))
-        return _meets_bounds(rule.operator, x, bounds)
+        return rule.operator.matches(x, bounds)
     except ParseError, IndexError, FormulaError:
         return False
 

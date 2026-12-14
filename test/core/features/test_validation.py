@@ -4,6 +4,7 @@
 import openpyxl
 import pytest
 from exqui.core.base.address import Axis, Range
+from exqui.core.base.values import BoundaryOperator
 from exqui.core.editing import sheet_ops
 from exqui.core.editing.commands import (
     DeleteLines,
@@ -15,7 +16,7 @@ from exqui.core.editing.commands import (
 from exqui.core.features import validation
 from exqui.core.fileio import native
 from exqui.core.model.sheet import Sheet
-from exqui.core.model.validation_rule import OPERATORS, ValidationRule
+from exqui.core.model.validation_rule import ValidationRule
 from exqui.core.text.localization import NumberLocale
 from helpers import make, open_xlsx, reload_native, reload_xlsx
 from openpyxl.worksheet.datavalidation import DataValidation
@@ -241,8 +242,8 @@ def test_xlsx_export_round_trip(tmp_path):
 def test_xlsx_round_trip_of_every_operator(tmp_path):
     wb, sheet = make({"Z1": "x"})
     rules = [
-        ValidationRule((Range(i, 0, i, 0),), "whole", op, ("1", "9")[: 2 if "etween" in op else 1])
-        for i, op in enumerate(OPERATORS)
+        ValidationRule((Range(i, 0, i, 0),), "whole", op, ("1", "9")[: 2 if op.two_bounds else 1])
+        for i, op in enumerate(BoundaryOperator)
     ]
     wb.execute(SetValidation(sheet, rules))
     back = reload_xlsx(wb.workbook, tmp_path)[0].workbook.sheets[0].validation
