@@ -240,6 +240,8 @@ class SetSheetAttr(Command):
         self._edit: Command | None = None
 
     def apply(self, doc: Document) -> Command:
+        if self.attr == "hidden" and self.value:
+            _check_stays_visible(doc.workbook, self.sheet)
         current = getattr(self.sheet, self.attr)
         if isinstance(current, list) and isinstance(self.value, list):
             self._edit = SpliceItems(
@@ -620,6 +622,7 @@ class AddSheet(Command):
         self._added: Sheet | None = None
 
     def apply(self, doc: Document) -> Command:
+        _check_sheet_name(doc.workbook, self.sheet.name, None)
         doc.workbook.insert_sheet(self.sheet, self.index)
         # later commands of the same step may change it
         self._added = self.sheet.copy()
@@ -636,6 +639,7 @@ class RemoveSheet(Command):
         self.sheet, self.label = sheet, label
 
     def apply(self, doc: Document) -> Command:
+        _check_stays_visible(doc.workbook, self.sheet)
         rules = _snapshot(doc.workbook, self.label)  # rule formulas on every sheet
         index, rewritten, names_old = doc.workbook.remove_sheet(self.sheet)
         return Transaction(
@@ -651,6 +655,7 @@ class RenameSheet(Command):
         self.sheet, self.name, self.label = sheet, name, label
 
     def apply(self, doc: Document) -> Command:
+        _check_sheet_name(doc.workbook, self.name, self.sheet)
         old = doc.workbook.rename_sheet(self.sheet, self.name)
         return RenameSheet(self.sheet, old, self.label)
 
@@ -662,6 +667,16 @@ class MoveSheet(Command):
     def apply(self, doc: Document) -> Command:
         old = doc.workbook.move_sheet(self.sheet, self.index)
         return MoveSheet(self.sheet, old, self.label)
+
+
+def _check_sheet_name(wb: Workbook, name: str, sheet: Sheet | None) -> None:
+    if problem := wb.sheet_name_problem(name, sheet):
+        raise ValueError(problem)
+
+
+def _check_stays_visible(wb: Workbook, sheet: Sheet) -> None:
+    if not any(s is not sheet and not s.hidden for s in wb.sheets):
+        raise ValueError(f"{sheet.name!r} is the last visible sheet")
 
 
 MAX_UNDO = 500  # older steps dropped (may hold large data)

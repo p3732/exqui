@@ -525,7 +525,7 @@ def narrow_window(ctx):
         wb.sheets[0].name,
         "narrow layout: sheet name shown",
     )
-    win.document.execute(RenameSheet(wb.sheets[0], "A rather long sheet name for a narrow window"))
+    win.document.execute(RenameSheet(wb.sheets[0], "A rather long name for a window"))
     yield from frames(2)
     label = win.sheet_switcher.sheet_label
     check(

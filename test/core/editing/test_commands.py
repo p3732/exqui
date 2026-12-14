@@ -2,7 +2,17 @@
 # SPDX-FileCopyrightText: 2026 The Exqui Contributors
 
 import pytest
-from exqui.core.editing.commands import Chain, SetCells, SpliceItems, Transaction
+from exqui.core.editing.commands import (
+    AddSheet,
+    Chain,
+    HideSheet,
+    RemoveSheet,
+    RenameSheet,
+    SetCells,
+    SpliceItems,
+    Transaction,
+)
+from exqui.core.model.sheet import Sheet
 from helpers import make, raw
 
 BAD_SPLICE = [(5, 1, [])]  # past the end of an empty list
@@ -33,3 +43,20 @@ def test_undo_stack_latest_entry_and_replace():
     history.replace(-1, inverse)  # unknown: ignored
     history.clear()
     assert history.latest() is None
+
+
+def test_sheet_commands_keep_the_workbook_valid():
+    """Built for an older state, as changes of other copies may be."""
+    doc, sheet = make({})
+    two = Sheet("Two")
+    doc.execute(AddSheet(two, 1))
+    for command in (
+        AddSheet(Sheet("two"), 2),  # name taken
+        RenameSheet(two, "Sheet1"),
+        Transaction([HideSheet(sheet), HideSheet(two)]),
+        Transaction([RemoveSheet(sheet), RemoveSheet(two)]),
+        Transaction([HideSheet(two), RemoveSheet(sheet)]),
+    ):
+        with pytest.raises(ValueError):
+            doc.execute(command)
+    assert doc.workbook.sheets == [sheet, two] and not sheet.hidden and not two.hidden
