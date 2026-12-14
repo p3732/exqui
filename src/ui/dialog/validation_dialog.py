@@ -5,12 +5,12 @@
 
 from gi.repository import Adw, Gtk
 
+from ...core.base.values import BoundaryOperator
 from ...core.editing import sheet_ops
 from ...core.features import validation
 from ...core.model.validation_rule import (
     BOUNDED,
     KINDS,
-    OPERATORS,
     STYLES,
     ValidationRule,
 )
@@ -76,8 +76,8 @@ class ValidationDialog(Adw.Dialog):
 
     def _load_rule(self, rule: ValidationRule) -> None:
         self.kind_row.set_selected(KINDS.index(rule.kind))
-        if rule.operator in OPERATORS:
-            self.operator_row.set_selected(OPERATORS.index(rule.operator))
+        if isinstance(rule.operator, BoundaryOperator):
+            self.operator_row.set_selected(list(BoundaryOperator).index(rule.operator))
         top, left = rule.anchor
         values = validation.shift_values(rule.values, self.active[0] - top, self.active[1] - left)
         rows = (self.value_row, self.value2_row)
@@ -96,8 +96,8 @@ class ValidationDialog(Adw.Dialog):
     def _kind(self) -> str:
         return KINDS[self.kind_row.get_selected()]
 
-    def _operator(self) -> str:
-        return OPERATORS[self.operator_row.get_selected()]
+    def _operator(self) -> BoundaryOperator:
+        return list(BoundaryOperator)[self.operator_row.get_selected()]
 
     def _values(self) -> tuple[str, ...] | None:
         """Canonical formulas of visible value rows, shifted to the rule's anchor

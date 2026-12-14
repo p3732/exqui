@@ -19,9 +19,8 @@ from dataclasses import dataclass
 
 from ..base import dates
 from ..base.values import (
-    COMPARISONS,
     CellError,
-    compare_numbers,
+    Comparison,
     format_general,
     is_number,
 )
@@ -361,7 +360,7 @@ def _finish(text: str, fill: bool) -> str:
 class _Section:
     code: str  # cleaned code (no colors, conditions, padding)
     color: str | None = None
-    condition: tuple[str, float] | None = None
+    condition: tuple[Comparison, float] | None = None
 
 
 # format code tokens: quoted literals and backslash escapes (shared by all
@@ -403,7 +402,7 @@ def _parse_section(text: str) -> _Section:
                 color = _INDEXED_COLORS[n - 1] if 1 <= n <= len(_INDEXED_COLORS) else None
             elif _CONDITION_RE.match(inner):
                 m = _CONDITION_RE.match(inner)
-                condition = (m.group(1), float(m.group(2)))
+                condition = (Comparison(m.group(1)), float(m.group(2)))
             elif inner.startswith("$"):
                 symbol = inner[1:].split("-", 1)[0]  # [$€-407] -> €, [$-407] -> ""
                 if symbol:
@@ -416,9 +415,9 @@ def _parse_section(text: str) -> _Section:
     return _Section("".join(out), color, condition)
 
 
-def _condition_holds(cond: tuple[str, float], x: float) -> bool:
+def _condition_holds(cond: tuple[Comparison, float], x: float) -> bool:
     op, v = cond
-    return COMPARISONS[op](compare_numbers(x, v))
+    return op.test_numbers(x, v)
 
 
 def _choose_section(fmt: str, x: float) -> tuple[_Section, bool]:

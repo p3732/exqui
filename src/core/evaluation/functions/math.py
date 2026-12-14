@@ -9,7 +9,7 @@ import random
 from ...base.values import DIV0, NUM, CellError, FormulaError, check_number, is_number
 from ...formula.function_names import FunctionName as F
 from ..evaluator import power
-from ._registry import alias, builtin, integer, iter_numbers, num, range_arg, scan_shape
+from ._registry import builtin, integer, iter_numbers, num, range_arg, scan_shape
 
 
 @builtin(F.SUM, 1)
