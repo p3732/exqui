@@ -13,6 +13,7 @@ same stored state. encode_workbook/decode_workbook: whole workbook with ids.
 """
 
 import base64
+import json
 from collections.abc import Callable
 
 from ..base.address import Axis, Range
@@ -192,9 +193,10 @@ def _sheet_in(data: dict, sheet_id: str) -> Sheet:
 class _Context:
     """Sheets by id; AddSheet adds its sheet for later commands."""
 
-    def __init__(self, workbook: Workbook):
+    def __init__(self, workbook: Workbook, reused: dict[str, Sheet]):
         self.workbook = workbook
         self.sheets = {s.id: s for s in workbook.sheets}
+        self.reused = reused
 
     def sheet(self, sheet_id) -> Sheet:
         try:
@@ -237,9 +239,9 @@ def _encode(command: Command) -> dict:
     return data
 
 
-def decode(data: dict, workbook: Workbook) -> Command:
-    """Command for `workbook`."""
-    return _decode(data, _Context(workbook))
+def decode(data: dict, workbook: Workbook, reused: dict[str, Sheet] | None = None) -> Command:
+    """Command for `workbook`. A `reused` sheet can be passed to keep references valid."""
+    return _decode(data, _Context(workbook, reused or {}))
 
 
 def _decode(data: dict, ctx: _Context) -> Command:
@@ -460,9 +462,15 @@ _register(
 )
 
 
+def _same_data(a, b) -> bool:
+    return json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True)
+
+
 def _add_sheet_in(d: dict, ctx: _Context) -> Command:
     sheet_id = str(d["sheet"])
-    sheet = _sheet_in(d["content"], sheet_id)
+    sheet = ctx.reused.get(sheet_id)
+    if sheet is None or sheet_id in ctx.sheets or not _same_data(_sheet_out(sheet), d["content"]):
+        sheet = _sheet_in(d["content"], sheet_id)
     ctx.sheets[sheet_id] = sheet
     return AddSheet(sheet, int(d["index"]), _label(d))
 

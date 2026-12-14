@@ -338,3 +338,17 @@ def test_undo_of_line_insert_keeps_hidden_names():
     doc.undo()
     defined = doc.workbook.names["hidden"]
     assert defined.hidden and defined.comment == "note"
+
+
+def test_added_sheet_reuses_sheet_with_same_state():
+    doc, _sheet1 = make({})
+    sent = sent_by(doc)
+    added = Sheet("Two")
+    doc.execute(AddSheet(added, 1))
+    doc.undo()
+    data = sent[0]
+    assert codec.decode(data, doc.workbook, {added.id: added}).sheet is added
+    added.rows.set_size(0, 99)  # differs from the sent state
+    assert codec.decode(data, doc.workbook, {added.id: added}).sheet is not added
+    doc.redo()  # already in the workbook
+    assert codec.decode(data, doc.workbook, {added.id: added}).sheet is not added
