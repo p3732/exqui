@@ -484,7 +484,7 @@ def functions_file(book, exqui):
     ws = book.sheet(
         "Edge cases",
         "Function edge cases",
-        "Data: H4:H6 = 1,2,3; H8 = #N/A.",
+        "Data: H4:H6 = 1,2,3; H7 empty; H8 = #N/A.",
     )
     for i in range(3):
         ws.write_number(3 + i, 7, i + 1)
@@ -494,6 +494,12 @@ def functions_file(book, exqui):
         ("SWITCH with error value to match", '=_xlfn.SWITCH(NA(),1,"a","none")'),
         ("SWITCH error case before match", '=_xlfn.SWITCH(2,1/0,"a",2,"b","none")'),
         ("SWITCH error case from a cell (H8)", '=_xlfn.SWITCH(2,$H$8,"a",2,"b")'),
+        ("SWITCH 0 against an empty case (H7)", '=_xlfn.SWITCH(0,$H$7,"a","none")'),
+        ("SWITCH \"\" against an empty case (H7)", '=_xlfn.SWITCH("",$H$7,"a","none")'),
+        ("SWITCH FALSE against an empty case (H7)", '=_xlfn.SWITCH(FALSE,$H$7,"a","none")'),
+        ("SWITCH empty value (H7) against 0", '=_xlfn.SWITCH($H$7,0,"a","none")'),
+        ("SWITCH empty value (H7) against \"\"", '=_xlfn.SWITCH($H$7,"","a","none")'),
+        ("SWITCH empty value (H7) against an empty case (H7)", '=_xlfn.SWITCH($H$7,$H$7,"a","none")'),
         ("MAP repeats a single value", "=_xlfn.MAP({1,2},5,_xlfn.LAMBDA(_xlpm.a,_xlpm.b,_xlpm.a+_xlpm.b))"),
         ("ISOMITTED(1) inside a LAMBDA", "=_xlfn.LAMBDA(_xlpm.x,_xlfn.ISOMITTED(1))(2)"),
         ("ROWS(5)", "=ROWS(5)"),
