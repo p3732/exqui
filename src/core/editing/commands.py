@@ -746,6 +746,14 @@ class UndoStack(GObject.Object):
                 return sid, command
         return None
 
+    def replace(self, sid: int, command: Command) -> None:
+        """Set entry `sid`'s command, if still kept."""
+        for stack in (self._undo, self._redo):
+            for i, (s, label, _old) in enumerate(stack):
+                if s == sid:
+                    stack[i] = (sid, label, command)
+                    return
+
     def _notify(self) -> None:
         now = (self.can_undo, self.can_redo, self.modified)
         for name, old, new in zip(("can-undo", "can-redo", "modified"), self._shown, now):

@@ -27,5 +27,9 @@ def test_undo_stack_latest_entry_and_replace():
     assert isinstance(inverse, SetCells)
     doc.undo()
     assert history.latest()[0] == sid  # now on the redo stack
+    history.replace(sid, SetCells(sheet, {(0, 0): ("2",)}))
+    doc.redo()
+    assert raw(sheet, "A1") == "2"
+    history.replace(-1, inverse)  # unknown: ignored
     history.clear()
     assert history.latest() is None
