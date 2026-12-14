@@ -17,3 +17,15 @@ def test_failed_step_leaves_no_change(wrap):
         doc.execute(command)
     assert raw(sheet, "A1") == "1"
     assert len(doc.history._undo) == steps
+
+
+def test_undo_stack_latest_entry_and_replace():
+    doc, sheet = make({})
+    history = doc.history
+    doc.execute(SetCells(sheet, {(0, 0): ("1",)}))
+    sid, inverse = history.latest()
+    assert isinstance(inverse, SetCells)
+    doc.undo()
+    assert history.latest()[0] == sid  # now on the redo stack
+    history.clear()
+    assert history.latest() is None

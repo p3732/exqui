@@ -686,6 +686,7 @@ class UndoStack(GObject.Object):
         self._undo: list[tuple[int, str, Command]] = []
         self._redo: list[tuple[int, str, Command]] = []
         self._base = 0  # state before the oldest kept undo step
+        self._latest = 0
         self.saved_state = 0
         self._notify()
 
@@ -710,7 +711,8 @@ class UndoStack(GObject.Object):
         return bool(self._redo)
 
     def push(self, label: str, inverse: Command) -> None:
-        self._undo.append((next(self._ids), label, inverse))
+        self._latest = next(self._ids)
+        self._undo.append((self._latest, label, inverse))
         self._redo.clear()
         if len(self._undo) > MAX_UNDO:
             # undoing the rest now ends in the dropped step's state
@@ -723,6 +725,7 @@ class UndoStack(GObject.Object):
             return None
         sid, label, inverse = self._undo.pop()
         self._redo.append((sid, label, inverse.apply(doc)))
+        self._latest = sid
         self._notify()
         return inverse
 
@@ -732,8 +735,16 @@ class UndoStack(GObject.Object):
             return None
         sid, label, command = self._redo.pop()
         self._undo.append((sid, label, command.apply(doc)))
+        self._latest = sid
         self._notify()
         return command
+
+    def latest(self) -> tuple[int, Command] | None:
+        """Id and command of the entry last pushed, undone or redone."""
+        for sid, _label, command in (*self._undo[-1:], *self._redo[-1:]):
+            if sid == self._latest:
+                return sid, command
+        return None
 
     def _notify(self) -> None:
         now = (self.can_undo, self.can_redo, self.modified)
