@@ -44,7 +44,7 @@ from ..formula.nodes import Number, String
 from ..formula.refshift import shift_for_copy
 from ..model import rule_ranges
 from ..model.sheet import Cell
-from ..model.validation_rule import BOUNDED, KINDS, STYLES, ValidationRule
+from ..model.validation_rule import STYLES, ValidationKind, ValidationRule
 from ..text.formatting import GENERAL, canonical_number, format_value, parse_input
 
 LIST_LIMIT = 10_000  # items offered by a drop-down
@@ -52,9 +52,9 @@ LIST_LIMIT = 10_000  # items offered by a drop-down
 
 def bound_count(rule: ValidationRule) -> int:
     """Number of formulas a rule needs."""
-    if rule.kind in BOUNDED:
+    if rule.kind.bounded:
         return 2 if rule.operator.two_bounds else 1
-    return 0 if rule.kind == "any" else 1
+    return 0 if rule.kind is ValidationKind.ANY else 1
 
 
 @lru_cache(maxsize=512)
@@ -63,9 +63,9 @@ def _tree(text: str):
 
 
 def is_valid(rule: ValidationRule) -> bool:
-    if rule.kind not in KINDS or rule.style not in STYLES or not rule.ranges:
+    if not isinstance(rule.kind, ValidationKind) or rule.style not in STYLES or not rule.ranges:
         return False
-    if rule.kind in BOUNDED and not isinstance(rule.operator, BoundaryOperator):
+    if rule.kind.bounded and not isinstance(rule.operator, BoundaryOperator):
         return False
     if len(rule.values) < bound_count(rule):
         return False
@@ -163,7 +163,7 @@ def _raw_for_value(value) -> str:
 
 def list_items(wb, sheet, rule: ValidationRule, r: int, c: int) -> list[Item]:
     """Skips empty cells and errors; keeps duplicates (like Excel)."""
-    if rule.kind != "list" or not rule.values:
+    if rule.kind is not ValidationKind.LIST or not rule.values:
         return []
     literal = _literal_items(rule)
     if literal is not None:
@@ -213,7 +213,7 @@ def list_match(wb, sheet, rule: ValidationRule, r: int, c: int, value) -> Item |
 def list_spelling(wb, sheet, r: int, c: int, raw: str, number_format: str = GENERAL) -> str:
     """For list rules, use the spelling defined by the rule."""
     rule = rule_at(sheet, r, c)
-    if rule is None or rule.kind != "list":
+    if rule is None or rule.kind is not ValidationKind.LIST:
         return raw
     parsed = parse_input(raw, number_format)
     if parsed.kind == "formula":
@@ -262,26 +262,26 @@ def _with_candidate(sheet, r: int, c: int, value):
 
 def check(wb, sheet, rule: ValidationRule, r: int, c: int, value) -> bool:
     """Whether `value` may be entered into (r, c) under `rule`."""
-    if rule.kind == "any":
+    if rule.kind is ValidationKind.ANY:
         return True
     if value is None or value == "":
         return rule.ignore_blank
     if isinstance(value, CellError):
         return False
     try:
-        if rule.kind == "custom":
+        if rule.kind is ValidationKind.CUSTOM:
             with _with_candidate(sheet, r, c, value):
                 result = _evaluate_at(wb, sheet, rule, 0, r, c)
             return not isinstance(result, CellError) and to_bool(result)
-        if rule.kind == "list":
+        if rule.kind is ValidationKind.LIST:
             return list_match(wb, sheet, rule, r, c, value) is not None
-        if rule.kind == "length":
+        if rule.kind is ValidationKind.LENGTH:
             x = float(len(to_text(value)))
         elif is_number(value):
             x = float(value)
-            if rule.kind == "whole" and x != int(x):
+            if rule.kind is ValidationKind.WHOLE and x != int(x):
                 return False
-            if rule.kind == "time" and not 0 <= x < 1:
+            if rule.kind is ValidationKind.TIME and not 0 <= x < 1:
                 return False
         else:
             return False
@@ -303,7 +303,7 @@ def violation(
 ) -> ValidationRule | None:
     """Rule violated by typed input (canonical raw), if any; formulas by result."""
     rule = rule_at(sheet, r, c)
-    if rule is None or rule.kind == "any":
+    if rule is None or rule.kind is ValidationKind.ANY:
         return None
     parsed = parse_input(raw, number_format)
     if parsed.kind == "formula":
@@ -329,7 +329,7 @@ def invalid_cells(wb, sheet, area: Range | None = None) -> list[tuple[int, int]]
     area = used if area is None else area.intersect(used)
     out, checked = [], 0
     for rule in sheet.validation:
-        if rule.kind == "any":
+        if rule.kind is ValidationKind.ANY:
             continue
         for rng in rule.ranges:
             part = rng.intersect(area) if area is not None else None
@@ -450,7 +450,7 @@ def shift_values(values: tuple[str, ...], drow: int, dcol: int) -> tuple[str, ..
     return rule_ranges.rewrite_values(ValidationRule((), values=values), shift).values
 
 
-def value_text(kind: str, text: str, loc) -> str:
+def value_text(kind: ValidationKind, text: str, loc) -> str:
     """Canonical rule formula -> editable text in `loc`: bounds as numbers,
     dates or times where possible, list items with the locale's separator,
     formulas with '='."""
@@ -458,20 +458,20 @@ def value_text(kind: str, text: str, loc) -> str:
         tree = _tree(text)
     except ParseError:
         return "=" + text
-    if kind == "list" and isinstance(tree, String):
+    if kind is ValidationKind.LIST and isinstance(tree, String):
         return f"{loc.arg_sep} ".join(s for item in tree.value.split(",") if (s := item.strip()))
-    if kind in BOUNDED and isinstance(tree, Number):
+    if kind.bounded and isinstance(tree, Number):
         x = tree.value
-        if kind == "date" and x == int(x):
+        if kind is ValidationKind.DATE and x == int(x):
             return format_value(x, loc.date_format, loc)
-        if kind == "time" and 0 <= x < 1:
+        if kind is ValidationKind.TIME and 0 <= x < 1:
             seconds = round(x * 86400) % 60
             return format_value(x, "hh:mm:ss" if seconds else "hh:mm", loc)
         return loc.localize_number(canonical_number(x))
     return to_formula(tree, loc)
 
 
-def parse_value(kind: str, text: str, loc) -> str:
+def parse_value(kind: ValidationKind, text: str, loc) -> str:
     """User text in `loc` -> canonical rule formula (no '='); raises ValueError."""
     text = text.strip()
     if not text:
@@ -483,9 +483,9 @@ def parse_value(kind: str, text: str, loc) -> str:
             return to_formula(parse_formula(text, loc))[1:]
         except ParseError as e:
             raise ValueError(str(e)) from e
-    if kind == "custom":
+    if kind is ValidationKind.CUSTOM:
         return parse_value(kind, "=" + text, loc)
-    if kind == "list":
+    if kind is ValidationKind.LIST:
         items = [item.strip() for item in text.split(loc.arg_sep)]
         items = [item for item in items if item]
         # xlsx keeps list items in one comma-separated string

@@ -9,21 +9,34 @@ written for the anchor (top-left of the first range).
 """
 
 from dataclasses import dataclass
+from enum import StrEnum
 
 from ..base.address import Range
 from ..base.values import BoundaryOperator
 
-# "any" keeps only the input message (Excel: "Any value")
-KINDS = ("any", "whole", "decimal", "list", "date", "time", "length", "custom")
-# kinds compared with bounds
-BOUNDED = ("whole", "decimal", "date", "time", "length")
+
+class ValidationKind(StrEnum):
+    ANY = "any"  # input message only
+    WHOLE = "whole"
+    DECIMAL = "decimal"
+    LIST = "list"
+    DATE = "date"
+    TIME = "time"
+    LENGTH = "length"
+    CUSTOM = "custom"
+
+    @property
+    def bounded(self) -> bool:
+        return self not in (ValidationKind.ANY, ValidationKind.LIST, ValidationKind.CUSTOM)
+
+
 STYLES = ("stop", "warning", "information")
 
 
 @dataclass(frozen=True, slots=True)
 class ValidationRule:
     ranges: tuple[Range, ...]
-    kind: str = "any"
+    kind: ValidationKind = ValidationKind.ANY
     operator: BoundaryOperator = BoundaryOperator.BETWEEN  # bounded kinds only
     values: tuple[str, ...] = ()  # bounds (1 or 2), list source or custom formula
     ignore_blank: bool = True
@@ -37,7 +50,9 @@ class ValidationRule:
     error: str = ""
 
     def __post_init__(self):
-        # Convert known operators to enum
+        # Convert kinds and operators to enums; unknown ones stay str for is_valid()
+        if self.kind in ValidationKind:
+            object.__setattr__(self, "kind", ValidationKind(self.kind))
         if self.operator in BoundaryOperator:
             object.__setattr__(self, "operator", BoundaryOperator(self.operator))
 

@@ -8,7 +8,7 @@ from exqui.core.base.address import Range
 from exqui.core.base.values import CellError, FormulaError
 from exqui.core.editing.commands import SetValidation
 from exqui.core.features import validation
-from exqui.core.model.validation_rule import ValidationRule
+from exqui.core.model.validation_rule import ValidationKind, ValidationRule
 from exqui.core.text.localization import NumberLocale
 from helpers import make
 
@@ -384,7 +384,7 @@ def test_shift_values_without_shift_is_unchanged():
     ],
 )  # fmt: skip
 def test_value_text(kind, text, shown):
-    assert validation.value_text(kind, text, EN) == shown
+    assert validation.value_text(ValidationKind(kind), text, EN) == shown
 
 
 @pytest.mark.parametrize(
@@ -397,7 +397,7 @@ def test_value_text(kind, text, shown):
     ],
 )  # fmt: skip
 def test_parse_value(kind, text, canonical):
-    assert validation.parse_value(kind, text, EN) == canonical
+    assert validation.parse_value(ValidationKind(kind), text, EN) == canonical
 
 
 @pytest.mark.parametrize(
@@ -415,7 +415,7 @@ def test_parse_value(kind, text, canonical):
 )  # fmt: skip
 def test_parse_value_errors(kind, text):
     with pytest.raises(ValueError):
-        validation.parse_value(kind, text, EN)
+        validation.parse_value(ValidationKind(kind), text, EN)
 
 
 @pytest.mark.parametrize(

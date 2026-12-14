@@ -16,7 +16,7 @@ from exqui.core.editing.commands import (
 from exqui.core.features import validation
 from exqui.core.fileio import native
 from exqui.core.model.sheet import Sheet
-from exqui.core.model.validation_rule import ValidationRule
+from exqui.core.model.validation_rule import ValidationKind, ValidationRule
 from exqui.core.text.localization import NumberLocale
 from helpers import make, open_xlsx, reload_native, reload_xlsx
 from openpyxl.worksheet.datavalidation import DataValidation
@@ -270,14 +270,14 @@ def test_dialog_text(kind, user, canonical, shown):
     de = NumberLocale(decimal=",", group=".", date_order="dmy", date_sep=".")
     if canonical is None:
         with pytest.raises(ValueError):
-            validation.parse_value(kind, user, de)
+            validation.parse_value(ValidationKind(kind), user, de)
         return
-    value = validation.parse_value(kind, user, de)
+    value = validation.parse_value(ValidationKind(kind), user, de)
     if kind == "time":
         assert abs(float(value) - 0.5208333333) < 1e-9
         value = canonical
     assert value == canonical
-    assert validation.value_text(kind, value, de) == shown
+    assert validation.value_text(ValidationKind(kind), value, de) == shown
 
 
 def test_shift_values():

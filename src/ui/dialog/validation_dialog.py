@@ -8,18 +8,13 @@ from gi.repository import Adw, Gtk
 from ...core.base.values import BoundaryOperator
 from ...core.editing import sheet_ops
 from ...core.features import validation
-from ...core.model.validation_rule import (
-    BOUNDED,
-    KINDS,
-    STYLES,
-    ValidationRule,
-)
+from ...core.model.validation_rule import STYLES, ValidationKind, ValidationRule
 from ..util.feedback import mark_error
 
 # value_row/value2_row titles: (single, between start, between end)
 _DATE_TITLES = {
-    "date": (_("Date"), _("Start Date"), _("End Date")),
-    "time": (_("Time"), _("Start Time"), _("End Time")),
+    ValidationKind.DATE: (_("Date"), _("Start Date"), _("End Date")),
+    ValidationKind.TIME: (_("Time"), _("Start Time"), _("End Time")),
 }
 
 
@@ -75,7 +70,7 @@ class ValidationDialog(Adw.Dialog):
     # ------------------------------------------------------------ inputs
 
     def _load_rule(self, rule: ValidationRule) -> None:
-        self.kind_row.set_selected(KINDS.index(rule.kind))
+        self.kind_row.set_selected(list(ValidationKind).index(rule.kind))
         if isinstance(rule.operator, BoundaryOperator):
             self.operator_row.set_selected(list(BoundaryOperator).index(rule.operator))
         top, left = rule.anchor
@@ -93,8 +88,8 @@ class ValidationDialog(Adw.Dialog):
         self.error_title_row.set_text(rule.error_title)
         self.error_row.set_text(rule.error)
 
-    def _kind(self) -> str:
-        return KINDS[self.kind_row.get_selected()]
+    def _kind(self) -> ValidationKind:
+        return list(ValidationKind)[self.kind_row.get_selected()]
 
     def _operator(self) -> BoundaryOperator:
         return list(BoundaryOperator)[self.operator_row.get_selected()]
@@ -142,29 +137,29 @@ class ValidationDialog(Adw.Dialog):
     @Gtk.Template.Callback()
     def on_kind_changed(self, *_args):
         kind, operator = self._kind(), self._operator()
-        between = operator in ("between", "notBetween")
-        self.operator_row.set_visible(kind in BOUNDED)
-        self.value_row.set_visible(kind != "any")
-        self.value2_row.set_visible(kind in BOUNDED and between)
-        self.blank_row.set_visible(kind != "any")
-        self.dropdown_row.set_visible(kind == "list")
-        self.error_group.set_visible(kind != "any")
-        if kind in BOUNDED:
+        between = operator.two_bounds
+        self.operator_row.set_visible(kind.bounded)
+        self.value_row.set_visible(kind is not ValidationKind.ANY)
+        self.value2_row.set_visible(kind.bounded and between)
+        self.blank_row.set_visible(kind is not ValidationKind.ANY)
+        self.dropdown_row.set_visible(kind is ValidationKind.LIST)
+        self.error_group.set_visible(kind is not ValidationKind.ANY)
+        if kind.bounded:
             single, first, second = _DATE_TITLES.get(
-                kind, ("Length" if kind == "length" else "Value", "Minimum", "Maximum")
+                kind, ("Length" if kind is ValidationKind.LENGTH else "Value", "Minimum", "Maximum")
             )
             self.value_row.set_title(first if between else single)
             self.value2_row.set_title(second)
-        elif kind == "list":
+        elif kind is ValidationKind.LIST:
             self.value_row.set_title(_("Items or Range"))
-        elif kind == "custom":
+        elif kind is ValidationKind.CUSTOM:
             self.value_row.set_title(_("Formula, e.g. =A1>B1"))
         description = _("For the selected cells {range}").format(range=self.range.to_a1())
-        if kind == "list":
+        if kind is ValidationKind.LIST:
             description += (
                 f"\nSeparate items with “{self.loc.arg_sep}” or enter a range such as =$A$1:$A$9"
             )
-        elif kind == "custom" or kind in BOUNDED:
+        elif kind is ValidationKind.CUSTOM or kind.bounded:
             description += "\nFormulas start with “=” and refer to the active cell"
         if self._mixed:
             description += "\nApplying replaces the different rules in the selection"
