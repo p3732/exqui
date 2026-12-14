@@ -186,7 +186,7 @@ def data_validation(ctx):
     dialog.value2_row.set_text("10")
     dialog.prompt_title_row.set_text("Quantity")
     dialog.prompt_row.set_text("A whole number from 1 to 10")
-    dialog.style_row.set_selected(1)  # warning
+    dialog.severity_row.set_selected(1)  # warning
     dialog.present(win)
     yield from frames(2)
     yield from shot(dialog, "18-validation-dialog")
@@ -197,7 +197,7 @@ def data_validation(ctx):
         rule is not None
         and rule.kind == "whole"
         and rule.values == ("1", "10")
-        and rule.style == "warning"
+        and rule.severity == "warning"
         and rule.ranges == (Range.parse("G2:G5"),),
         f"validation rule applied ({rule})",
     )

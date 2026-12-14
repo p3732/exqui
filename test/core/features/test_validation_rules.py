@@ -54,7 +54,7 @@ def items(src, cells=None):
         (rule("custom", values=("A1>0",)), True),
         (rule("whole", ">", ("1",), ranges=()), False),  # no ranges
         (rule("color", values=("1",)), False),  # unknown kind
-        (rule("whole", ">", ("1",), style="fatal"), False),  # unknown style
+        (rule("whole", ">", ("1",), severity="fatal"), False),  # unknown severity
         (rule("whole", "~", ("1",)), False),  # unknown operator
         (rule("list", "~", ('"a"',)), True),  # operator only matters for bounds
         (rule("whole", "between", ("1",)), False),  # second bound missing

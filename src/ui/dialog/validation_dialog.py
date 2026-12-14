@@ -8,7 +8,7 @@ from gi.repository import Adw, Gtk
 from ...core.base.values import BoundaryOperator
 from ...core.editing import sheet_ops
 from ...core.features import validation
-from ...core.model.validation_rule import STYLES, ValidationKind, ValidationRule
+from ...core.model.validation_rule import Severity, ValidationKind, ValidationRule
 from ..util.feedback import mark_error
 
 # value_row/value2_row titles: (single, between start, between end)
@@ -36,7 +36,7 @@ class ValidationDialog(Adw.Dialog):
     prompt_row: Adw.EntryRow = Gtk.Template.Child()
     error_group: Adw.PreferencesGroup = Gtk.Template.Child()
     error_switch: Adw.SwitchRow = Gtk.Template.Child()
-    style_row: Adw.ComboRow = Gtk.Template.Child()
+    severity_row: Adw.ComboRow = Gtk.Template.Child()
     error_title_row: Adw.EntryRow = Gtk.Template.Child()
     error_row: Adw.EntryRow = Gtk.Template.Child()
     remove_group: Adw.PreferencesGroup = Gtk.Template.Child()
@@ -84,7 +84,7 @@ class ValidationDialog(Adw.Dialog):
         self.prompt_title_row.set_text(rule.prompt_title)
         self.prompt_row.set_text(rule.prompt)
         self.error_switch.set_active(rule.show_error)
-        self.style_row.set_selected(STYLES.index(rule.style))
+        self.severity_row.set_selected(list(Severity).index(rule.severity))
         self.error_title_row.set_text(rule.error_title)
         self.error_row.set_text(rule.error)
 
@@ -128,7 +128,7 @@ class ValidationDialog(Adw.Dialog):
             prompt_title=self.prompt_title_row.get_text().strip(),
             prompt=self.prompt_row.get_text().strip(),
             show_error=self.error_switch.get_active(),
-            style=STYLES[self.style_row.get_selected()],
+            severity=list(Severity)[self.severity_row.get_selected()],
             error_title=self.error_title_row.get_text().strip(),
             error=self.error_row.get_text().strip(),
         )

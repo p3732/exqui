@@ -322,7 +322,7 @@ def other_dialogs_freed(ctx):
     win.document.execute(table_ops.create_table(win.workbook, sheet, rng, True)[0])
     table = table_ops.tables.table_at(sheet, 0, 0)
     check(table is not None, "a table for its options dialog")
-    rule = ValidationRule((Range.parse("C1"),), style="warning")
+    rule = ValidationRule((Range.parse("C1"),), severity="warning")
     builds = (
         lambda: ProtectDialog(win, sheet),
         lambda: TableOptionsDialog(win, table),

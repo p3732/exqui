@@ -44,7 +44,7 @@ from ..formula.nodes import Number, String
 from ..formula.refshift import shift_for_copy
 from ..model import rule_ranges
 from ..model.sheet import Cell
-from ..model.validation_rule import STYLES, ValidationKind, ValidationRule
+from ..model.validation_rule import Severity, ValidationKind, ValidationRule
 from ..text.formatting import GENERAL, canonical_number, format_value, parse_input
 
 LIST_LIMIT = 10_000  # items offered by a drop-down
@@ -63,7 +63,9 @@ def _tree(text: str):
 
 
 def is_valid(rule: ValidationRule) -> bool:
-    if not isinstance(rule.kind, ValidationKind) or rule.style not in STYLES or not rule.ranges:
+    if not isinstance(rule.kind, ValidationKind) or not isinstance(rule.severity, Severity):
+        return False
+    if not rule.ranges:
         return False
     if rule.kind.bounded and not isinstance(rule.operator, BoundaryOperator):
         return False

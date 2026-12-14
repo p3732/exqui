@@ -30,7 +30,7 @@ from ...model.hyperlink import Hyperlink
 from ...model.names import is_valid_name, parse_definition
 from ...model.notes import Note
 from ...model.sheet import DEFAULT_STYLE, Sheet, Style
-from ...model.validation_rule import ValidationRule
+from ...model.validation_rule import Severity, ValidationRule
 from ...model.workbook import Workbook
 from ...text.formatting import GENERAL, canonical_number
 from ...text.userinput import literal_raw
@@ -880,7 +880,7 @@ class _Reader:
             prompt_title=(attr(help_el, "table:title") or "") if help_el is not None else "",
             prompt=paragraphs_text(help_el) if help_el is not None else "",
             show_error=error_el is not None and attr(error_el, "table:display", "true") == "true",
-            style=message_type if message_type in ("stop", "warning", "information") else "stop",
+            severity=message_type if message_type in Severity else Severity.STOP,
             error_title=(attr(error_el, "table:title") or "") if error_el is not None else "",
             error=paragraphs_text(error_el) if error_el is not None else "",
         )

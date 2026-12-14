@@ -123,7 +123,7 @@ def test_validation():
     rules = wb.workbook.sheet_by_name("Order").validation
     kinds = [r.kind for r in rules]
     assert kinds == ["whole", "decimal", "list", "list", "date", "time", "length", "custom", "any"]
-    assert [r.style for r in rules[:5]] == ["stop", "warning", "stop", "stop", "information"]
+    assert [r.severity for r in rules[:5]] == ["stop", "warning", "stop", "stop", "information"]
     assert rules[2].prompt == "Choose a size" and rules[3].values == ("Colors",)
 
 
