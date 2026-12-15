@@ -350,5 +350,6 @@ def test_added_sheet_reuses_sheet_with_same_state():
     assert codec.decode(data, doc.workbook, {added.id: added}).sheet is added
     added.rows.set_size(0, 99)  # differs from the sent state
     assert codec.decode(data, doc.workbook, {added.id: added}).sheet is not added
-    doc.redo()  # already in the workbook
-    assert codec.decode(data, doc.workbook, {added.id: added}).sheet is not added
+    doc.redo()
+    with pytest.raises(codec.WireError):  # already in the workbook
+        codec.decode(data, doc.workbook, {added.id: added})

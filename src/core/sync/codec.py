@@ -468,8 +468,10 @@ def _same_data(a, b) -> bool:
 
 def _add_sheet_in(d: dict, ctx: _Context) -> Command:
     sheet_id = str(d["sheet"])
+    if sheet_id in ctx.sheets:
+        raise WireError(f"sheet {sheet_id!r} already present")
     sheet = ctx.reused.get(sheet_id)
-    if sheet is None or sheet_id in ctx.sheets or not _same_data(_sheet_out(sheet), d["content"]):
+    if sheet is None or not _same_data(_sheet_out(sheet), d["content"]):
         sheet = _sheet_in(d["content"], sheet_id)
     ctx.sheets[sheet_id] = sheet
     return AddSheet(sheet, int(d["index"]), _label(d))
