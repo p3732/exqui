@@ -60,3 +60,19 @@ def test_sheet_commands_keep_the_workbook_valid():
         with pytest.raises(ValueError):
             doc.execute(command)
     assert doc.workbook.sheets == [sheet, two] and not sheet.hidden and not two.hidden
+
+
+@pytest.mark.parametrize("direction", ["undo", "redo"])
+def test_step_that_no_longer_applies_is_dropped(direction):
+    doc, _sheet = make({})
+    steps = len(doc.history._undo)
+    added = Sheet("Two")
+    doc.execute(AddSheet(added, 1))
+    if direction == "redo":
+        doc.undo()
+        doc.workbook.insert_sheet(Sheet("Two"), 1)  # as by another copy
+    else:
+        doc.workbook.remove_sheet(added)
+    with pytest.raises(ValueError):
+        getattr(doc, direction)()
+    assert len(doc.history._undo) == steps and not doc.history.can_redo

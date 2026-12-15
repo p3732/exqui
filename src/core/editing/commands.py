@@ -735,13 +735,15 @@ class UndoStack(GObject.Object):
         self._notify()
 
     def undo(self, doc: Document) -> Command | None:
-        """Command applied, or None."""
+        """Returns applied command, or None. Failed steps are dropped with an error."""
         if not self._undo:
             return None
         sid, label, inverse = self._undo.pop()
-        self._redo.append((sid, label, inverse.apply(doc)))
-        self._latest = sid
-        self._notify()
+        try:
+            self._redo.append((sid, label, inverse.apply(doc)))
+        finally:
+            self._latest = sid
+            self._notify()
         return inverse
 
     def redo(self, doc: Document) -> Command | None:
@@ -749,9 +751,11 @@ class UndoStack(GObject.Object):
         if not self._redo:
             return None
         sid, label, command = self._redo.pop()
-        self._undo.append((sid, label, command.apply(doc)))
-        self._latest = sid
-        self._notify()
+        try:
+            self._undo.append((sid, label, command.apply(doc)))
+        finally:
+            self._latest = sid
+            self._notify()
         return command
 
     def latest(self) -> tuple[int, Command] | None:
