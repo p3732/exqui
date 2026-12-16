@@ -238,8 +238,8 @@ class Book:
                 ws.write(header_row - 1, col + k, text, self.bold)
             result_col = col + len(headers) - 1
             used = set()
-            for cell, formula, result in sorted(entries, key=lambda e: rc(e[0].split(":")[0])):
-                top_left = cell.split(":")[0]
+            for cell, formula, result in sorted(entries, key=lambda e: rc(e[0].split(":", 1)[0])):
+                top_left = cell.split(":", 1)[0]
                 r = max(rc(top_left)[0], header_row)
                 while r in used:
                     r += 1
@@ -900,7 +900,7 @@ def check_function_coverage() -> None:
     """Every registered function has a check."""
     from exqui.core.evaluation.functions import FUNCTIONS
 
-    tested = {name.split(" ")[0] for name, _f in ALL_FUNCTIONS}
+    tested = {name.split(" ", 1)[0] for name, _f in ALL_FUNCTIONS}
     missing = sorted(str(name) for name in FUNCTIONS if str(name) not in tested)
     assert not missing, f"functions without a check in ALL_FUNCTIONS: {', '.join(missing)}"
 

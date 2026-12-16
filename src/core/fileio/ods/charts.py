@@ -93,7 +93,7 @@ def _reference(text: str | None):
     """First range of an address list, absolute; None if unreadable."""
     if not text:
         return None
-    first = text.split()[0] if "'" not in text else _first_quoted(text)
+    first = text.split(maxsplit=1)[0] if "'" not in text else _first_quoted(text)
     try:
         node = parse_range(first)
     except AddressError:
