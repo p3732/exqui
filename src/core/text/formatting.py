@@ -168,7 +168,7 @@ def value_edit_text(
 ) -> str:
     """Canonical (non-formula) cell content -> text for the editor in `loc`."""
     if is_number(value):
-        if number_format not in (GENERAL, TEXT) and is_date_format(number_format.split(";")[0]):
+        if number_format not in (GENERAL, TEXT) and is_date_format(number_format.split(";", 1)[0]):
             whole = value == int(value)
             if value < 1 and not whole:
                 return format_number(value, "hh:mm:ss", loc)
@@ -645,7 +645,7 @@ def cell_type(number_format: str, loc: NumberLocale = CANONICAL) -> str | None:
         return "automatic"
     if stripped == TEXT:
         return "text"
-    first = number_format.split(";")[0]
+    first = number_format.split(";", 1)[0]
     if is_date_format(first):
         plain = re.sub(r'"[^"]*"|\\.|\[[^\]]*\]', "", first).lower()
         if re.search(r"\[(h+|m+|s+)\]", first, re.IGNORECASE):
@@ -720,7 +720,7 @@ def change_decimals(number_format: str, delta: int, value=None) -> str:
     if stripped.lower() == "general":
         shown = 0
         if isinstance(value, (int, float)) and not isinstance(value, bool):
-            mantissa = format_value(value, GENERAL).lower().split("e")[0]
+            mantissa = format_value(value, GENERAL).lower().split("e", 1)[0]
             shown = len(mantissa.partition(".")[2])
         decimals = max(0, min(MAX_DECIMALS, shown + delta))
         return "0." + "0" * decimals if decimals else "0"

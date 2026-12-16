@@ -167,7 +167,7 @@ def spills(ws):
         ws.cell(r, 4, fruit)
 
     def spill(ref, formula):
-        ws[ref.split(":")[0]] = ArrayFormula(ref, formula)
+        ws[ref.split(":", 1)[0]] = ArrayFormula(ref, formula)
 
     spill("A2:A6", "=_xlfn.SEQUENCE(5)")
     spill("B2:B6", "=_xlfn.ANCHORARRAY(A2)^2")  # A2#^2

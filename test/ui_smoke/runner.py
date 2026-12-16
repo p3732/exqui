@@ -130,11 +130,11 @@ def selected_steps():
     chosen = list(STEPS)
     only = [s for n in os.environ.get("EXQUI_SMOKE_ONLY", "").split(",") if (s := n.strip())]
     if only:
-        chosen = [s for s in STEPS if step_name(s) in only or step_name(s).split(".")[0] in only]
+        chosen = [s for s in STEPS if step_name(s) in only or step_name(s).split(".", 1)[0] in only]
         unknown = [
             n
             for n in only
-            if not any(n in (step_name(s), step_name(s).split(".")[0]) for s in STEPS)
+            if not any(n in (step_name(s), step_name(s).split(".", 1)[0]) for s in STEPS)
         ]
         if unknown:
             raise SystemExit(f"EXQUI_SMOKE_ONLY: unknown steps {unknown}")

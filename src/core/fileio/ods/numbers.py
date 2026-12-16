@@ -41,7 +41,8 @@ _DATA_STYLES = (
 
 # Windows language ids (the 407 of [$€-407]) <-> ODF number:language/number:country
 _LOCALES = {
-    lcid: name.split("@")[0].split(".")[0] for lcid, name in sorted(locale.windows_locale.items())
+    lcid: name.split("@", 1)[0].split(".", 1)[0]
+    for lcid, name in sorted(locale.windows_locale.items())
 }
 _LCIDS: dict[str, int] = {}
 for _lcid, _name in _LOCALES.items():

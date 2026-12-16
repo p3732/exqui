@@ -20,10 +20,10 @@ def _gi_modules(tree: ast.AST) -> set[str]:
         if isinstance(node, ast.ImportFrom) and node.module == "gi.repository":
             used |= {alias.name for alias in node.names}
         elif isinstance(node, ast.ImportFrom) and (node.module or "").startswith("gi.repository."):
-            used.add(node.module.split(".")[2])
+            used.add(node.module.split(".", 3)[2])
         elif isinstance(node, ast.Import):
             used |= {
-                a.name.split(".")[2] for a in node.names if a.name.startswith("gi.repository.")
+                a.name.split(".", 3)[2] for a in node.names if a.name.startswith("gi.repository.")
             }
         elif isinstance(node, ast.Call) and getattr(node.func, "attr", None) == "require_version":
             used.add(ast.literal_eval(node.args[0]))

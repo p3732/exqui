@@ -29,7 +29,7 @@ def _unit(module: str) -> str | None:
     """Unit that must not import another unit of its layer, or None."""
     if fnmatch(module, "features.*"):
         return module  # each rule feature
-    package = module.split(".")[0]
+    package = module.split(".", 1)[0]
     return package if package in ("presentation", "editing", "fileio") else None
 
 
@@ -44,7 +44,7 @@ FILES = {_name(p): p for p in sorted(CORE.rglob("*.py"))}
 
 
 def _layer(module: str) -> int:
-    package = module.split(".")[0]
+    package = module.split(".", 1)[0]
     found = [i for i, packages in enumerate(LAYERS.values()) if package in packages]
     assert len(found) == 1, f"package {package!r} is in {len(found)} layers, needs exactly one"
     return found[0]
