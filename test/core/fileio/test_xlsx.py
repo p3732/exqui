@@ -808,6 +808,36 @@ def test_chart_axes_combos_trends_points_roundtrip(tmp_path):
     assert not report
 
 
+@pytest.mark.filterwarnings("error")  # XlsxWriter warns about periods Excel rejects
+def test_moving_average_period_capped_on_export(tmp_path):
+    from dataclasses import replace
+
+    from exqui.core.editing.commands import SetDrawings
+    from exqui.core.features import anchoring, chart_series
+    from exqui.core.model.drawing import Drawing
+
+    wb, sheet = make({"A1": "M", "B1": "Sales", "A2": "Jan", "B2": "100", "A3": "Feb",
+                      "B3": "140", "A4": "Mar", "B4": "120"})  # fmt: skip
+    charts = []
+    for area in ("A1:B4", "A1:B3"):  # 3 and 2 points
+        base = chart_series.from_range(sheet, Range.parse(area))
+        s0 = replace(base.series[0], trendline="moving_average", trend_order=5)
+        charts.append(replace(base, series=(s0,)))
+    wb.execute(
+        SetDrawings(
+            sheet,
+            [
+                Drawing(anchoring.anchored(sheet, 300, 220 * i, 300, 200), chart=c)
+                for i, c in enumerate(charts)
+            ],
+        )
+    )
+    back, _report = reload_xlsx(wb.workbook, tmp_path)
+    three, two = (d.chart.series[0] for d in back.workbook.sheets[0].drawings)
+    assert (three.trendline, three.trend_order) == ("moving_average", 2)
+    assert two.trendline is None  # Excel has no valid period below 2 points
+
+
 def test_trim_references_roundtrip(tmp_path):
     wb, sheet = make({
         "A1": "1", "A2": "2", "B1": "=SUM(A:.A)", "B2": "=A1.:.A9", "B3": "=ROWS(TRIMRANGE(A1:A9))",

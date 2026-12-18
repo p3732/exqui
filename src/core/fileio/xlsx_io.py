@@ -2437,9 +2437,20 @@ def _excel_series(chart: Chart, s: Series, kind: str) -> dict:
         if s.trendline == "polynomial":
             trend["order"] = max(2, min(6, s.trend_order))
         elif s.trendline == "moving_average":
-            trend["period"] = max(2, s.trend_order)
-        series["trendline"] = trend
+            trend["period"] = regression.moving_average_period(
+                s.trend_order, _range_cell_count(s.values)
+            )
+        if trend.get("period", 2) is not None:  # too few points: none drawn either
+            series["trendline"] = trend
     return series
+
+
+def _range_cell_count(values) -> int | None:
+    if isinstance(values, Ref):
+        return 1
+    if isinstance(values, Area) and values.kind == "cells":
+        return values.range.size
+    return None
 
 
 def _links_elsewhere(tree) -> bool:
