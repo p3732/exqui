@@ -22,3 +22,14 @@ def test_trend_points():
     assert avg == [(2.0, 2.0), (3.0, 4.0), (5.0, 7.0)]  # gaps are skipped
     assert regression.trend_points("exponential", 2, xs, [-1, -2, 0, -3, -4], 1, 5) == []
     assert regression.trend_points("linear", 2, [1], [2], 1, 1) == []
+
+
+def test_moving_average_period_capped_like_excel():
+    assert regression.moving_average_period(5, 4) == 3  # below the number of points
+    assert regression.moving_average_period(300, None) == 255
+    assert regression.moving_average_period(0, 10) == 2
+    assert regression.moving_average_period(2, 2) is None  # no valid period
+    xs = [1, 2, 3]
+    avg = regression.trend_points("moving_average", 5, xs, [1, 3, 5], 1, 3)
+    assert avg == [(2.0, 2.0), (3.0, 4.0)]  # as with period 2
+    assert regression.trend_points("moving_average", 2, [1, 2], [1, 3], 1, 2) == []

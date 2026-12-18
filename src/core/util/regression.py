@@ -6,6 +6,13 @@
 import math
 from contextlib import suppress
 
+MAX_PERIOD = 255  # Excel's limit for moving averages
+
+
+def moving_average_period(period: int, points: int | None) -> int | None:
+    capped = min(max(2, period), MAX_PERIOD, MAX_PERIOD if points is None else points - 1)
+    return capped if capped >= 2 else None
+
 
 def trend_points(
     kind: str, order: int, xs: list, ys: list, x_from: float, x_to: float, samples: int = 60
@@ -14,7 +21,9 @@ def trend_points(
     (too few points; values ≤ 0 are skipped for exp/log/power fits)."""
     pairs = [(float(x), float(y)) for x, y in zip(xs, ys) if x is not None and y is not None]
     if kind == "moving_average":
-        n = max(2, order)
+        n = moving_average_period(order, len(xs))
+        if n is None:
+            return []
         return [
             (pairs[i][0], sum(y for _x, y in pairs[i - n + 1 : i + 1]) / n)
             for i in range(n - 1, len(pairs))
