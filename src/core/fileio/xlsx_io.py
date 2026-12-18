@@ -72,6 +72,7 @@ from ..model.validation_rule import Severity, ValidationRule
 from ..model.workbook import Workbook
 from ..text.formatting import GENERAL, canonical_number, parse_input
 from ..text.userinput import literal_raw
+from ..util import regression
 from ..util.image_type import image_type
 from . import gfile
 
@@ -2249,6 +2250,14 @@ def _would_intersect(tree) -> bool:
     return legacy.from_file(legacy.to_legacy(tree), False) != tree
 
 
+def _has_array_function(tree) -> bool:
+    """Uses a function that would make XlsxWriter use a dynamic array and drop
+    the '@' implied by the legacy form."""
+    from xlsxwriter.worksheet import FUTURE_FUNCTIONS
+
+    return any(FUTURE_FUNCTIONS.get(name, 0) > 0 for name in function_names(tree))
+
+
 def _excel_formula(cell, dynamic: bool) -> str:
     """Excel form: _xlpm. params (XlsxWriter adds _xlfn.), full structured refs, A1#, @ and
     trim references as functions; '@' implied in non-dynamic formulas."""
@@ -2612,7 +2621,10 @@ class _SheetWriter:
         elif (
             spill is not None
             or (r, c) in self.sheet.blocked_spills
-            or (cell.formula is not None and _would_intersect(cell.formula))
+            or (
+                cell.formula is not None
+                and (_would_intersect(cell.formula) or _has_array_function(cell.formula))
+            )
         ):
             area = spill.area if spill is not None else Range.cell(r, c)
             ws.write_dynamic_array_formula(
