@@ -15,6 +15,7 @@ BOM, line endings, and the exact text of unchanged cells ("007", "1.50").
 """
 
 import csv
+import functools
 import io
 import os
 import unicodedata
@@ -34,15 +35,13 @@ def default_delimiter(loc: NumberLocale) -> str:
     return ";" if loc.decimal == "," else ","
 
 
-def _sniff(sample: str, loc: NumberLocale) -> type[csv.Dialect] | csv.Dialect:
+@functools.lru_cache(maxsize=1)
+def _sniff_dialect(sample: str) -> type[csv.Dialect] | None:
+    """None if unclear."""
     try:
         return csv.Sniffer().sniff(sample, delimiters=",;\t|")
     except csv.Error:
-
-        class Fallback(csv.excel):
-            delimiter = default_delimiter(loc)
-
-        return Fallback
+        return None
 
 
 DELIMITERS = (",", ";", "\t", "|")
@@ -73,7 +72,8 @@ def delimiters(text: str, loc: NumberLocale = CANONICAL) -> tuple[list[str], boo
             fits.append((len(set(counts)) == 1, several, delimiter))
     fits.sort(key=lambda f: (not f[0], -f[1], DELIMITERS.index(f[2])))
     ranked = [f[2] for f in fits]
-    fallback = _sniff(sample, loc).delimiter
+    found = _sniff_dialect(sample)
+    fallback = found.delimiter if found else default_delimiter(loc)
     sniffed = [fallback] if fallback in DELIMITERS else []
     occurring = sorted((d for d in DELIMITERS if d in sample), key=lambda d: -sample.count(d))
     ranked = list(dict.fromkeys(ranked + occurring + sniffed + list(DELIMITERS)))
@@ -83,9 +83,46 @@ def delimiters(text: str, loc: NumberLocale = CANONICAL) -> tuple[list[str], boo
     return ranked, clear
 
 
+def _rfc4180(delimiter: str, skipinitialspace: bool = False) -> type[csv.Dialect]:
+    class Standard(csv.excel):
+        pass
+
+    Standard.delimiter = delimiter
+    Standard.skipinitialspace = skipinitialspace
+    return Standard
+
+
+def _fit(text: str, dialect: type[csv.Dialect] | csv.Dialect) -> tuple[bool, int] | None:
+    """Rates a dialect with (uneven widths, fields with edge quotes) of the sample.
+    Lower is better, None if unparsable."""
+    sample = text[: 64 * 1024]
+    reader = csv.reader(io.StringIO(sample, newline=""), dialect)
+    try:
+        rows = [row for _i, row in zip(range(200), reader) if row]
+    except csv.Error:
+        return None
+    if len(text) > len(sample) and len(rows) > 1:
+        rows.pop()  # may be cut mid-record
+    stray = sum(1 for row in rows for f in row if f[:1] in "\"'" or f[-1:] in "\"'")
+    return len({len(row) for row in rows}) > 1, stray
+
+
+def dialect(text: str, delimiter: str) -> type[csv.Dialect]:
+    """Sniffed dialect if it splits `text` better than RFC 4180 with `delimiter`."""
+    sniffed = _sniff_dialect(text[: 64 * 1024])
+    # unclear or for another delimiter
+    if sniffed is None or sniffed.delimiter != delimiter:
+        return _rfc4180(delimiter)
+    standard = _rfc4180(delimiter, sniffed.skipinitialspace)
+    if (sniffed.quotechar, sniffed.doublequote, sniffed.escapechar) == ('"', True, None):
+        return standard
+    fits = [(fit, i, d) for i, d in enumerate((standard, sniffed)) if (fit := _fit(text, d))]
+    return min(fits, key=lambda f: f[:2])[2] if fits else standard
+
+
 def preview_rows(text: str, delimiter: str, count: int) -> list[list[str]]:
     """First `count` records."""
-    reader = csv.reader(io.StringIO(text, newline=""), delimiter=delimiter)
+    reader = csv.reader(io.StringIO(text, newline=""), dialect(text, delimiter))
     rows = []
     with suppress(csv.Error):
         for row in reader:
@@ -257,22 +294,15 @@ def parse(
     bom = data.startswith(b"\xef\xbb\xbf")
     encoding = encoding or detect(data) or guesses(data)[0]
     text = decode(data, encoding)
-    dialect = _sniff(text[: 64 * 1024], loc)
     delimiter = delimiter or delimiters(text, loc)[0][0]
-    if delimiter != dialect.delimiter:  # the sniffed quoting belongs to another guess
-
-        class Chosen(csv.excel):
-            pass
-
-        Chosen.delimiter = delimiter
-        dialect = Chosen
-    rows = list(csv.reader(io.StringIO(text, newline=""), dialect))
+    chosen = dialect(text, delimiter)
+    rows = list(csv.reader(io.StringIO(text, newline=""), chosen))
     widths = {len(row) for row in rows}
     fmt = CsvFormat(
-        delimiter=dialect.delimiter,
-        quotechar=dialect.quotechar or '"',
-        doublequote=dialect.doublequote,
-        escapechar=dialect.escapechar,
+        delimiter=chosen.delimiter,
+        quotechar=chosen.quotechar or '"',
+        doublequote=chosen.doublequote,
+        escapechar=chosen.escapechar,
         lineterminator=_line_ending(text),
         bom=bom,
         final_newline=text.endswith(("\n", "\r")) or not text,
