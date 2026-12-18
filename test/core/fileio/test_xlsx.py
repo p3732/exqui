@@ -846,9 +846,21 @@ def test_trim_references_roundtrip(tmp_path):
     xlsx_io.save(wb.workbook, str(path))
     ws = openpyxl.load_workbook(path).active
     assert ws["B1"].value == "=SUM(_xlfn._TRO_TRAILING(A:A))"
-    b3 = ws["B3"].value
-    assert getattr(b3, "text", b3) == "=ROWS(_xlfn.TRIMRANGE(A1:A9))"
+    assert ws["B3"].value.text == "=ROWS(_xlfn.TRIMRANGE(A1:A9))"  # Excel: a dynamic array
     wb2, _report = open_xlsx(str(path))
     s2 = wb2.workbook.sheets[0]
     for name in ("B1", "B2", "B3"):
         assert (raw(s2, name), val(s2, name)) == (raw(sheet, name), val(sheet, name)), name
+
+
+def test_implicit_intersection_kept_next_to_array_functions(tmp_path):
+    # XlsxWriter stores these as dynamic arrays, where the legacy form's '@' is not implied
+    wb, sheet = make({
+        "A1": "1", "A2": "2",
+        "B1": "=ROWS(TRIMRANGE(A1:A9))+@A1:A2", "C1": "=ROWS(FILTER(A1:A2,A1:A2>0))+@A1:A2",
+    })  # fmt: skip
+    back, _report = reload_xlsx(wb.workbook, tmp_path)
+    s2 = back.workbook.sheets[0]
+    for name in ("B1", "C1"):
+        assert (raw(s2, name), val(s2, name)) == (raw(sheet, name), val(sheet, name)), name
+        assert val(s2, name) == 3
