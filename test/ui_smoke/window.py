@@ -12,7 +12,8 @@ import os
 import weakref
 
 from exqui.core.base.address import Range
-from exqui.core.editing.commands import RenameSheet
+from exqui.core.editing.commands import AddSheet, RemoveSheet, RenameSheet
+from exqui.core.model.sheet import Sheet
 from gi.repository import Adw, GLib, Gtk
 
 from .util import (
@@ -423,6 +424,33 @@ def toasts_replace(ctx):
     win._last_toast.dismiss()
     yield
     check(win._last_toast is None, "dismissed toast is forgotten")
+
+
+def undo_skipped(ctx):
+    """Conflicting undo/redo is dropped with a toast, not an error."""
+    win = ctx.win
+    doc = win.document
+    toasts = []
+    orig_toast = win.toast
+    win.toast = toasts.append
+    try:
+        added = Sheet("Skipped")
+        doc.execute(AddSheet(added, len(doc.workbook.sheets)))
+        doc.apply_remote(RemoveSheet(added))  # as by another copy
+        win.activate_action("win.undo", None)
+        added = Sheet("Skipped")
+        doc.execute(AddSheet(added, len(doc.workbook.sheets)))
+        win.activate_action("win.undo", None)
+        other = Sheet("Skipped")
+        doc.apply_remote(AddSheet(other, len(doc.workbook.sheets)))  # name taken again
+        win.activate_action("win.redo", None)
+    finally:
+        win.toast = orig_toast
+    yield
+    check_eq(len(toasts), 2, f"undo and redo skipped with a toast ({toasts})")
+    check(not doc.history.can_redo, "skipped redo step dropped")
+    doc.apply_remote(RemoveSheet(other))
+    yield
 
 
 def zoom(ctx):

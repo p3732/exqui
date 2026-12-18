@@ -1063,14 +1063,22 @@ class ExquiWindow(
         grid = self.grid()
         if grid is not None and grid.editing:
             grid.cancel_edit()
-        if not self.document.undo():
-            self.toast(_("Nothing to undo"))
+        try:
+            if not self.document.undo():
+                self.toast(_("Nothing to undo"))
+        except ValueError, LookupError:
+            self.document.flush()
+            self.toast(_("Undo skipped as it no longer applies"))
 
     def _redo(self):
         grid = self.grid()
         if grid is not None and grid.editing:
             grid.cancel_edit()
-        self.document.redo()
+        try:
+            self.document.redo()
+        except ValueError, LookupError:
+            self.document.flush()
+            self.toast(_("Redo skipped as it no longer applies"))
 
     # ---------------------------------------------------------- workbook
 
