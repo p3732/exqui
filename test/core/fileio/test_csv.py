@@ -97,6 +97,26 @@ def test_delimiters():
     assert not csv_io.delimiters("Name;Wert\nx\n")[1]
 
 
+def test_apostrophes_in_text_are_no_quotes(tmp_path):
+    # sniffer guesses ' as quote
+    data = (
+        "Key,Component,Description\n"
+        "A-1,'Legacy',\"Two lines,\nsecond\"\n"
+        "A-2,'Export','Save as' is greyed out\n"
+        'A-3,\'Import\',"Says ""hi"", ok"\n'
+    ).encode()
+    wb, fmt, src = roundtrip(tmp_path, data)
+    sheet = wb.workbook.sheets[0]
+    assert (fmt.quotechar, fmt.doublequote) == ('"', True)
+    assert sheet.extent() == (4, 3)
+    assert sheet.value(1, 2) == "Two lines,\nsecond"
+    assert sheet.value(3, 2) == 'Says "hi", ok'
+    text = data.decode()
+    assert csv_io.preview_rows(text, ",", 4)[1] == ["A-1", "'Legacy'", "Two lines,\nsecond"]
+    csv_io.save(sheet, str(src), fmt=fmt)
+    assert src.read_bytes() == data
+
+
 def test_read_with_a_chosen_delimiter(tmp_path):
     path = tmp_path / "a.csv"
     path.write_text("a,b;c\nd,e;f\n")
