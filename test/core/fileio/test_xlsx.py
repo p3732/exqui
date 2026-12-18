@@ -760,8 +760,10 @@ def test_chart_axes_combos_trends_points_roundtrip(tmp_path):
     from exqui.core.model.drawing import Drawing
 
     wb, sheet = make({"A1": "M", "B1": "Sales", "C1": "Margin", "A2": "Jan", "B2": "100",
-                      "C2": "0.1", "A3": "Feb", "B3": "140", "C3": "0.15"})  # fmt: skip
-    base = chart_series.from_range(sheet, Range.parse("A1:C3"))
+                      "C2": "0.1", "A3": "Feb", "B3": "140", "C3": "0.15",
+                      "A4": "Mar", "B4": "120", "C4": "0.12"})  # fmt: skip
+    # 3 points: Excel needs a moving average period below the point count
+    base = chart_series.from_range(sheet, Range.parse("A1:C4"))
     s0, s1 = base.series
     variants = [
         replace(
@@ -814,7 +816,8 @@ def test_trim_references_roundtrip(tmp_path):
     xlsx_io.save(wb.workbook, str(path))
     ws = openpyxl.load_workbook(path).active
     assert ws["B1"].value == "=SUM(_xlfn._TRO_TRAILING(A:A))"
-    assert ws["B3"].value == "=ROWS(_xlfn.TRIMRANGE(A1:A9))"
+    b3 = ws["B3"].value
+    assert getattr(b3, "text", b3) == "=ROWS(_xlfn.TRIMRANGE(A1:A9))"
     wb2, _report = open_xlsx(str(path))
     s2 = wb2.workbook.sheets[0]
     for name in ("B1", "B2", "B3"):
