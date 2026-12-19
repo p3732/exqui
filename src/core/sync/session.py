@@ -12,7 +12,8 @@ Each author's changes must arrive in order. Once every peer's changes up to
 Lamport time T arrived, none sorting before T can come: log entries up to T are
 final and dropped.
 
-Message: {"author": str, "lamport": int, "command": codec data}.
+Message: {"author": str, "lamport": int, "command": codec data}; without
+"command": the author's next changes sort after "lamport" (`announce_clock`).
 """
 
 import bisect
@@ -74,14 +75,27 @@ class Session:
         self._send({"author": self.author, "lamport": self.clock, "command": change.data})
         self._drop_final()
 
+    def announce_clock(self) -> None:
+        """Lets peers drop log entries while the author is silent; sent only if
+        others' changes advanced the clock. Must not overtake own changes."""
+        if self.clock > self.latest_per_author.get(self.author, 0):
+            self.latest_per_author[self.author] = self.clock
+            self._send({"author": self.author, "lamport": self.clock})
+
     def receive(self, message: dict) -> None:
         """Apply a change from any copy; repeated ones are ignored."""
         try:
             key = (int(message["lamport"]), str(message["author"]))
-            data = message["command"]
-        except (KeyError, TypeError, ValueError) as e:
+            data = message.get("command")
+        except (AttributeError, KeyError, TypeError, ValueError) as e:
             raise codec.WireError(f"damaged message: {e}") from e
         latest = self.latest_per_author.get(key[1], 0)
+        if data is None:
+            if key[0] > latest:
+                self.latest_per_author[key[1]] = key[0]
+                self.clock = max(self.clock, key[0])
+                self._drop_final()
+            return
         if key[0] <= latest:
             if key in self._keys or key[0] <= self.final_until:
                 return  # repeated

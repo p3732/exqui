@@ -177,6 +177,32 @@ def test_change_older_than_final_ones():
         a.receive([{"author": "x", "lamport": 1, "command": {}}])
 
 
+def test_announced_clock_lets_peers_drop_changes():
+    a, b, c = peers(3)
+    change = edit(b, "b")
+    a.receive(change)
+    c.receive(change)
+    assert a.session.final_until == 0 and len(a.session._log) == 1  # c silent
+    c.session.announce_clock()
+    a.receive(c.outbox)
+    assert a.session.final_until == 1 and not a.session._log
+    a.receive(c.outbox)  # repeated
+    a.receive(edit(c, "c", 1))
+    assert raw(a.sheet(), "A2") == "c"
+
+
+def test_announce_only_news():
+    a, b = peers(2)
+    a.session.announce_clock()
+    edit(a, "a")
+    a.session.announce_clock()
+    assert not a.outbox
+    a.receive(edit(b, "b", 1) + edit(b, "b", 2))
+    a.session.announce_clock()
+    a.session.announce_clock()
+    assert a.outbox == [{"author": "a", "lamport": 2}]
+
+
 def _random_step(rng: random.Random, peer: Peer, n: int):
     """A command for the peer's current state, or "undo"/"redo"."""
     wb = peer.doc.workbook
@@ -222,6 +248,8 @@ def test_random_edits_and_delivery_orders_converge(seed):
                 pass  # no longer fits after others' changes: dropped
         elif step is not None:
             peer.doc.execute(step)
+        if rng.random() < 0.3:
+            peer.session.announce_clock()
         for message in peer.outbox:
             receivers = [i for i, p in enumerate(group) if p is not peer]
             if rng.random() < 0.2:
@@ -235,7 +263,10 @@ def test_random_edits_and_delivery_orders_converge(seed):
     for (i, _author), queue in pending.items():
         for message in queue:
             group[i].session.receive(message)
-    assert all(len(p.session._log) < 40 for p in group)
+    for peer in group:
+        peer.session.announce_clock()
+    exchange(*group)
+    assert not any(p.session._log for p in group)
     first = state(group[0])
     for peer in group[1:]:
         assert state(peer) == first
