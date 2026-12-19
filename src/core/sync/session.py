@@ -51,6 +51,7 @@ class Session:
         self.clock = 0
         self.latest_per_author: dict[str, int] = {}  # Lamport times
         self.final_until = 0  # Lamport time
+        self._left: set[str] = set()
         self._log: list[_Change] = []  # by key, after `final_until`
         self._keys: set[tuple[int, str]] = set()  # in the log
         self._sheets: weakref.WeakValueDictionary[str, Sheet] = weakref.WeakValueDictionary()
@@ -80,11 +81,17 @@ class Session:
             self.latest_per_author[self.author] = self.clock
             self._send(Message(self.author, self.clock, MessageCommand.CLOCK))
 
+    def leave(self) -> None:
+        """Lets peers stop waiting for this copy; sends nothing afterwards."""
+        self.latest_per_author[self.author] = self.clock
+        self._send(Message(self.author, self.clock, MessageCommand.PEER_LEFT))
+        self.close()
+
     def add_peer(self, peer: str) -> None:
         """Every copy waits for `peer`'s changes after the clock before
         finalizing; `peer` must start from a state including this message."""
-        if peer == self.author or (self.peers is not None and peer in self.peers):
-            raise ValueError(f"{peer!r} is already a peer")
+        if peer in (self.author, *(self.peers or ()), *self._left):
+            raise ValueError(f"{peer!r} is or was a peer")
         self._add_peer(peer, self.clock)
         self.latest_per_author[self.author] = self.clock
         self._send(Message(self.author, self.clock, MessageCommand.PEER_ADDED, peer))
@@ -95,9 +102,15 @@ class Session:
         msg_clock, msg_author = message.lamport, message.author
         key = (msg_clock, msg_author)
         latest = self.latest_per_author.get(msg_author, 0)
+        if msg_author in self._left and msg_clock > latest:
+            raise codec.WireError(f"message {key} after its author left")
         if message.command != MessageCommand.CHANGE:
             if message.command == MessageCommand.PEER_ADDED:
                 self._add_peer(message.value, msg_clock)
+            elif message.command == MessageCommand.PEER_LEFT:
+                self._left.add(msg_author)
+                if self.peers is not None:
+                    self.peers.discard(msg_author)
             if msg_clock > latest:
                 self.latest_per_author[msg_author] = msg_clock
                 self.clock = max(self.clock, msg_clock)
@@ -124,7 +137,7 @@ class Session:
         self._drop_final()
 
     def _add_peer(self, peer: str, lamport: int) -> None:
-        if self.peers is None or peer == self.author or peer in self.peers:
+        if self.peers is None or peer in (self.author, *self.peers, *self._left):
             return
         lamport = max(lamport, self.latest_per_author.get(peer, 0))
         if lamport < self.final_until:

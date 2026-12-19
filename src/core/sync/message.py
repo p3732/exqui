@@ -13,12 +13,14 @@ class MessageCommand(enum.StrEnum):
     CHANGE = "change"  # value: codec data of a document command
     CLOCK = "clock"  # next changes sort after `lamport`, value: None
     PEER_ADDED = "peer_added"  # value: new peer, changes sort after `lamport`
+    PEER_LEFT = "peer_left"  # the author's last message
 
 
 _VALUE_TYPES = {
     MessageCommand.CHANGE: dict,
     MessageCommand.CLOCK: type(None),
     MessageCommand.PEER_ADDED: str,
+    MessageCommand.PEER_LEFT: type(None),
 }
 
 

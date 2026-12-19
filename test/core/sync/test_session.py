@@ -249,6 +249,26 @@ def test_peer_added_twice():
     assert raw(a.sheet(), "A3") == "c"
 
 
+def test_peer_left():
+    a, b, c = peers(3)
+    a.receive(edit(b, "b"))
+    assert a.session.final_until == 0  # c silent
+    c.session.leave()
+    left = list(c.outbox)
+    c.outbox.clear()
+    assert left == [Message("c", 0, MessageCommand.PEER_LEFT)]
+    a.receive(left)
+    a.receive(left)  # repeated
+    assert a.session.peers == {"b"} and a.session.final_until == 1 and not a.session._log
+    a.receive([Message("b", 1, MessageCommand.PEER_ADDED, "c")])  # overtaken by the leave
+    assert a.session.peers == {"b"}
+    with pytest.raises(ValueError):
+        a.session.add_peer("c")
+    assert edit(c, "c") == []  # left: sends nothing
+    with pytest.raises(codec.WireError):
+        a.receive([Message("c", 1, MessageCommand.CLOCK)])
+
+
 def test_peer_added_before_final_changes():
     (a,) = peers(1)
     edit(a, "a")
