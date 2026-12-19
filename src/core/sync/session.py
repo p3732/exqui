@@ -8,13 +8,9 @@ by key. A change arriving with a key below already applied ones is applied
 after undoing those, which are then applied again ("rebase"). A change that no
 longer applies (its sheet was removed, …) is skipped on every copy alike.
 
-Each author's changes must arrive in order. Once every peer's changes up to
+Each author's messages must arrive in order. Once every peer's changes up to
 Lamport time T arrived, none sorting before T can come: log entries up to T are
 final and dropped.
-
-Message: {"author": str, "lamport": int, "command": codec data}; without
-"command": the author's next changes sort after "lamport" (`announce_clock`);
-with "peer_added": str instead, so do that peer's (`add_peer`).
 """
 
 import bisect
@@ -26,6 +22,7 @@ from ..editing.commands import Command, Transaction
 from ..editing.document import Document
 from ..model.sheet import Sheet
 from . import codec
+from .message import Message, MessageCommand
 
 
 @dataclass(slots=True)
@@ -46,7 +43,7 @@ class Session:
         self,
         doc: Document,
         author: str,
-        send: Callable[[dict], None],
+        send: Callable[[Message], None],
         peers: Iterable[str] | None = None,
     ):
         self.doc, self.author, self._send = doc, author, send
@@ -73,7 +70,7 @@ class Session:
         self._log.append(change)
         self._keys.add(change.key)
         self.latest_per_author[self.author] = self.clock
-        self._send({"author": self.author, "lamport": self.clock, "command": change.data})
+        self._send(Message(self.author, self.clock, MessageCommand.CHANGE, change.data))
         self._drop_final()
 
     def announce_clock(self) -> None:
@@ -81,29 +78,24 @@ class Session:
         others' changes advanced the clock. Must not overtake own changes."""
         if self.clock > self.latest_per_author.get(self.author, 0):
             self.latest_per_author[self.author] = self.clock
-            self._send({"author": self.author, "lamport": self.clock})
+            self._send(Message(self.author, self.clock, MessageCommand.CLOCK))
 
     def add_peer(self, peer: str) -> None:
         """Every copy waits for `peer`'s changes after the clock before
         finalizing; `peer` must start from a state including this message."""
         self._add_peer(peer, self.clock)
         self.latest_per_author[self.author] = self.clock
-        self._send({"author": self.author, "lamport": self.clock, "peer_added": peer})
+        self._send(Message(self.author, self.clock, MessageCommand.PEER_ADDED, peer))
         self._drop_final()
 
-    def receive(self, message: dict) -> None:
-        """Apply a change from any copy; repeated ones are ignored."""
-        try:
-            msg_clock, msg_author = int(message["lamport"]), str(message["author"])
-            data = message.get("command")
-            added = message.get("peer_added")
-        except (AttributeError, KeyError, TypeError, ValueError) as e:
-            raise codec.WireError(f"damaged message: {e}") from e
+    def receive(self, message: Message) -> None:
+        """Handle a message from any copy; repeated ones are ignored."""
+        msg_clock, msg_author = message.lamport, message.author
         key = (msg_clock, msg_author)
         latest = self.latest_per_author.get(msg_author, 0)
-        if data is None:
-            if added is not None:
-                self._add_peer(str(added), msg_clock)
+        if message.command != MessageCommand.CHANGE:
+            if message.command == MessageCommand.PEER_ADDED:
+                self._add_peer(message.value, msg_clock)
             if msg_clock > latest:
                 self.latest_per_author[msg_author] = msg_clock
                 self.clock = max(self.clock, msg_clock)
@@ -122,7 +114,7 @@ class Session:
         later = self._log[index:]
         for change in reversed(later):
             self._undo(change)
-        change = _Change(key, data)
+        change = _Change(key, message.value)
         self._log.insert(index, change)
         for c in (change, *later):
             self._apply(c)

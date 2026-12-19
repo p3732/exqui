@@ -13,6 +13,7 @@ from exqui.core.editing.commands import AddSheet, RenameSheet, SetCells
 from exqui.core.editing.document import Document
 from exqui.core.model.sheet import Sheet
 from exqui.core.sync import codec
+from exqui.core.sync.message import Message, MessageCommand
 from exqui.core.sync.session import Session
 from helpers import make, raw
 
@@ -22,8 +23,8 @@ R = Range.parse
 class Peer:
     def __init__(self, doc: Document, author: str, authors: list[str] | None):
         self.doc = doc
-        self.outbox: list[dict] = []
-        send = lambda m: self.outbox.append(json.loads(json.dumps(m)))
+        self.outbox: list[Message] = []
+        send = lambda m: self.outbox.append(Message.from_dict(json.loads(json.dumps(m.to_dict()))))
         self.session = Session(doc, author, send, authors)
 
     def receive(self, messages) -> None:
@@ -121,13 +122,26 @@ def test_sheet_added_again_by_rebase_is_the_same_object():
     assert state(a) == state(b)
 
 
-def test_damaged_message():
-    (a,) = peers(1)
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"author": "x"},
+        {"author": "x", "lamport": 1, "command": "unknown"},
+        {"author": 1, "lamport": 1, "command": "clock"},
+        {"author": "x", "lamport": "1", "command": "clock"},
+        {"author": "x", "lamport": -1, "command": "clock"},
+        {"author": "x", "lamport": 1, "command": "change"},
+        {"author": "x", "lamport": 1, "command": "clock", "value": {}},
+        {"author": "x", "lamport": 1, "command": "peer_added", "value": 1},
+        ["x", 1],
+    ],
+)
+def test_damaged_message(data):
     with pytest.raises(codec.WireError):
-        a.receive([{"author": "x"}])
+        Message.from_dict(data)
 
 
-def edit(peer: Peer, text: str, row: int = 0) -> list[dict]:
+def edit(peer: Peer, text: str, row: int = 0) -> list[Message]:
     peer.doc.execute(SetCells(peer.sheet(), {(row, 0): (text,)}))
     sent = list(peer.outbox)
     peer.outbox.clear()
@@ -174,7 +188,7 @@ def test_change_older_than_final_ones():
     edit(a, "a")
     edit(a, "a")
     with pytest.raises(codec.WireError):  # unknown author, before final ones
-        a.receive([{"author": "x", "lamport": 1, "command": {}}])
+        a.receive([Message("x", 1, MessageCommand.CHANGE, {})])
 
 
 def test_announced_clock_lets_peers_drop_changes():
@@ -212,7 +226,7 @@ def test_added_peer_holds_back_final_changes():
     c.receive(change)  # catching up, in place of a snapshot
     b.session.add_peer("c")
     added = list(b.outbox)
-    assert added == [{"author": "b", "lamport": 1, "peer_added": "c"}]
+    assert added == [Message("b", 1, MessageCommand.PEER_ADDED, "c")]
     a.receive(added)
     a.receive(added)  # repeated
     assert a.session.peers == {"b", "c"} and a.session.final_until == 1
@@ -227,7 +241,7 @@ def test_peer_added_before_final_changes():
     edit(a, "a")
     edit(a, "a")
     with pytest.raises(codec.WireError):
-        a.receive([{"author": "x", "lamport": 1, "peer_added": "z"}])
+        a.receive([Message("x", 1, MessageCommand.PEER_ADDED, "z")])
     assert a.session.peers == set()
 
 
@@ -240,7 +254,7 @@ def test_announce_only_news():
     a.receive(edit(b, "b", 1) + edit(b, "b", 2))
     a.session.announce_clock()
     a.session.announce_clock()
-    assert a.outbox == [{"author": "a", "lamport": 2}]
+    assert a.outbox == [Message("a", 2, MessageCommand.CLOCK)]
 
 
 def _random_step(rng: random.Random, peer: Peer, n: int):
@@ -277,7 +291,7 @@ def test_random_edits_and_delivery_orders_converge(seed):
     rng = random.Random(seed)
     group = peers(3)
     # in transit per (receiver, author), keeping each author's order
-    pending: dict[tuple[int, str], list[dict]] = {}
+    pending: dict[tuple[int, str], list[Message]] = {}
     for n in range(40):
         peer = rng.choice(group)
         step = _random_step(rng, peer, n)
@@ -295,7 +309,7 @@ def test_random_edits_and_delivery_orders_converge(seed):
             if rng.random() < 0.2:
                 receivers.append(rng.randrange(len(group)))  # repeated
             for i in receivers:
-                pending.setdefault((i, message["author"]), []).append(message)
+                pending.setdefault((i, message.author), []).append(message)
         peer.outbox.clear()
         for _ in range(rng.randrange(sum(map(len, pending.values())) + 1)):
             queue = rng.choice([k for k, q in pending.items() if q])
