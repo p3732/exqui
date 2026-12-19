@@ -122,7 +122,9 @@ class Session:
             return
         # own next change sorts after the clock, peers' after their latest
         latest = self.latest_per_author
-        self.final_until = min((latest.get(p, 0) for p in self.peers), default=self.clock)
+        final_until = min((latest.get(p, 0) for p in self.peers), default=self.clock)
+        assert final_until >= self.final_until, "final changes became open again"
+        self.final_until = final_until
         index = bisect.bisect(self._log, self.final_until, key=lambda c: c.key[0])
         for change in self._log[:index]:
             self._keys.discard(change.key)

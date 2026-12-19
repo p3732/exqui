@@ -191,6 +191,18 @@ def test_announced_clock_lets_peers_drop_changes():
     assert raw(a.sheet(), "A2") == "c"
 
 
+def test_final_until_never_decreases():
+    a, b, _c = peers(3)
+    a.receive(edit(b, "b"))
+    assert a.session.final_until == 0  # c silent
+    a.session.peers.discard("c")
+    a.receive(edit(b, "b", 1))
+    assert a.session.final_until == 2
+    a.session.peers.add("c")  # without a time: would reopen final changes
+    with pytest.raises(AssertionError):
+        a.receive(edit(b, "b", 2))
+
+
 def test_announce_only_news():
     a, b = peers(2)
     a.session.announce_clock()
