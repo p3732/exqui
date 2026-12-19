@@ -203,6 +203,34 @@ def test_final_until_never_decreases():
         a.receive(edit(b, "b", 2))
 
 
+def test_added_peer_holds_back_final_changes():
+    a, b, c = peers(3)
+    a.session.peers.discard("c")
+    b.session.peers.discard("c")
+    change = edit(a, "a")
+    b.receive(change)
+    c.receive(change)  # catching up, in place of a snapshot
+    b.session.add_peer("c")
+    added = list(b.outbox)
+    assert added == [{"author": "b", "lamport": 1, "peer_added": "c"}]
+    a.receive(added)
+    a.receive(added)  # repeated
+    assert a.session.peers == {"b", "c"} and a.session.final_until == 1
+    a.receive(edit(c, "c", 1))
+    edit(a, "a", 2)
+    assert len(a.session._log) == 2  # c's and own: b silent since 1
+    assert raw(a.sheet(), "A2") == "c"
+
+
+def test_peer_added_before_final_changes():
+    (a,) = peers(1)
+    edit(a, "a")
+    edit(a, "a")
+    with pytest.raises(codec.WireError):
+        a.receive([{"author": "x", "lamport": 1, "peer_added": "z"}])
+    assert a.session.peers == set()
+
+
 def test_announce_only_news():
     a, b = peers(2)
     a.session.announce_clock()

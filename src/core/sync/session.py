@@ -13,7 +13,8 @@ Lamport time T arrived, none sorting before T can come: log entries up to T are
 final and dropped.
 
 Message: {"author": str, "lamport": int, "command": codec data}; without
-"command": the author's next changes sort after "lamport" (`announce_clock`).
+"command": the author's next changes sort after "lamport" (`announce_clock`);
+with "peer_added": str instead, so do that peer's (`add_peer`).
 """
 
 import bisect
@@ -82,20 +83,31 @@ class Session:
             self.latest_per_author[self.author] = self.clock
             self._send({"author": self.author, "lamport": self.clock})
 
+    def add_peer(self, peer: str) -> None:
+        """Every copy waits for `peer`'s changes after the clock before
+        finalizing; `peer` must start from a state including this message."""
+        self._add_peer(peer, self.clock)
+        self.latest_per_author[self.author] = self.clock
+        self._send({"author": self.author, "lamport": self.clock, "peer_added": peer})
+        self._drop_final()
+
     def receive(self, message: dict) -> None:
         """Apply a change from any copy; repeated ones are ignored."""
         try:
             msg_clock, msg_author = int(message["lamport"]), str(message["author"])
             data = message.get("command")
+            added = message.get("peer_added")
         except (AttributeError, KeyError, TypeError, ValueError) as e:
             raise codec.WireError(f"damaged message: {e}") from e
         key = (msg_clock, msg_author)
         latest = self.latest_per_author.get(msg_author, 0)
         if data is None:
+            if added is not None:
+                self._add_peer(str(added), msg_clock)
             if msg_clock > latest:
                 self.latest_per_author[msg_author] = msg_clock
                 self.clock = max(self.clock, msg_clock)
-                self._drop_final()
+            self._drop_final()
             return
         if msg_clock <= latest:
             if key in self._keys or msg_clock <= self.final_until:
@@ -116,6 +128,15 @@ class Session:
             self._apply(c)
         self.doc.flush()
         self._drop_final()
+
+    def _add_peer(self, peer: str, lamport: int) -> None:
+        if self.peers is None or peer == self.author:
+            return
+        lamport = max(lamport, self.latest_per_author.get(peer, 0))
+        if peer not in self.peers and lamport < self.final_until:
+            raise codec.WireError(f"peer {peer!r} added at {lamport}, before the final changes")
+        self.peers.add(peer)
+        self.latest_per_author[peer] = lamport
 
     def _drop_final(self) -> None:
         if self.peers is None:
