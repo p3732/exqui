@@ -83,6 +83,8 @@ class Session:
     def add_peer(self, peer: str) -> None:
         """Every copy waits for `peer`'s changes after the clock before
         finalizing; `peer` must start from a state including this message."""
+        if peer == self.author or (self.peers is not None and peer in self.peers):
+            raise ValueError(f"{peer!r} is already a peer")
         self._add_peer(peer, self.clock)
         self.latest_per_author[self.author] = self.clock
         self._send(Message(self.author, self.clock, MessageCommand.PEER_ADDED, peer))
@@ -122,10 +124,10 @@ class Session:
         self._drop_final()
 
     def _add_peer(self, peer: str, lamport: int) -> None:
-        if self.peers is None or peer == self.author:
+        if self.peers is None or peer == self.author or peer in self.peers:
             return
         lamport = max(lamport, self.latest_per_author.get(peer, 0))
-        if peer not in self.peers and lamport < self.final_until:
+        if lamport < self.final_until:
             raise codec.WireError(f"peer {peer!r} added at {lamport}, before the final changes")
         self.peers.add(peer)
         self.latest_per_author[peer] = lamport

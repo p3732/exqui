@@ -236,6 +236,19 @@ def test_added_peer_holds_back_final_changes():
     assert raw(a.sheet(), "A2") == "c"
 
 
+def test_peer_added_twice():
+    a, b, c = peers(3)
+    with pytest.raises(ValueError):
+        b.session.add_peer("c")
+    with pytest.raises(ValueError):
+        b.session.add_peer("b")
+    a.receive(edit(b, "b") + edit(b, "b", 1))
+    a.receive([Message("b", 2, MessageCommand.PEER_ADDED, "c")])
+    assert a.session.latest_per_author.get("c", 0) == 0  # still waiting for c's changes
+    a.receive(edit(c, "c", 2))
+    assert raw(a.sheet(), "A3") == "c"
+
+
 def test_peer_added_before_final_changes():
     (a,) = peers(1)
     edit(a, "a")
