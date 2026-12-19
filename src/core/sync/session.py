@@ -85,26 +85,27 @@ class Session:
     def receive(self, message: dict) -> None:
         """Apply a change from any copy; repeated ones are ignored."""
         try:
-            key = (int(message["lamport"]), str(message["author"]))
+            msg_clock, msg_author = int(message["lamport"]), str(message["author"])
             data = message.get("command")
         except (AttributeError, KeyError, TypeError, ValueError) as e:
             raise codec.WireError(f"damaged message: {e}") from e
-        latest = self.latest_per_author.get(key[1], 0)
+        key = (msg_clock, msg_author)
+        latest = self.latest_per_author.get(msg_author, 0)
         if data is None:
-            if key[0] > latest:
-                self.latest_per_author[key[1]] = key[0]
-                self.clock = max(self.clock, key[0])
+            if msg_clock > latest:
+                self.latest_per_author[msg_author] = msg_clock
+                self.clock = max(self.clock, msg_clock)
                 self._drop_final()
             return
-        if key[0] <= latest:
-            if key in self._keys or key[0] <= self.final_until:
+        if msg_clock <= latest:
+            if key in self._keys or msg_clock <= self.final_until:
                 return  # repeated
             raise codec.WireError(f"change {key} arrived after a later one of its author")
-        if key[0] <= self.final_until:
+        if msg_clock <= self.final_until:
             raise codec.WireError(f"change {key} is older than the final ones")
         self._keys.add(key)
-        self.latest_per_author[key[1]] = key[0]
-        self.clock = max(self.clock, key[0])
+        self.latest_per_author[msg_author] = msg_clock
+        self.clock = max(self.clock, msg_clock)
         index = bisect.bisect(self._log, key, key=lambda c: c.key)
         later = self._log[index:]
         for change in reversed(later):
