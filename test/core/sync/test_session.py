@@ -20,10 +20,11 @@ R = Range.parse
 
 
 class Peer:
-    def __init__(self, doc: Document, author: str):
+    def __init__(self, doc: Document, author: str, authors: list[str] | None):
         self.doc = doc
         self.outbox: list[dict] = []
-        self.session = Session(doc, author, lambda m: self.outbox.append(json.loads(json.dumps(m))))
+        send = lambda m: self.outbox.append(json.loads(json.dumps(m)))
+        self.session = Session(doc, author, send, authors)
 
     def receive(self, messages) -> None:
         for message in messages:
@@ -33,10 +34,13 @@ class Peer:
         return self.doc.workbook.sheets[i]
 
 
-def peers(n: int, cells: dict | None = None) -> list[Peer]:
+def peers(n: int, cells: dict | None = None, trim: bool = True) -> list[Peer]:
     doc, _sheet = make(cells or {"A1": "1", "A2": "2", "B1": "=A1+A2"})
     data = json.loads(json.dumps(codec.encode_workbook(doc.workbook)))
-    return [Peer(Document(codec.decode_workbook(data)), chr(ord("a") + i)) for i in range(n)]
+    authors = [chr(ord("a") + i) for i in range(n)]
+    return [
+        Peer(Document(codec.decode_workbook(data)), a, authors if trim else None) for a in authors
+    ]
 
 
 def state(peer: Peer):
@@ -123,6 +127,56 @@ def test_damaged_message():
         a.receive([{"author": "x"}])
 
 
+def edit(peer: Peer, text: str, row: int = 0) -> list[dict]:
+    peer.doc.execute(SetCells(peer.sheet(), {(row, 0): (text,)}))
+    sent = list(peer.outbox)
+    peer.outbox.clear()
+    return sent
+
+
+def test_log_keeps_changes_until_every_peer_was_heard():
+    a, b, c = peers(3)
+    a.receive(edit(b, "b", 0) + edit(c, "c", 1))
+    edit(a, "a", 2)
+    assert a.session.final_until == 1 and len(a.session._log) == 1  # (2, "a") still open
+    late = edit(b, "b late", 3)
+    a.receive(late)
+    assert a.session.final_until == 1  # c silent since 1
+    a.receive(edit(c, "c", 4))  # heard everyone up to 2
+    assert a.session.final_until == 2 and not a.session._log
+    a.receive(late)  # repeated final change
+    assert raw(a.sheet(), "A4") == "b late"
+
+
+def test_without_peers_the_log_is_kept():
+    a, b = peers(2, trim=False)
+    a.receive(edit(b, "b"))
+    edit(a, "a")
+    assert len(a.session._log) == 2
+
+
+def test_alone_every_change_is_final():
+    (a,) = peers(1)
+    edit(a, "a")
+    assert a.session.final_until == 1 and not a.session._log
+
+
+def test_change_arriving_out_of_its_author_order():
+    a, b = peers(2, trim=False)
+    first, second = edit(b, "1"), edit(b, "2")
+    a.receive(second)
+    with pytest.raises(codec.WireError):
+        a.receive(first)
+
+
+def test_change_older_than_final_ones():
+    (a,) = peers(1)
+    edit(a, "a")
+    edit(a, "a")
+    with pytest.raises(codec.WireError):  # unknown author, before final ones
+        a.receive([{"author": "x", "lamport": 1, "command": {}}])
+
+
 def _random_step(rng: random.Random, peer: Peer, n: int):
     """A command for the peer's current state, or "undo"/"redo"."""
     wb = peer.doc.workbook
@@ -156,7 +210,8 @@ def _random_step(rng: random.Random, peer: Peer, n: int):
 def test_random_edits_and_delivery_orders_converge(seed):
     rng = random.Random(seed)
     group = peers(3)
-    pending: list[tuple[Peer, dict]] = []  # (receiver, message) in transit
+    # in transit per (receiver, author), keeping each author's order
+    pending: dict[tuple[int, str], list[dict]] = {}
     for n in range(40):
         peer = rng.choice(group)
         step = _random_step(rng, peer, n)
@@ -168,16 +223,19 @@ def test_random_edits_and_delivery_orders_converge(seed):
         elif step is not None:
             peer.doc.execute(step)
         for message in peer.outbox:
-            pending += [(p, message) for p in group if p is not peer]
+            receivers = [i for i, p in enumerate(group) if p is not peer]
             if rng.random() < 0.2:
-                pending.append((rng.choice(group), message))  # repeated
+                receivers.append(rng.randrange(len(group)))  # repeated
+            for i in receivers:
+                pending.setdefault((i, message["author"]), []).append(message)
         peer.outbox.clear()
-        rng.shuffle(pending)
-        for _ in range(rng.randrange(len(pending) + 1)):
-            receiver, message = pending.pop()
-            receiver.session.receive(message)
-    for receiver, message in pending:
-        receiver.session.receive(message)
+        for _ in range(rng.randrange(sum(map(len, pending.values())) + 1)):
+            queue = rng.choice([k for k, q in pending.items() if q])
+            group[queue[0]].session.receive(pending[queue].pop(0))
+    for (i, _author), queue in pending.items():
+        for message in queue:
+            group[i].session.receive(message)
+    assert all(len(p.session._log) < 40 for p in group)
     first = state(group[0])
     for peer in group[1:]:
         assert state(peer) == first

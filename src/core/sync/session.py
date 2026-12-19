@@ -8,12 +8,16 @@ by key. A change arriving with a key below already applied ones is applied
 after undoing those, which are then applied again ("rebase"). A change that no
 longer applies (its sheet was removed, …) is skipped on every copy alike.
 
+Each author's changes must arrive in order. Once every peer's changes up to
+Lamport time T arrived, none sorting before T can come: log entries up to T are
+final and dropped.
+
 Message: {"author": str, "lamport": int, "command": codec data}.
 """
 
 import bisect
 import weakref
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 from ..editing.commands import Command, Transaction
@@ -31,13 +35,25 @@ class _Change:
 
 
 class Session:
-    """Sends the document's changes via `send` and applies received ones."""
+    """Sends the document's changes via `send` and applies received ones.
 
-    def __init__(self, doc: Document, author: str, send: Callable[[dict], None]):
+    `peers`: authors to hear from before dropping log entries; None keeps the
+    whole log."""
+
+    def __init__(
+        self,
+        doc: Document,
+        author: str,
+        send: Callable[[dict], None],
+        peers: Iterable[str] | None = None,
+    ):
         self.doc, self.author, self._send = doc, author, send
+        self.peers = None if peers is None else set(peers) - {author}
         self.clock = 0
-        self._log: list[_Change] = []  # by key
-        self._keys: set[tuple[int, str]] = set()
+        self.latest_per_author: dict[str, int] = {}  # Lamport times
+        self.final_until = 0  # Lamport time
+        self._log: list[_Change] = []  # by key, after `final_until`
+        self._keys: set[tuple[int, str]] = set()  # in the log
         self._sheets: weakref.WeakValueDictionary[str, Sheet] = weakref.WeakValueDictionary()
         self._handler = doc.connect("applied", self._applied)
 
@@ -54,7 +70,9 @@ class Session:
         doc.flush()
         self._log.append(change)
         self._keys.add(change.key)
+        self.latest_per_author[self.author] = self.clock
         self._send({"author": self.author, "lamport": self.clock, "command": change.data})
+        self._drop_final()
 
     def receive(self, message: dict) -> None:
         """Apply a change from any copy; repeated ones are ignored."""
@@ -63,9 +81,15 @@ class Session:
             data = message["command"]
         except (KeyError, TypeError, ValueError) as e:
             raise codec.WireError(f"damaged message: {e}") from e
-        if key in self._keys:
-            return
+        latest = self.latest_per_author.get(key[1], 0)
+        if key[0] <= latest:
+            if key in self._keys or key[0] <= self.final_until:
+                return  # repeated
+            raise codec.WireError(f"change {key} arrived after a later one of its author")
+        if key[0] <= self.final_until:
+            raise codec.WireError(f"change {key} is older than the final ones")
         self._keys.add(key)
+        self.latest_per_author[key[1]] = key[0]
         self.clock = max(self.clock, key[0])
         index = bisect.bisect(self._log, key, key=lambda c: c.key)
         later = self._log[index:]
@@ -76,6 +100,18 @@ class Session:
         for c in (change, *later):
             self._apply(c)
         self.doc.flush()
+        self._drop_final()
+
+    def _drop_final(self) -> None:
+        if self.peers is None:
+            return
+        # own next change sorts after the clock, peers' after their latest
+        latest = self.latest_per_author
+        self.final_until = min((latest.get(p, 0) for p in self.peers), default=self.clock)
+        index = bisect.bisect(self._log, self.final_until, key=lambda c: c.key[0])
+        for change in self._log[:index]:
+            self._keys.discard(change.key)
+        del self._log[:index]
 
     def _undo(self, change: _Change) -> None:
         if change.inverse is not None:
