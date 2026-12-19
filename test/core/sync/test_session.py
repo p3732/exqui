@@ -14,6 +14,7 @@ from exqui.core.editing.document import Document
 from exqui.core.model.sheet import Sheet
 from exqui.core.sync import codec
 from exqui.core.sync.message import Message, MessageCommand
+from exqui.core.sync.session import Peer as SessionPeer
 from exqui.core.sync.session import Session
 from helpers import make, raw
 
@@ -209,18 +210,18 @@ def test_final_until_never_decreases():
     a, b, _c = peers(3)
     a.receive(edit(b, "b"))
     assert a.session.final_until == 0  # c silent
-    a.session.peers.discard("c")
+    del a.session.peers["c"]
     a.receive(edit(b, "b", 1))
     assert a.session.final_until == 2
-    a.session.peers.add("c")  # without a time: would reopen final changes
+    a.session.peers["c"] = SessionPeer("c", 0)  # without a time: would reopen final changes
     with pytest.raises(AssertionError):
         a.receive(edit(b, "b", 2))
 
 
 def test_added_peer_holds_back_final_changes():
     a, b, c = peers(3)
-    a.session.peers.discard("c")
-    b.session.peers.discard("c")
+    del a.session.peers["c"]
+    del b.session.peers["c"]
     change = edit(a, "a")
     b.receive(change)
     c.receive(change)  # catching up, in place of a snapshot
@@ -229,7 +230,8 @@ def test_added_peer_holds_back_final_changes():
     assert added == [Message("b", 1, MessageCommand.PEER_ADDED, "c")]
     a.receive(added)
     a.receive(added)  # repeated
-    assert a.session.peers == {"b", "c"} and a.session.final_until == 1
+    assert a.session.peers == {"b": SessionPeer("b", 0), "c": SessionPeer("c", 1)}
+    assert a.session.final_until == 1
     a.receive(edit(c, "c", 1))
     edit(a, "a", 2)
     assert len(a.session._log) == 2  # c's and own: b silent since 1
@@ -259,9 +261,10 @@ def test_peer_left():
     assert left == [Message("c", 0, MessageCommand.PEER_LEFT)]
     a.receive(left)
     a.receive(left)  # repeated
-    assert a.session.peers == {"b"} and a.session.final_until == 1 and not a.session._log
+    assert a.session.peers.keys() == {"b"} and a.session.final_until == 1
+    assert not a.session._log
     a.receive([Message("b", 1, MessageCommand.PEER_ADDED, "c")])  # overtaken by the leave
-    assert a.session.peers == {"b"}
+    assert a.session.peers.keys() == {"b"}
     with pytest.raises(ValueError):
         a.session.add_peer("c")
     assert edit(c, "c") == []  # left: sends nothing
@@ -275,7 +278,7 @@ def test_peer_added_before_final_changes():
     edit(a, "a")
     with pytest.raises(codec.WireError):
         a.receive([Message("x", 1, MessageCommand.PEER_ADDED, "z")])
-    assert a.session.peers == set()
+    assert a.session.peers == {}
 
 
 def test_announce_only_news():

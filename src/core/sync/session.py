@@ -33,6 +33,12 @@ class _Change:
     undo_id: int | None = None  # own changes: undo history entry
 
 
+@dataclass(frozen=True, slots=True)
+class Peer:
+    author: str
+    joined: int  # Lamport time,  0 if from the start
+
+
 class Session:
     """Sends the document's changes via `send` and applies received ones.
 
@@ -47,7 +53,9 @@ class Session:
         peers: Iterable[str] | None = None,
     ):
         self.doc, self.author, self._send = doc, author, send
-        self.peers = None if peers is None else set(peers) - {author}
+        self.peers: dict[str, Peer] | None = (
+            None if peers is None else {p: Peer(p, 0) for p in peers if p != author}
+        )
         self.clock = 0
         self.latest_per_author: dict[str, int] = {}  # Lamport times
         self.final_until = 0  # Lamport time
@@ -110,7 +118,7 @@ class Session:
             elif message.command == MessageCommand.PEER_LEFT:
                 self._left.add(msg_author)
                 if self.peers is not None:
-                    self.peers.discard(msg_author)
+                    self.peers.pop(msg_author, None)
             if msg_clock > latest:
                 self.latest_per_author[msg_author] = msg_clock
                 self.clock = max(self.clock, msg_clock)
@@ -139,11 +147,11 @@ class Session:
     def _add_peer(self, peer: str, lamport: int) -> None:
         if self.peers is None or peer in (self.author, *self.peers, *self._left):
             return
-        lamport = max(lamport, self.latest_per_author.get(peer, 0))
-        if lamport < self.final_until:
-            raise codec.WireError(f"peer {peer!r} added at {lamport}, before the final changes")
-        self.peers.add(peer)
-        self.latest_per_author[peer] = lamport
+        latest = max(lamport, self.latest_per_author.get(peer, 0))
+        if latest < self.final_until:
+            raise codec.WireError(f"peer {peer!r} added at {latest}, before the final changes")
+        self.peers[peer] = Peer(peer, lamport)
+        self.latest_per_author[peer] = latest
 
     def _drop_final(self) -> None:
         if self.peers is None:
