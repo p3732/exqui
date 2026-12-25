@@ -71,7 +71,7 @@ class ToolbarSection(Gtk.Box):
             self.append(self._content)
 
     def show_overview(self, items: list[tuple[str, object]], first_icon: str) -> None:
-        """Items ("icon", name), ("text", text), ("color", ColorButton.content()), else
+        """Items ("icon", name), ("text", text), ("blob", (icon, background, foreground)), else
         `first_icon`; then 'more'."""
         items = (items or [("icon", first_icon)]) + [("icon", self.MORE)]
         if getattr(self, "_shown", None) == items:
@@ -83,9 +83,9 @@ class ToolbarSection(Gtk.Box):
         for kind, value in items:
             if kind == "icon":
                 box.append(Gtk.Image(icon_name=value))
-            elif kind == "color":  # as the color button draws it
+            elif kind == "blob":
                 blob = ColorBlob()
-                blob.show_color(*value)
+                blob.set_colors(*value)
                 box.append(blob)
             else:
                 box.append(
