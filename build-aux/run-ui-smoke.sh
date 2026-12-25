@@ -32,6 +32,10 @@ destdir="$build_dir/smoke-install"
 rm -rf "$destdir"
 meson install -C "$build_dir" --destdir "$destdir" --quiet >/dev/null
 
+# this build's GSettings schema, not one installed on the system
+export GSETTINGS_SCHEMA_DIR="$destdir$(dirname "$pkgdatadir")/glib-2.0/schemas"
+glib-compile-schemas "$GSETTINGS_SCHEMA_DIR"
+
 jobs=${EXQUI_SMOKE_JOBS:-$(( $(nproc) < 8 ? $(nproc) : 8 ))}
 logs="$build_dir/smoke-logs"
 rm -rf "$logs"
