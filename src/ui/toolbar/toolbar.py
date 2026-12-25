@@ -3,8 +3,9 @@
 
 """Formatting toolbar: undo/redo, clear style, collapsible sections."""
 
-from gi.repository import GObject, Gtk
+from gi.repository import GObject, Gtk, Pango
 
+from ...core.model.sheet import Style
 from .alignment_section import AlignmentSection
 from .cells_section import CellsSection
 from .data_section import DataSection  # noqa: F401  (used in toolbar.blp)
@@ -13,7 +14,7 @@ from .insert_section import InsertSection  # noqa: F401  (used in toolbar.blp)
 from .numbers_section import NumbersSection  # noqa: F401  (used in toolbar.blp)
 from .section import ToolbarSection
 from .section_menu_entry import SectionMenuEntry  # noqa: F401  (used in toolbar.blp)
-from .text_style_section import TextStyleSection  # noqa: F401  (used in toolbar.blp)
+from .text_style_section import TextStyleSection
 
 
 @Gtk.Template(resource_path="/io/github/p3732/exqui/ui/toolbar.ui")
@@ -35,7 +36,8 @@ class Toolbar(Gtk.Box):
     data_group: ToolbarSection = Gtk.Template.Child()
     insert_group: ToolbarSection = Gtk.Template.Child()
     font_group: ToolbarSection = Gtk.Template.Child()
-    # section contents with controls the window uses
+    # section contents
+    text_style: TextStyleSection = Gtk.Template.Child()
     alignment: AlignmentSection = Gtk.Template.Child()
     cells: CellsSection = Gtk.Template.Child()
     font: FontSection = Gtk.Template.Child()
@@ -56,6 +58,34 @@ class Toolbar(Gtk.Box):
     def close_popovers(self) -> None:
         for section in self.sections():
             section.popover.popdown()
+
+    def show_cell(
+        self,
+        style: Style,
+        base_font: Pango.FontDescription,
+        *,
+        frozen: bool,
+        merged: bool,
+        filtered: bool,
+        locked: bool,
+    ) -> None:
+        """Show the active cell's settings, also in collapsed sections."""
+        self.alignment.show_valign(style.valign)
+        self.font.show_style(style, base_font)
+        self.edit_group.show_overview(self.text_style.overview(style), "format-text-bold-symbolic")
+        self.alignment_group.show_overview(
+            self.alignment.overview(style), "format-justify-left-symbolic"
+        )
+        self.numbers_group.show_overview([], "exqui-decimals-more-symbolic")
+        self.borders_group.show_overview(
+            self.cells.overview(frozen, merged, locked),
+            self.cells.last_border_button.get_icon_name(),
+        )
+        self.data_group.show_overview(
+            [("icon", "exqui-filter-symbolic")] if filtered else [], "exqui-table-symbolic"
+        )
+        self.insert_group.show_overview([], "exqui-chart-symbolic")
+        self.font_group.show_overview(self.font.overview(), "")
 
     @Gtk.Template.Callback()
     def on_font_family(self, *_args):
