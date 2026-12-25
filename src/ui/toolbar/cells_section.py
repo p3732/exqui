@@ -17,6 +17,14 @@ class CellsSection(Gtk.Box):
     border_color = Gtk.Template.Child()
     border_blob = Gtk.Template.Child()
 
+    def overview(self, frozen: bool, merged: bool, locked: bool) -> list[tuple[str, object]]:
+        icons = {
+            "exqui-freeze-panes-symbolic": frozen,
+            "exqui-merge-cells-symbolic": merged,
+            "exqui-lock-symbolic": locked,
+        }
+        return [("icon", name) for name, on in icons.items() if on]
+
     @Gtk.Template.Callback()
     def on_border_color_changed(self, *_args):
         self.border_blob.show_color(*self.border_color.content())

@@ -5,6 +5,8 @@
 
 from gi.repository import Gtk
 
+from ...core.model.sheet import Style
+
 
 @Gtk.Template(resource_path="/io/github/p3732/exqui/ui/alignment_section.ui")
 class AlignmentSection(Gtk.Box):
@@ -14,6 +16,12 @@ class AlignmentSection(Gtk.Box):
     valign_popover = Gtk.Template.Child()
     valign_box = Gtk.Template.Child()
 
+    ALIGN_ICONS = {
+        "left": "format-justify-left-symbolic",
+        "center": "format-justify-center-symbolic",
+        "right": "format-justify-right-symbolic",
+        "justify": "format-justify-fill-symbolic",
+    }
     VALIGN = {
         "top": ("exqui-valign-top-symbolic", "Top"),
         "center": ("exqui-valign-center-symbolic", "Middle"),
@@ -38,6 +46,16 @@ class AlignmentSection(Gtk.Box):
         icon, label = self.VALIGN.get(valign, self.VALIGN["center"])
         self.valign_button.set_icon_name(icon)
         self.valign_button.set_tooltip_text(_("Vertical Alignment: {label}").format(label=label))
+
+    def overview(self, style: Style) -> list[tuple[str, object]]:
+        icons = []
+        if style.align in self.ALIGN_ICONS:
+            icons.append(self.ALIGN_ICONS[style.align])
+        if style.valign != "center":
+            icons.append(f"exqui-valign-{style.valign}-symbolic")
+        if style.wrap:
+            icons.append("exqui-wrap-text-symbolic")
+        return [("icon", name) for name in icons]
 
     @Gtk.Template.Callback()
     def on_valign_chosen(self, *_args):

@@ -46,7 +46,6 @@ class FormatMixin:
             desc.set_size(11 * Pango.SCALE)
         return desc
 
-    _rgba = staticmethod(color_conversion.rgba)
     _hex = staticmethod(color_conversion.to_hex)
 
     def _on_valign(self, _action, param):

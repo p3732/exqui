@@ -8,10 +8,9 @@ Template callbacks must live here (GObject ignores mixin ones) and delegate to t
 
 import os
 
-from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango
+from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk
 
 from ...core.base.address import Axis, Range
-from ...core.base.values import format_general
 from ...core.editing import book_ops, sheet_ops
 from ...core.editing.commands import (
     AddSheet,
@@ -64,6 +63,7 @@ from ..grid.view import GridView
 from ..pages.chart_sheet import ChartSheetView
 from ..pages.sheet_view import SheetView
 from ..paint import images
+from ..toolbar.text_style_section import TEXT_STYLES
 from ..toolbar.toolbar import Toolbar
 from ..util.feedback import present_alert
 from ..util.lifetime import dispose_later, weak_callback
@@ -227,12 +227,6 @@ SINGLE_RANGE = frozenset(
 
 
 ZOOM_LEVELS = (50, 75, 90, 100, 125, 150, 200)  # percent
-TEXT_STYLES = (
-    "bold",
-    "italic",
-    "underline",
-    "strikethrough",
-)  # Style flags
 TOGGLED_STYLES = (*TEXT_STYLES, "wrap")  # stateful window actions of the same names
 
 
@@ -246,7 +240,7 @@ class ExquiWindow(
     save_button = Gtk.Template.Child()
     save_content = Gtk.Template.Child()
     print_button = Gtk.Template.Child()
-    toolbar = Gtk.Template.Child()
+    toolbar: Toolbar = Gtk.Template.Child()
     pdf_filter = Gtk.Template.Child()
     pdf_dialog = Gtk.Template.Child()
     xlsx_filter = Gtk.Template.Child()
@@ -363,10 +357,6 @@ class ExquiWindow(
         self.pdf_dialog.set_filters(self._filters(self.pdf_filter))
         self._print_settings: Gtk.PrintSettings | None = None
         self._page_setup: Gtk.PageSetup | None = None
-        tb: Toolbar = self.toolbar
-        font = tb.font
-        self.font_button, self.font_size = font.font_button, font.font_size
-        self.bg_color, self.fg_color = font.bg_color, font.fg_color
 
         self.set_document(Document(), None)
 
@@ -1449,15 +1439,16 @@ class ExquiWindow(
     # Toolbar font/color signals
     @Gtk.Template.Callback()
     def on_font_family(self, _toolbar):
-        self._on_font_family(self.font_button, None)
+        self._on_font_family(self.toolbar.font.font_button, None)
 
     @Gtk.Template.Callback()
     def on_font_size(self, _toolbar):
-        self._on_font_size(self.font_size)
+        self._on_font_size(self.toolbar.font.font_size)
 
     @Gtk.Template.Callback()
     def on_color(self, _toolbar, attr: str):
-        self._on_color(self.bg_color if attr == "bg" else self.fg_color, None, attr)
+        font = self.toolbar.font
+        self._on_color(font.bg_color if attr == "bg" else font.fg_color, None, attr)
 
     @Gtk.Template.Callback()
     def on_close_request(self, window):
@@ -1521,34 +1512,20 @@ class ExquiWindow(
                 self.lookup_action(attr).set_state(GLib.Variant.new_boolean(getattr(style, attr)))
             self.lookup_action("align").set_state(GLib.Variant.new_string(style.align))
             self.lookup_action("valign").set_state(GLib.Variant.new_string(style.valign))
-            self.toolbar.alignment.show_valign(style.valign)
-            base = self._base_font(grid)
-            desc = Pango.FontDescription.from_string(style.font or base.get_family())
-            self.font_button.set_font_desc(desc)
-            self.font_size.set_value(style.font_size or base.get_size() / Pango.SCALE)
-            # unset (None): plain icon instead of a color blob
-            self.bg_color.set_rgba(self._rgba(style.bg))
-            self.fg_color.set_rgba(self._rgba(style.fg))
             self._update_status()
-            self._update_toolbar_overviews(
+            self.toolbar.show_cell(
                 style,
-                frozen,
-                merged,
-                grid.filter_shown(),
-                protection_checks.is_locked(sheet, r, c),
+                self._base_font(grid),
+                frozen=frozen,
+                merged=merged,
+                filtered=grid.filter_shown(),
+                locked=protection_checks.is_locked(sheet, r, c),
             )
             self.formula_bar.show_lock(protection_checks.blocks_editing(sheet, r, c))
             self.toolbar.hide_note_button.set_visible(any(s.notes for s in self.workbook.sheets))
             self.update_protection_ui()
         finally:
             self._updating_ui = False
-
-    _ALIGN_ICONS = {
-        "left": "format-justify-left-symbolic",
-        "center": "format-justify-center-symbolic",
-        "right": "format-justify-right-symbolic",
-        "justify": "format-justify-fill-symbolic",
-    }
 
     def _clear_cell_ui(self) -> None:
         """Blank the cell UI (chart sheets)."""
@@ -1558,49 +1535,6 @@ class ExquiWindow(
             self.selection_indicator.show_text("")
         finally:
             self._updating_ui = False
-
-    def _update_toolbar_overviews(
-        self, style, frozen: bool, merged: bool, filtered: bool, locked: bool
-    ) -> None:
-        """Show the active cell's settings in collapsed toolbar sections."""
-        tb = self.toolbar
-
-        def icon(name: str) -> tuple[str, str]:
-            return ("icon", name)
-
-        text_style = [
-            icon(f"format-text-{attr}-symbolic") for attr in TEXT_STYLES if getattr(style, attr)
-        ]
-        tb.edit_group.show_overview(text_style, "format-text-bold-symbolic")
-        alignment = []
-        if style.align in self._ALIGN_ICONS:
-            alignment.append(icon(self._ALIGN_ICONS[style.align]))
-        if style.valign != "center":
-            alignment.append(icon(f"exqui-valign-{style.valign}-symbolic"))
-        if style.wrap:
-            alignment.append(icon("exqui-wrap-text-symbolic"))
-        tb.alignment_group.show_overview(alignment, "format-justify-left-symbolic")
-        cells = [
-            icon(name)
-            for name, on in (
-                ("exqui-freeze-panes-symbolic", frozen),
-                ("exqui-merge-cells-symbolic", merged),
-                ("exqui-lock-symbolic", locked),
-            )
-            if on
-        ]
-        tb.borders_group.show_overview(cells, tb.cells.last_border_button.get_icon_name())
-        tb.data_group.show_overview(
-            [icon("exqui-filter-symbolic")] if filtered else [],
-            "exqui-table-symbolic",
-        )
-        tb.insert_group.show_overview([], "exqui-chart-symbolic")
-        tb.numbers_group.show_overview([], "exqui-decimals-more-symbolic")
-        # font, size, then both color buttons as when expanded
-        family = self.font_button.get_font_desc().get_family() or ""
-        size = format_general(self.font_size.get_value())
-        colors = [("color", button.content()) for button in (self.bg_color, self.fg_color)]
-        tb.font_group.show_overview([("text", f"{family} {size}".strip()), *colors], "")
 
     def _update_status(self) -> None:
         """Search or filter status, else the selection statistics."""
