@@ -105,6 +105,7 @@
     <file preprocess="xml-stripblanks">exqui-decimals-more-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-fill-color-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-filter-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-font-size-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-freeze-panes-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-insert-cols-left-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-insert-cols-right-symbolic.svg</file>

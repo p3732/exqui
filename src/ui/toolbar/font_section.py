@@ -37,11 +37,10 @@ class FontSection(Gtk.Box):
         self.fg_color.set_rgba(color_conversion.rgba(style.fg))
 
     def overview(self) -> list[tuple[str, object]]:
-        """Font, size, then both color buttons as when expanded."""
-        family = self.font_button.get_font_desc().get_family() or ""
+        """Font size, then both color buttons as when expanded."""
         size = format_general(self.font_size.get_value())
         colors = [("color", button.content()) for button in (self.bg_color, self.fg_color)]
-        return [("text", f"{family} {size}".strip()), *colors]
+        return [("icon", "exqui-font-size-symbolic"), ("text", size), *colors]
 
     @Gtk.Template.Callback()
     def on_font_desc(self, *_args):

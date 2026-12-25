@@ -236,7 +236,7 @@ def collapsible_sections(ctx):
         all(g.get_first_child().get_mapped() for g in tb.sections()),
         "collapsed sections keep their separator",
     )
-    colors = overview(tb.font_group)[1:3]
+    colors = overview(tb.font_group)[2:4]
     bg = tb.font.bg_color.get_rgba()
     check(
         [c[1] for c in colors[:2]] == ["exqui-fill-color-symbolic", "exqui-text-color-symbolic"]
@@ -246,17 +246,18 @@ def collapsible_sections(ctx):
     grid.select_range(Range.parse("B1"))  # yellow background, blue text
     yield
     yield from shot(tb.font_group.summary, "28b-collapsed-colors")
-    colors = overview(tb.font_group)[1:3]
+    colors = overview(tb.font_group)[2:4]
     check(
         colors[0][2] is not None and colors[0][2].equal(tb.font.bg_color.get_rgba()),
         f"collapsed colors follow the cell's colors ({colors})",
     )
     grid.select_range(Range.parse("A1"))
     check(
-        len(overview(tb.font_group)) == 4
-        and overview(tb.font_group)[0].strip()
-        and overview(tb.font_group)[3] == "pan-down-symbolic",
-        f"collapsed font shows font and size, then the colors ({overview(tb.font_group)})",
+        len(overview(tb.font_group)) == 5
+        and overview(tb.font_group)[:2]
+        == ["exqui-font-size-symbolic", f"{tb.font.font_size.get_value():g}"]
+        and overview(tb.font_group)[4] == "pan-down-symbolic",
+        f"collapsed font shows the font size, then the colors ({overview(tb.font_group)})",
     )
     win.activate_action("win.bold", None)  # overview follows the cell
     check_eq(
