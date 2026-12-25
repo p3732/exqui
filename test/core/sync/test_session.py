@@ -14,7 +14,7 @@ from exqui.core.editing.document import Document
 from exqui.core.model.sheet import Sheet
 from exqui.core.sync import codec
 from exqui.core.sync import session as session_module
-from exqui.core.sync.message import Message, MessageCommand, NetworkSplit
+from exqui.core.sync.message import Checkpoint, Message, MessageCommand, NetworkSplit
 from exqui.core.sync.session import Peer as SessionPeer
 from exqui.core.sync.session import Session
 from helpers import make, raw
@@ -151,6 +151,7 @@ def test_sheet_added_again_by_rebase_is_the_same_object():
         {"author": "x", "lamport": -1, "command": "clock"},
         {"author": "x", "lamport": 1, "command": "change"},
         {"author": "x", "lamport": 1, "command": "clock", "value": {}},
+        {"author": "x", "lamport": 1, "command": "clock", "value": {"final_until": 0, "digest": 1}},
         {"author": "x", "lamport": 1, "command": "peer_added", "value": 1},
         {"author": "x", "lamport": 1, "command": "peer_removed", "value": None},
         {"author": "x", "lamport": 1, "command": "network_split", "value": None},
@@ -297,7 +298,7 @@ def test_peer_left():
         a.session.add_peer("c")
     assert edit(c, "c") == []  # left: sends nothing
     with pytest.raises(codec.WireError):
-        a.receive([Message("c", 1, MessageCommand.CLOCK)])
+        a.receive([Message("c", 1, MessageCommand.CLOCK, Checkpoint(0, ""))])
 
 
 def splits(peer: Peer) -> list[NetworkSplit]:
@@ -498,7 +499,46 @@ def test_announce_only_news():
     a.receive(edit(b, "b", 1) + edit(b, "b", 2))
     a.session.announce_clock()
     a.session.announce_clock()
-    assert a.outbox == [Message("a", 2, MessageCommand.CLOCK)]
+    assert [(m.lamport, m.command, m.value.final_until) for m in a.outbox] == [
+        (2, MessageCommand.CLOCK, 2)
+    ]
+
+
+def test_copies_with_equal_final_entries_agree():
+    group = a, b, c = peers(3)
+    a.outbox += edit(a, "a") + edit(a, "a", 1)
+    b.outbox += edit(b, "b")
+    c.outbox += edit(c, "c", 2)
+    exchange(*group)
+    for p in group:
+        p.session.announce_clock()
+    exchange(*group)
+    assert {p.session.final_until for p in group} == {2}
+    assert len({p.session._digests[-1] for p in group}) == 1
+    assert not any(p.session._checkpoints or p.session.diverged for p in group)
+
+
+def test_differing_final_entries_are_reported():
+    a, b = peers(2)
+    a.receive(edit(b, "b"))
+    b.session._digests[-1] = (1, b"other")  # as if b had skipped a change
+    b.receive(edit(a, "a", 1))
+    b.session.announce_clock()
+    a.receive(b.outbox)
+    assert a.session.diverged == {"b"}
+
+
+def test_checkpoint_compared_once_final_here():
+    a, b, c = peers(3)
+    change = edit(a, "a")
+    b.receive(change)
+    b.receive(edit(c, "c", 1))
+    b.session.announce_clock()
+    assert b.outbox[-1].value.final_until == 1
+    c.receive(b.outbox)  # c has not finalized 1 yet: a not heard
+    assert c.session._checkpoints.keys() == {"b"}
+    c.receive(change)
+    assert not c.session._checkpoints and not c.session.diverged
 
 
 def _random_step(rng: random.Random, peer: Peer, n: int):
@@ -579,6 +619,7 @@ def test_random_edits_and_delivery_orders_converge(seed, vanish):
         peer.session.announce_clock()
     exchange(*survivors)
     assert not any(p.session._log for p in survivors)
+    assert not any(p.session.diverged for p in group)
     assert not any(gone and gone.session.author in p.session.peers for p in survivors)
     first = state(survivors[0])
     for peer in survivors[1:]:

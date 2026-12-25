@@ -14,9 +14,14 @@ final and dropped.
 
 If a peer cannot be reached, it is removed via a network split. Both sides of
 such a split, if existing, continue as separate sessions.
+
+Peers compare a hash of their final entries to notice diverging, e.g. by bugs.
 """
 
 import bisect
+import hashlib
+import json
+import logging
 import weakref
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
@@ -28,9 +33,12 @@ from ..editing.document import Document
 from ..model.sheet import Sheet
 from ..util.mainloop import SourceId
 from . import codec
-from .message import Message, MessageCommand, NetworkSplit
+from .message import Checkpoint, Message, MessageCommand, NetworkSplit
 
 HOLD_BACK = 3.0  # seconds a non-author waits for the session author's split
+KEPT_DIGESTS = 256  # final Lamport times whose hash peers' checkpoints can be compared to
+
+_log = logging.getLogger(__name__)
 
 
 def _now() -> float:
@@ -91,6 +99,9 @@ class Session:
         self._unverified: dict[str, list[Message]] = {}  # by sender, see `_verifiable`
         self._waiting_since: dict[str, float] = {}  # by sender of unverified messages
         self._releasing = False
+        self._digests: list[tuple[int, bytes]] = [(0, b"")]  # hash of final entries up to time
+        self._checkpoints: dict[str, Checkpoint] = {}  # by peer, until `final_until` reaches it
+        self.diverged: set[str] = set()  # peers whose final entries differ
         self._heard = dict.fromkeys(self.peers or (), _now())
         self._timer = SourceId()
         if self.peers is not None:
@@ -129,7 +140,8 @@ class Session:
         others' changes advanced the clock. Must not overtake own changes."""
         if self.clock > self.latest_per_author.get(self.author, 0):
             self.latest_per_author[self.author] = self.clock
-            self._send(Message(self.author, self.clock, MessageCommand.CLOCK))
+            value = Checkpoint(self.final_until, self._digests[-1][1].hex())
+            self._send(Message(self.author, self.clock, MessageCommand.CLOCK, value))
 
     def leave(self) -> None:
         """Lets peers stop waiting for this copy; sends nothing afterwards."""
@@ -210,6 +222,8 @@ class Session:
                     self.peers.pop(msg_author, None)
             elif message.command == MessageCommand.NETWORK_SPLIT:
                 self._receive_split(msg_author, message.value)
+            elif message.command == MessageCommand.CLOCK and msg_clock > latest:
+                self._checkpoints[msg_author] = message.value
             if msg_clock > latest:
                 self.latest_per_author[msg_author] = msg_clock
                 self.clock = max(self.clock, msg_clock)
@@ -383,7 +397,34 @@ class Session:
         index = bisect.bisect(self._log, self.final_until, key=lambda c: c.key[0])
         for change in self._log[:index]:
             self._keys.discard(change.key)
+            self._add_digest(change)
         del self._log[:index]
+        self._compare_checkpoints()
+
+    def _add_digest(self, change: _Change) -> None:
+        lamport, digest = self._digests[-1]
+        entry = json.dumps([*change.key, change.inverse is not None]).encode()
+        digest = hashlib.blake2b(digest + entry, digest_size=8).digest()
+        if lamport == change.key[0]:
+            self._digests[-1] = (lamport, digest)
+        else:
+            self._digests.append((change.key[0], digest))
+            del self._digests[:-KEPT_DIGESTS]
+
+    def _digest_at(self, lamport: int) -> bytes | None:
+        """Hash of the final entries up to `lamport`; None: no longer kept."""
+        index = bisect.bisect(self._digests, lamport, key=lambda d: d[0])
+        return self._digests[index - 1][1] if index else None
+
+    def _compare_checkpoints(self) -> None:
+        for peer, checkpoint in list(self._checkpoints.items()):
+            if checkpoint.final_until > self.final_until:
+                continue
+            del self._checkpoints[peer]
+            digest = self._digest_at(checkpoint.final_until)
+            if digest is not None and digest.hex() != checkpoint.digest:
+                _log.warning("copy of %r differs up to %d", peer, checkpoint.final_until)
+                self.diverged.add(peer)
 
     def _undo(self, change: _Change) -> None:
         if change.inverse is not None:

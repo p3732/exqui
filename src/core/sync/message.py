@@ -11,7 +11,7 @@ from .codec import WireError
 
 class MessageCommand(enum.StrEnum):
     CHANGE = "change"  # value: codec data of a document command
-    CLOCK = "clock"  # next changes sort after `lamport`, value: None
+    CLOCK = "clock"  # next changes sort after `lamport`, value: `Checkpoint`
     PEER_ADDED = "peer_added"  # value: new peer, changes sort after `lamport`
     PEER_LEFT = "peer_left"  # the author's last message
     NETWORK_SPLIT = "network_split"  # value: `NetworkSplit`
@@ -38,13 +38,33 @@ class NetworkSplit:
         return cls(dropped, latest)
 
 
+@dataclass(frozen=True, slots=True)
+class Checkpoint:
+    """The author's hash of the final log entries up to `final_until`."""
+
+    final_until: int
+    digest: str
+
+    def to_dict(self) -> dict:
+        return {"final_until": self.final_until, "digest": self.digest}
+
+    @classmethod
+    def from_dict(cls, data: object) -> Checkpoint:
+        try:
+            final_until, digest = data["final_until"], data["digest"]
+        except (KeyError, TypeError) as e:
+            raise WireError(f"damaged checkpoint: {e}") from e
+        if type(final_until) is not int or final_until < 0 or not isinstance(digest, str):
+            raise WireError(f"damaged checkpoint: {data!r}")
+        return cls(final_until, digest)
+
+
 _VALUE_TYPES = {
     MessageCommand.CHANGE: dict,
-    MessageCommand.CLOCK: type(None),
     MessageCommand.PEER_ADDED: str,
     MessageCommand.PEER_LEFT: type(None),
 }
-_VALUE_STRUCTS = {MessageCommand.NETWORK_SPLIT: NetworkSplit}
+_VALUE_STRUCTS = {MessageCommand.CLOCK: Checkpoint, MessageCommand.NETWORK_SPLIT: NetworkSplit}
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,11 +72,11 @@ class Message:
     author: str
     lamport: int
     command: MessageCommand
-    value: dict | str | NetworkSplit | None = None
+    value: dict | str | Checkpoint | NetworkSplit | None = None
 
     def to_dict(self) -> dict:
         match self.value:
-            case NetworkSplit():
+            case Checkpoint() | NetworkSplit():
                 value = self.value.to_dict()
             case _:
                 value = self.value
