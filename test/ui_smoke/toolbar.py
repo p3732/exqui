@@ -206,7 +206,7 @@ def collapsible_sections(ctx):
             if isinstance(child, Gtk.Image):
                 out.append(child.get_icon_name())
             elif isinstance(child, ColorBlob):
-                out.append(("blob", child.icon_name, child.background))
+                out.append((child.icon_name, child.background, child.foreground))
             else:
                 out.append(child.get_label())
             child = child.get_next_sibling()
@@ -236,29 +236,25 @@ def collapsible_sections(ctx):
         all(g.get_first_child().get_mapped() for g in tb.sections()),
         "collapsed sections keep their separator",
     )
-    colors = overview(tb.font_group)[2:4]
-    bg = tb.font.bg_color.get_rgba()
-    check(
-        [c[1] for c in colors[:2]] == ["exqui-fill-color-symbolic", "exqui-text-color-symbolic"]
-        and (colors[0][2] is None if bg is None else bg.equal(colors[0][2])),
-        f"collapsed colors show both color buttons as they look ({colors})",
+    size = f"{tb.font.font_size.get_value():g}"
+    check_eq(
+        overview(tb.font_group),
+        [("exqui-font-size-symbolic", None, None), size, "pan-down-symbolic"],
+        "collapsed font shows the font size, without colors a plain icon",
     )
+    yield from shot(tb.font_group.summary, "28h-collapsed-no-colors")
     grid.select_range(Range.parse("B1"))  # yellow background, blue text
     yield
     yield from shot(tb.font_group.summary, "28b-collapsed-colors")
-    colors = overview(tb.font_group)[2:4]
+    _icon, bg, fg = overview(tb.font_group)[0]
     check(
-        colors[0][2] is not None and colors[0][2].equal(tb.font.bg_color.get_rgba()),
-        f"collapsed colors follow the cell's colors ({colors})",
+        bg is not None
+        and fg is not None
+        and bg.equal(tb.font.bg_color.get_rgba())
+        and fg.equal(tb.font.fg_color.get_rgba()),
+        f"collapsed font: icon in the cell's font color on its background color ({bg}, {fg})",
     )
     grid.select_range(Range.parse("A1"))
-    check(
-        len(overview(tb.font_group)) == 5
-        and overview(tb.font_group)[:2]
-        == ["exqui-font-size-symbolic", f"{tb.font.font_size.get_value():g}"]
-        and overview(tb.font_group)[4] == "pan-down-symbolic",
-        f"collapsed font shows the font size, then the colors ({overview(tb.font_group)})",
-    )
     win.activate_action("win.bold", None)  # overview follows the cell
     check_eq(
         overview(tb.edit_group),
