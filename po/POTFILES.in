@@ -78,6 +78,7 @@ src/resources/ui/toolbar/font_section.blp
 src/resources/ui/toolbar/insert_section.blp
 src/resources/ui/toolbar/numbers_section.blp
 src/resources/ui/toolbar/section.blp
+src/resources/ui/toolbar/section_menu_entry.blp
 src/resources/ui/toolbar/text_style_section.blp
 src/resources/ui/toolbar/toolbar.blp
 src/resources/ui/window.blp

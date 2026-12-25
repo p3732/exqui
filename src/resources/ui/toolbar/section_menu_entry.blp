@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The Exqui Contributors
+using Gtk 4.0;
+
+template $ExquiSectionMenuEntry: Box {
+  spacing: 12;
+
+  Label label {
+    label: bind template.title;
+    xalign: 0;
+    hexpand: true;
+  }
+
+  ToggleButton show_toggle {
+    focus-on-click: false;
+    icon-name: bind $show_icon(show_toggle.active) as <string>;
+    tooltip-text: _("Show Section");
+    action-name: bind $show_action(template.section) as <string>;
+
+    styles [
+      "flat",
+    ]
+
+    accessibility {
+      labelled-by: [
+        label,
+      ];
+    }
+  }
+
+  // Wrapped in a box as ToggleButton:sensitive gets set from its action
+  Box {
+    sensitive: bind show_toggle.active;
+
+    ToggleButton collapse_toggle {
+      focus-on-click: false;
+      icon-name: bind $collapse_icon(collapse_toggle.active) as <string>;
+      tooltip-text: _("Collapse Section");
+      action-name: bind $collapse_action(template.section) as <string>;
+
+      styles [
+        "flat",
+      ]
+
+      accessibility {
+        labelled-by: [
+          label,
+        ];
+      }
+    }
+  }
+}

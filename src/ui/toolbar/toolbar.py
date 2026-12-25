@@ -12,6 +12,7 @@ from .font_section import FontSection
 from .insert_section import InsertSection  # noqa: F401  (used in toolbar.blp)
 from .numbers_section import NumbersSection  # noqa: F401  (used in toolbar.blp)
 from .section import ToolbarSection
+from .section_menu_entry import SectionMenuEntry  # noqa: F401  (used in toolbar.blp)
 from .text_style_section import TextStyleSection  # noqa: F401  (used in toolbar.blp)
 
 
@@ -39,6 +40,7 @@ class Toolbar(Gtk.Box):
     cells: CellsSection = Gtk.Template.Child()
     font: FontSection = Gtk.Template.Child()
     hide_note_button = Gtk.Template.Child()
+    menu_entries: Gtk.Box = Gtk.Template.Child()  # SectionMenuEntry each
 
     def sections(self) -> list[ToolbarSection]:
         return [

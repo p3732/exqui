@@ -141,8 +141,7 @@ def focus_and_view_menu(ctx):
 
 
 def collapsible_sections(ctx):
-    """Half-wide collapse button that stays; collapsed: overview button with the buttons in a
-    popover."""
+    """Separator before each section; collapsed: overview button with the buttons in a popover."""
     win, grid, sheet = ctx.win, ctx.grid, ctx.sheet
     from exqui.core.editing.commands import SetCells
 
@@ -151,24 +150,64 @@ def collapsible_sections(ctx):
     tb = win.toolbar
     sections = [g.props.section for g in tb.sections()]
     for group in tb.sections():
-        collapse = group.get_last_child()
+        separator = group.get_first_child()
         check(
-            collapse.get_action_name() == f"win.collapse-{group.props.section}-buttons"
-            and collapse.has_css_class("exqui-collapse-button")
-            and collapse.get_icon_name() == "pan-start-symbolic"
-            and group.get_first_child() is group.content
-            and collapse.get_prev_sibling() is group.summary
-            and collapse.has_css_class("flat")
-            and collapse.get_margin_start() == 6,
-            f"{group.props.section} section: buttons, then its collapse button",
+            isinstance(separator, Gtk.Separator)
+            and separator.get_next_sibling() is group.summary
+            and group.get_last_child() is group.content,
+            f"{group.props.section} section: separator, then its buttons",
         )
     yield
-    bold = next(b for b in find_buttons(tb, []) if b.get_action_name() == "win.bold")
-    collapse_width = tb.edit_group.get_last_child().get_width()
-    check(
-        0 < collapse_width <= bold.get_width() * 0.6,
-        f"collapse button about half as wide ({collapse_width} vs {bold.get_width()})",
+    yield from shot(tb, "28a-expanded-toolbar")
+    entries = list(tb.menu_entries)
+    check_eq(
+        [entry.props.section for entry in entries], sections, "toolbar menu: an entry per section"
     )
+    menu_button = tb.menu_entries.get_ancestor(Gtk.MenuButton)
+    menu_button.popup()
+    yield
+    icons = {
+        "show": {True: "exqui-eye-symbolic", False: "exqui-eye-crossed-symbolic"},
+        "collapse": {
+            True: "exqui-section-collapsed-symbolic",
+            False: "exqui-section-expanded-symbolic",
+        },
+    }
+    for entry, section in zip(entries, sections):
+        for kind, toggle in (("show", entry.show_toggle), ("collapse", entry.collapse_toggle)):
+            action = win.lookup_action(f"{kind}-{section}-buttons")
+            before = action.get_state().get_boolean()
+            toggle.emit("clicked")
+            changed = (
+                action.get_state().get_boolean() != before
+                and toggle.get_icon_name() == icons[kind][not before]
+            )
+            toggle.emit("clicked")
+            check(
+                changed
+                and toggle.get_active() == before
+                and toggle.get_icon_name() == icons[kind][before]
+                and action.get_state().get_boolean() == before,
+                f"toolbar menu toggles {kind} {section}",
+            )
+    win.activate_action("win.show-insert-buttons", None)  # both states of each toggle
+    win.activate_action("win.collapse-data-buttons", None)
+    for _frame in range(20):  # button transitions
+        yield
+    check_eq(
+        [entry.collapse_toggle.is_sensitive() for entry in entries],
+        [section != "insert" for section in sections],
+        "hidden section: collapse toggle disabled",
+    )
+    yield from shot(tb.menu_entries, "28g-toolbar-menu")
+    win.activate_action("win.show-insert-buttons", None)
+    win.activate_action("win.collapse-data-buttons", None)
+    check(
+        all(entry.collapse_toggle.is_sensitive() for entry in entries),
+        "shown again: collapse toggle enabled",
+    )
+    menu_button.popdown()
+    yield
     grid.select_range(Range.parse("A1"))  # bold header cell
     for section in sections:
         win.activate_action(f"win.collapse-{section}-buttons", None)
@@ -210,14 +249,8 @@ def collapsible_sections(ctx):
         "every collapsed section ends with 'more'",
     )
     check(
-        all(
-            g.get_last_child().get_mapped()
-            and g.get_last_child().get_icon_name() == "pan-end-symbolic"
-            and g.get_last_child().get_tooltip_text() == _("Expand Section")
-            and g.get_last_child().get_margin_start() == 0
-            for g in tb.sections()
-        ),
-        "collapsed sections keep their separator, next to the overview; it expands them",
+        all(g.get_first_child().get_mapped() for g in tb.sections()),
+        "collapsed sections keep their separator",
     )
     colors = overview(tb.font_group)[1:3]
     bg = tb.font.bg_color.get_rgba()
@@ -305,26 +338,12 @@ def collapsible_sections(ctx):
     check(sheet.style(0, 0).bold != was_bold, "a button in the popover applies to the cell")
     undo(win)
     group.popover.popdown()
-    group.get_last_child().emit("clicked")
-    check(
-        group.content.get_parent() is group and not group.summary.get_visible(),
-        "clicking the separator expands the section",
-    )
-    separator = tb.alignment_group.get_last_child()
-    separator.emit("clicked")  # the separator expands too
-    check(
-        tb.alignment_group.content.get_parent() is tb.alignment_group
-        and not tb.alignment_group.summary.get_visible()
-        and separator.get_icon_name() == "pan-start-symbolic"
-        and separator.get_tooltip_text() == _("Collapse Section")
-        and separator.get_margin_start() == 6
-        and wrap.has_css_class("flat")
-        and tb.alignment.valign_button.has_css_class("flat"),
-        "clicking the separator of a collapsed section expands it",
-    )
     for section in sections:
-        if section not in ("edit", "alignment"):
-            win.activate_action(f"win.collapse-{section}-buttons", None)
+        win.activate_action(f"win.collapse-{section}-buttons", None)
+    check(
+        wrap.has_css_class("flat") and tb.alignment.valign_button.has_css_class("flat"),
+        "flat buttons stay flat when expanded again",
+    )
     check(
         all(g.content.get_parent() is g for g in tb.sections()),
         "all sections expanded again",
@@ -372,4 +391,28 @@ def collapsed_at_start(ctx):
     yield
     check(not group.summary.get_active(), "closing the popover releases the overview button")
     settings.set_boolean("collapse-insert-buttons", False)
+    win.close()
+
+
+def hidden_at_start(ctx):
+    """A section hidden when the window opens: its collapse toggle is disabled."""
+    from exqui.ui.window.window import app_settings
+
+    settings = app_settings()
+    if settings is None:
+        return
+    settings.set_boolean("show-insert-buttons", False)
+    win = ctx.app.new_window()
+    win.present()
+    yield
+    entries = win.toolbar.menu_entries
+    entries.get_ancestor(Gtk.MenuButton).popup()
+    yield
+    check_eq(
+        [entry.collapse_toggle.is_sensitive() for entry in entries],
+        [group is not win.toolbar.insert_group for group in win.toolbar.sections()],
+        "hidden at start: only its collapse toggle disabled",
+    )
+    entries.get_ancestor(Gtk.MenuButton).popdown()
+    settings.set_boolean("show-insert-buttons", True)
     win.close()
