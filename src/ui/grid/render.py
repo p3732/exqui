@@ -512,7 +512,7 @@ class GridRenderMixin:
         if filtered:
             icon = "exqui-filter-symbolic"
         elif sort is not None and sort[0] == column:
-            icon = "exqui-sort-descending-symbolic" if sort[1] else "exqui-sort-ascending-symbolic"
+            icon = "view-sort-ascending-symbolic" if sort[1] else "view-sort-descending-symbolic"
         else:
             cx, cy = x + w / 2, y + h / 2
             builder = Gsk.PathBuilder.new()

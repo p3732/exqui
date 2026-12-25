@@ -79,8 +79,6 @@
     <file preprocess="xml-stripblanks" alias="exqui-image-symbolic.svg">image-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="exqui-lock-symbolic.svg">padlock-closed-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="exqui-money-symbolic.svg">money-symbolic.svg</file>
-    <file preprocess="xml-stripblanks" alias="exqui-sort-ascending-symbolic.svg">view-sort-ascending-symbolic.svg</file>
-    <file preprocess="xml-stripblanks" alias="exqui-sort-descending-symbolic.svg">view-sort-descending-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="exqui-sort-symbolic.svg">reorder-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="exqui-validation-symbolic.svg">checkbox-symbolic.svg</file>
 
