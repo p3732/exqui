@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The Exqui Contributors
 using Gtk 4.0;
-// formatting toolbar; sections can be hidden (win.show-*-buttons)
+// formatting toolbar; sections can be collapsed (win.collapse-*-buttons)
 template $ExquiToolbar: Box {
   styles [
     "toolbar",
@@ -111,51 +111,62 @@ template $ExquiToolbar: Box {
 
   MenuButton {
     focus-on-click: false;
-    icon-name: "view-reveal-symbolic";
-    tooltip-text: _("Toolbar Buttons");
+    icon-name: "exqui-sections-symbolic";
+    tooltip-text: _("Toolbar Sections");
 
     popover: Popover {
-      child: Box menu_entries {
-        orientation: vertical;
-        spacing: 6;
-        margin-top: 6;
-        margin-bottom: 6;
-        margin-start: 6;
-        margin-end: 6;
+      styles [
+        "menu",
+        "exqui-section-menu",
+      ]
+
+      child: ListBox menu_entries {
+        selection-mode: none;
+
+        styles [
+          "navigation-sidebar",
+        ]
 
         $ExquiSectionMenuEntry {
           section: "edit";
           title: _("Text Style");
+          collapsed: bind edit_group.collapsed;
         }
 
         $ExquiSectionMenuEntry {
           section: "alignment";
           title: _("Alignment");
+          collapsed: bind alignment_group.collapsed;
         }
 
         $ExquiSectionMenuEntry {
           section: "number";
           title: _("Numbers");
+          collapsed: bind numbers_group.collapsed;
         }
 
         $ExquiSectionMenuEntry {
           section: "border";
           title: _("Cells");
+          collapsed: bind borders_group.collapsed;
         }
 
         $ExquiSectionMenuEntry {
           section: "data";
           title: _("Data Refinement");
+          collapsed: bind data_group.collapsed;
         }
 
         $ExquiSectionMenuEntry {
           section: "insert";
           title: _("Insert");
+          collapsed: bind insert_group.collapsed;
         }
 
         $ExquiSectionMenuEntry {
           section: "font";
           title: _("Font and Colors");
+          collapsed: bind font_group.collapsed;
         }
       };
     };
