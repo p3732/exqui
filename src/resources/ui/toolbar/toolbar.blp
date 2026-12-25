@@ -14,7 +14,7 @@ template $ExquiToolbar: Box {
     propagate-natural-height: true;
 
     child: Box {
-      spacing: 6;
+      spacing: 3; // around the sections' separators
       // always shown
       Box {
         styles [
@@ -38,6 +38,7 @@ template $ExquiToolbar: Box {
 
       // always shown, even with formatting sections hidden
       Button {
+        margin-start: 3;
         focus-on-click: false;
         icon-name: "exqui-eraser-symbolic";
         tooltip-text: _("Clear Style");
@@ -112,47 +113,51 @@ template $ExquiToolbar: Box {
     focus-on-click: false;
     icon-name: "view-reveal-symbolic";
     tooltip-text: _("Toolbar Buttons");
-    menu-model: view_menu;
-  }
-}
 
-menu view_menu {
-  section {
-    label: _("Show in Toolbar");
+    popover: Popover {
+      child: Box menu_entries {
+        orientation: vertical;
+        spacing: 6;
+        margin-top: 6;
+        margin-bottom: 6;
+        margin-start: 6;
+        margin-end: 6;
 
-    item {
-      label: _("_Text Style");
-      action: "win.show-edit-buttons";
-    }
+        $ExquiSectionMenuEntry {
+          section: "edit";
+          title: _("Text Style");
+        }
 
-    item {
-      label: _("_Alignment");
-      action: "win.show-alignment-buttons";
-    }
+        $ExquiSectionMenuEntry {
+          section: "alignment";
+          title: _("Alignment");
+        }
 
-    item {
-      label: _("_Numbers");
-      action: "win.show-number-buttons";
-    }
+        $ExquiSectionMenuEntry {
+          section: "number";
+          title: _("Numbers");
+        }
 
-    item {
-      label: _("_Cells");
-      action: "win.show-border-buttons";
-    }
+        $ExquiSectionMenuEntry {
+          section: "border";
+          title: _("Cells");
+        }
 
-    item {
-      label: _("_Data Refinement");
-      action: "win.show-data-buttons";
-    }
+        $ExquiSectionMenuEntry {
+          section: "data";
+          title: _("Data Refinement");
+        }
 
-    item {
-      label: _("_Insert");
-      action: "win.show-insert-buttons";
-    }
+        $ExquiSectionMenuEntry {
+          section: "insert";
+          title: _("Insert");
+        }
 
-    item {
-      label: _("_Font and Colors");
-      action: "win.show-font-buttons";
-    }
+        $ExquiSectionMenuEntry {
+          section: "font";
+          title: _("Font and Colors");
+        }
+      };
+    };
   }
 }

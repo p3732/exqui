@@ -130,14 +130,6 @@ popover.menu.exqui-border-menu button.flat:active {
   padding: 0 3px;
 }
 
-/* toolbar: the button collapsing a section is half as wide as the others */
-.exqui-toolbar button.exqui-collapse-button {
-  min-width: 0;
-  padding-left: 0;
-  padding-right: 0;
-  -gtk-icon-size: 12px;
-}
-
 /* text buttons inside menus look like the menu items around them */
 popover.menu button.exqui-menu-text {
   font-weight: normal;

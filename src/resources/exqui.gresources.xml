@@ -55,6 +55,7 @@
     <file>ui/insert_section.ui</file>
     <file>ui/numbers_section.ui</file>
     <file>ui/section.ui</file>
+    <file>ui/section_menu_entry.ui</file>
     <file>ui/text_style_section.ui</file>
     <file>ui/toolbar.ui</file>
     <file>ui/unprotect_dialog.ui</file>
@@ -75,6 +76,8 @@
     <file preprocess="xml-stripblanks" alias="exqui-drag-handle-symbolic.svg">draggable-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="exqui-eraser-symbolic.svg">eraser-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="exqui-eye-closed-symbolic.svg">eye-closed-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="exqui-eye-crossed-symbolic.svg">eye-crossed-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="exqui-eye-symbolic.svg">eye-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="exqui-image-symbolic.svg">image-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="exqui-lock-symbolic.svg">padlock-closed-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="exqui-money-symbolic.svg">money-symbolic.svg</file>
@@ -114,6 +117,8 @@
     <file preprocess="xml-stripblanks">exqui-protect-sheet-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-range-filled-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-range-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-section-collapsed-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-section-expanded-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-table-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-text-color-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-valign-bottom-symbolic.svg</file>

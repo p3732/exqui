@@ -68,23 +68,7 @@ class ToolbarSection(Gtk.Box):
         if self._collapsed:
             self.popover.set_child(self._content)
         else:
-            self.prepend(self._content)
-
-    @Gtk.Template.Callback()
-    def separator_icon(self, _button, collapsed: bool) -> str:
-        return "pan-end-symbolic" if collapsed else "pan-start-symbolic"
-
-    @Gtk.Template.Callback()
-    def separator_margin(self, _button, collapsed: bool) -> int:
-        return 0 if collapsed else 6  # next to the overview, else apart from the buttons
-
-    @Gtk.Template.Callback()
-    def separator_tooltip(self, _button, collapsed: bool) -> str:
-        return _("Expand Section") if collapsed else _("Collapse Section")
-
-    @Gtk.Template.Callback()
-    def separator_action(self, _button, section: str) -> str | None:
-        return f"win.collapse-{section}-buttons" if section else None
+            self.append(self._content)
 
     def show_overview(self, items: list[tuple[str, object]], first_icon: str) -> None:
         """Items ("icon", name), ("text", text), ("color", ColorButton.content()), else
