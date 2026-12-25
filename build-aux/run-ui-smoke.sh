@@ -67,10 +67,12 @@ for ((i = 0; i < jobs; i++)); do  # until each display is up, at most 5 s
 done
 
 for ((i = 0; i < jobs; i++)); do
-    mkdir -p "$logs/tmp-$i"
+    mkdir -p "$logs/tmp-$i" "$logs/config-$i"
+    # use own config folder with GTK defaults
     LANG=${EXQUI_SMOKE_LANG:-de_DE.UTF-8} LC_ALL= \
         GDK_BACKEND=broadway BROADWAY_DISPLAY=":$((base + i))" \
         EXQUI_SMOKE_SHARD="$i/$jobs" TMPDIR="$logs/tmp-$i" \
+        XDG_CONFIG_HOME="$logs/config-$i" \
         python3 "$source_root/test/ui_smoke" "$destdir$pkgdatadir" "$build_dir/screenshots" \
         >"$logs/$i.log" 2>&1 &
     runs+=($!)
