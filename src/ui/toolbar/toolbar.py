@@ -28,7 +28,7 @@ class Toolbar(Gtk.Box):
         "color-changed": (GObject.SignalFlags.RUN_FIRST, None, (str,)),
     }
 
-    # sections, each can be hidden
+    # sections, each can be collapsed
     edit_group: ToolbarSection = Gtk.Template.Child()
     alignment_group: ToolbarSection = Gtk.Template.Child()
     numbers_group: ToolbarSection = Gtk.Template.Child()
@@ -42,7 +42,7 @@ class Toolbar(Gtk.Box):
     cells: CellsSection = Gtk.Template.Child()
     font: FontSection = Gtk.Template.Child()
     hide_note_button = Gtk.Template.Child()
-    menu_entries: Gtk.Box = Gtk.Template.Child()  # SectionMenuEntry each
+    menu_entries: Gtk.ListBox = Gtk.Template.Child()  # SectionMenuEntry each
 
     def sections(self) -> list[ToolbarSection]:
         return [

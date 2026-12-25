@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 The Exqui Contributors
 
-"""Smoke steps: formatting toolbar layout, focus, view menu, collapsible sections."""
+"""Smoke steps: formatting toolbar layout, focus, collapsible sections."""
 
 from exqui.core.base.address import Range
 from gi.repository import Gtk
@@ -91,8 +91,8 @@ def layout(ctx):
     yield
 
 
-def focus_and_view_menu(ctx):
-    """Buttons keep the focus in the grid; view menu hides and shows groups."""
+def focus(ctx):
+    """Buttons and collapsing sections keep the focus in the grid; undo/redo always shown."""
     win, grid = ctx.win, ctx.grid
     grid.grab_focus()
     yield
@@ -105,27 +105,18 @@ def focus_and_view_menu(ctx):
         and not isinstance(b.get_ancestor(Gtk.SpinButton), Gtk.SpinButton)
     ]
     check(not grabby, f"toolbar buttons do not take focus on click ({grabby})")
-    for setting, group in (
-        ("show-edit-buttons", win.toolbar.edit_group),
-        ("show-alignment-buttons", win.toolbar.alignment_group),
-        ("show-border-buttons", win.toolbar.borders_group),
-        ("show-data-buttons", win.toolbar.data_group),
-        ("show-insert-buttons", win.toolbar.insert_group),
-        ("show-number-buttons", win.toolbar.numbers_group),
-        ("show-font-buttons", win.toolbar.font_group),
-    ):
-        win.activate_action(f"win.{setting}", None)
-        hidden = (
-            not group.get_visible() and not win.lookup_action(setting).get_state().get_boolean()
-        )
-        win.activate_action(f"win.{setting}", None)
-        check(hidden and group.get_visible(), f"view menu toggles {setting}")
+    for group in win.toolbar.sections():
+        action = f"win.collapse-{group.props.section}-buttons"
+        win.activate_action(action, None)
+        collapsed = group.props.collapsed
+        win.activate_action(action, None)
+        check(collapsed and not group.props.collapsed, f"{action} collapses and expands")
     yield
     check(
         win.get_focus() is grid,
-        f"toggling toolbar groups keeps grid focus ({type(win.get_focus()).__name__})",
+        f"collapsing toolbar sections keeps grid focus ({type(win.get_focus()).__name__})",
     )
-    win.activate_action("win.show-edit-buttons", None)
+    win.activate_action("win.collapse-edit-buttons", None)
     undo_buttons = [
         b
         for b in find_buttons(win.toolbar, [])
@@ -134,10 +125,10 @@ def focus_and_view_menu(ctx):
     check(
         len(undo_buttons) == 2
         and all(b.get_mapped() for b in undo_buttons)
-        and not win.toolbar.edit_group.get_visible(),
-        "undo/redo stay visible without the edit buttons",
+        and win.toolbar.edit_group.props.collapsed,
+        "undo/redo stay visible with the text style section collapsed",
     )
-    win.activate_action("win.show-edit-buttons", None)
+    win.activate_action("win.collapse-edit-buttons", None)
 
 
 def collapsible_sections(ctx):
@@ -167,45 +158,38 @@ def collapsible_sections(ctx):
     menu_button.popup()
     yield
     icons = {
-        "show": {True: "exqui-eye-symbolic", False: "exqui-eye-crossed-symbolic"},
-        "collapse": {
-            True: "exqui-section-collapsed-symbolic",
-            False: "exqui-section-expanded-symbolic",
-        },
+        True: "exqui-section-collapsed-symbolic",
+        False: "exqui-section-expanded-symbolic",
     }
-    for entry, section in zip(entries, sections):
-        for kind, toggle in (("show", entry.show_toggle), ("collapse", entry.collapse_toggle)):
-            action = win.lookup_action(f"{kind}-{section}-buttons")
-            before = action.get_state().get_boolean()
-            toggle.emit("clicked")
-            changed = (
-                action.get_state().get_boolean() != before
-                and toggle.get_icon_name() == icons[kind][not before]
-            )
-            toggle.emit("clicked")
+    for entry, section, group in zip(entries, sections, tb.sections()):
+        before = group.props.collapsed
+        for expected in (not before, before):
+            entry.emit("activate")
             check(
-                changed
-                and toggle.get_active() == before
-                and toggle.get_icon_name() == icons[kind][before]
-                and action.get_state().get_boolean() == before,
-                f"toolbar menu toggles {kind} {section}",
+                group.props.collapsed == expected
+                and win.lookup_action(f"collapse-{section}-buttons").get_state().get_boolean()
+                == expected
+                and entry.state_image.get_icon_name() == icons[expected]
+                and entry.get_tooltip_text()
+                == (_("Expand Section") if expected else _("Collapse Section")),
+                f"toolbar menu: {section} {'collapsed' if expected else 'expanded'}",
             )
-    win.activate_action("win.show-insert-buttons", None)  # both states of each toggle
-    win.activate_action("win.collapse-data-buttons", None)
-    for _frame in range(20):  # button transitions
-        yield
-    check_eq(
-        [entry.collapse_toggle.is_sensitive() for entry in entries],
-        [section != "insert" for section in sections],
-        "hidden section: collapse toggle disabled",
-    )
-    yield from shot(tb.menu_entries, "28g-toolbar-menu")
-    win.activate_action("win.show-insert-buttons", None)
-    win.activate_action("win.collapse-data-buttons", None)
+    check(menu_button.get_active(), "toolbar menu stays open while toggling")
     check(
-        all(entry.collapse_toggle.is_sensitive() for entry in entries),
-        "shown again: collapse toggle enabled",
+        all(
+            entry.get_activatable()
+            and entry.is_sensitive()
+            and Gtk.test_accessible_has_state(entry, Gtk.AccessibleState.EXPANDED)
+            for entry in entries
+        ),
+        "toolbar menu: rows can be clicked and tell their state",
     )
+    win.activate_action("win.collapse-data-buttons", None)  # both states
+    yield
+    tops = [entry.compute_bounds(tb.menu_entries)[1].get_y() for entry in entries]
+    check(tops[1] - tops[0] < 50, f"toolbar menu: compact rows ({tops[1] - tops[0]})")
+    yield from shot(tb.menu_entries, "28g-toolbar-menu")
+    win.activate_action("win.collapse-data-buttons", None)
     menu_button.popdown()
     yield
     grid.select_range(Range.parse("A1"))  # bold header cell
@@ -391,28 +375,4 @@ def collapsed_at_start(ctx):
     yield
     check(not group.summary.get_active(), "closing the popover releases the overview button")
     settings.set_boolean("collapse-insert-buttons", False)
-    win.close()
-
-
-def hidden_at_start(ctx):
-    """A section hidden when the window opens: its collapse toggle is disabled."""
-    from exqui.ui.window.window import app_settings
-
-    settings = app_settings()
-    if settings is None:
-        return
-    settings.set_boolean("show-insert-buttons", False)
-    win = ctx.app.new_window()
-    win.present()
-    yield
-    entries = win.toolbar.menu_entries
-    entries.get_ancestor(Gtk.MenuButton).popup()
-    yield
-    check_eq(
-        [entry.collapse_toggle.is_sensitive() for entry in entries],
-        [group is not win.toolbar.insert_group for group in win.toolbar.sections()],
-        "hidden at start: only its collapse toggle disabled",
-    )
-    entries.get_ancestor(Gtk.MenuButton).popdown()
-    settings.set_boolean("show-insert-buttons", True)
     win.close()

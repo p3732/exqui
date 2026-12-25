@@ -1510,42 +1510,46 @@ msgid "Hide Notes"
 msgstr "Notizen ausblenden"
 
 #: src/resources/ui/toolbar/toolbar.blp
-msgid "Toolbar Buttons"
-msgstr "Schaltflächen der Werkzeugleiste"
-
-#: src/resources/ui/toolbar/toolbar.blp src/resources/ui/window.blp
-msgid "Show in Toolbar"
-msgstr "In Werkzeugleiste anzeigen"
+msgid "Toolbar Sections"
+msgstr "Abschnitte der Werkzeugleiste"
 
 #: src/resources/ui/toolbar/toolbar.blp
-msgid "_Text Style"
-msgstr "_Textstil"
-
-#: src/resources/ui/toolbar/toolbar.blp src/resources/ui/window.blp
-msgid "_Alignment"
-msgstr "_Ausrichtung"
+msgid "Alignment"
+msgstr "Ausrichtung"
 
 #: src/resources/ui/toolbar/toolbar.blp
-msgid "_Numbers"
-msgstr "_Zahlen"
+msgid "Numbers"
+msgstr "Zahlen"
 
 #: src/resources/ui/toolbar/toolbar.blp
-msgid "_Cells"
-msgstr "Z_ellen"
+msgid "Cells"
+msgstr "Zellen"
 
 #: src/resources/ui/toolbar/toolbar.blp
-msgid "_Data Refinement"
-msgstr "_Datenaufbereitung"
+msgid "Data Refinement"
+msgstr "Datenaufbereitung"
+
+#: src/resources/ui/toolbar/toolbar.blp
+msgid "Insert"
+msgstr "Einfügen"
+
+#: src/resources/ui/toolbar/toolbar.blp
+msgid "Font and Colors"
+msgstr "Schrift und Farben"
+
+#: src/ui/toolbar/section_menu_entry.py
+msgid "Expand Section"
+msgstr "Abschnitt ausklappen"
+
+#: src/ui/toolbar/section_menu_entry.py
+msgid "Collapse Section"
+msgstr "Abschnitt einklappen"
 
 #: src/resources/ui/toolbar/toolbar.blp
 #: src/resources/ui/dialog/chart_dialog.blp
 #: src/resources/ui/dialog/pivot_dialog.blp
 msgid "_Insert"
 msgstr "_Einfügen"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "_Font and Colors"
-msgstr "_Schrift und Farben"
 
 #: src/resources/ui/dialog/alt_text_dialog.blp src/ui/grid/drawings.py
 msgid "Alt Text"
@@ -3354,14 +3358,6 @@ msgstr "_Info zu Exqui"
 #: src/resources/ui/window.blp
 msgid "_Quit"
 msgstr "_Beenden"
-
-#: src/resources/ui/window.blp
-msgid "_Edit Buttons"
-msgstr "Schaltflächen _bearbeiten"
-
-#: src/resources/ui/window.blp
-msgid "_Font"
-msgstr "_Schrift"
 
 #: src/resources/ui/window.blp
 msgid "_Rename…"

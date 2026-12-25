@@ -140,7 +140,7 @@ def formula_bar_locale(ctx):
     check(
         isinstance(win.toolbar.hide_note_button.get_next_sibling(), Gtk.MenuButton)
         and win.toolbar.hide_note_button.get_next_sibling().get_icon_name()
-        == "view-reveal-symbolic",
+        == "exqui-sections-symbolic",
         "note toggle before the toolbar buttons menu",
     )
     check(

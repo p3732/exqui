@@ -889,18 +889,9 @@ class ExquiWindow(
         self.update_protection_ui()
 
     def _setup_toolbar_groups(self):
-        """Toolbar group show/collapse actions: in GSettings if the installed schema has
-        the key (not from the build tree or outdated), else per window."""
+        """Actions collapsing toolbar sections and hiding notes: in GSettings if the installed
+        schema has the key (not from the build tree or outdated), else per window."""
         tb = self.toolbar
-        groups = {
-            "show-edit-buttons": tb.edit_group,
-            "show-alignment-buttons": tb.alignment_group,
-            "show-number-buttons": tb.numbers_group,
-            "show-border-buttons": tb.borders_group,
-            "show-data-buttons": tb.data_group,
-            "show-insert-buttons": tb.insert_group,
-            "show-font-buttons": tb.font_group,
-        }
         settings = app_settings()
         # hides note icons, tooltips and the selected cell's note
         key = "hide-active-note"
@@ -910,14 +901,6 @@ class ExquiWindow(
             action = Gio.SimpleAction.new_stateful(key, None, GLib.Variant.new_boolean(False))
         action.connect("notify::state", lambda *_: self._on_hide_note_changed())
         self.add_action(action)
-        for key, group in groups.items():
-            if settings is not None and settings.props.settings_schema.has_key(key):
-                self.add_action(settings.create_action(key))
-                settings.bind(key, group, "visible", Gio.SettingsBindFlags.GET)
-            else:
-                action = Gio.SimpleAction.new_stateful(key, None, GLib.Variant.new_boolean(True))
-                action.connect("change-state", self._on_toolbar_group_state, group)
-                self.add_action(action)
         # collapsed sections show one overview button
         for section in tb.sections():
             key = f"collapse-{section.props.section}-buttons"
@@ -1017,11 +1000,6 @@ class ExquiWindow(
         for grid in self._grids.values():
             grid.show_notes = show
             grid.queue_draw()
-
-    @staticmethod
-    def _on_toolbar_group_state(action, value, group):
-        action.set_state(value)
-        group.set_visible(value.get_boolean())
 
     def _hide_lines(self, axis: Axis, hide: bool):
         grid = self.grid()

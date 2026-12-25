@@ -77,6 +77,24 @@
   margin-bottom: 0;
 }
 
+/* toolbar menu: compact rows, as high as menu items */
+popover.menu.exqui-section-menu list.navigation-sidebar > row {
+  margin-top: 0;
+  margin-bottom: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  min-height: 0;
+}
+
+popover.menu.exqui-section-menu list.navigation-sidebar > row box.header {
+  min-height: 32px;
+}
+
+popover.menu.exqui-section-menu list.navigation-sidebar > row box.header > box.title {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
 /* menus with flat icon buttons (context menu: cut/copy/paste/clear) */
 popover.menu.exqui-flat-buttons box.horizontal-buttons {
   border-spacing: 3px;
