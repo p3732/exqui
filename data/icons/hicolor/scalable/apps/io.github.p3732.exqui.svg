@@ -1,5 +1,27 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
-  <rect x="12" y="16" width="104" height="100" rx="12" fill="#1a5fb4"/>
-  <rect x="12" y="12" width="104" height="96" rx="12" fill="#3584e4"/>
-  <rect x="32" y="36" width="64" height="48" rx="6" fill="#ffffff" opacity="0.9"/>
+  <defs>
+    <linearGradient id="header" gradientUnits="userSpaceOnUse" x1="12" y1="12" x2="116" y2="116">
+      <stop offset="0" stop-color="#57e389"/>
+      <stop offset="1" stop-color="#2ec27e"/>
+    </linearGradient>
+  </defs>
+  <!-- front profile -->
+  <path fill="#c0bfbc" d="M32 100h84v8a8 8 0 0 1-8 8H32z"/>
+  <path fill="#26a269" d="M32 100H12v8a8 8 0 0 0 8 8h12z"/>
+  <!-- grid lines -->
+  <path fill="#deddda" d="M32 28h84v76a8 8 0 0 1-8 8H32z"/>
+  <!-- headers -->
+  <path fill="url(#header)" d="M20 12h88a8 8 0 0 1 8 8v8H32v84H20a8 8 0 0 1-8-8V20a8 8 0 0 1 8-8z"/>
+  <!-- header separators -->
+  <path fill="#8ff0a4" d="M32 12h4v16h-4zM92 12h4v16h-4zM12 28h20v4H12zM12 88h20v4H12z"/>
+  <!-- cells -->
+  <path fill="#ffffff" d="M36 32h56v56H36zM96 32h16v56H96zM36 92h56v16H36zM96 92h16v12a4 4 0 0 1-4 4H96z"/>
+  <!-- selection outline and fill handle -->
+  <path fill="none" stroke="#26a269" stroke-width="4" d="M34 30h60v60H34z"/>
+  <path fill="#26a269" d="M88 84h12v12H88z"/>
+  <!-- f(x) -->
+  <g fill="none" stroke="#3d3846" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" transform="translate(41 42)">
+    <path d="M16 2C11 1 9.5 4 8.8 8L5 28C4.3 32 3 34 0 33M3 13H13"/>
+    <path d="M22 4C17 12 17 24 22 32M27 13L37 25M37 13L27 25M42 4C47 12 47 24 42 32"/>
+  </g>
 </svg>
