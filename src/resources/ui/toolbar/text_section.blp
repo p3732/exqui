@@ -6,6 +6,8 @@ template $ExquiTextSection: Box {
   spacing: 6;
 
   Box {
+    homogeneous: true;
+
     styles [
       "linked",
     ]
@@ -39,57 +41,48 @@ template $ExquiTextSection: Box {
     }
   }
 
-  Box alignment {
-    spacing: 6;
+  Box {
+    homogeneous: true;
 
-    Box {
-      styles [
-        "linked",
-      ]
+    styles [
+      "linked",
+    ]
 
-      ToggleButton {
-        focus-on-click: false;
-        icon-name: "format-justify-left-symbolic";
-        tooltip-text: _("Align Left");
-        action-name: "win.align";
-        action-target: "'left'";
-      }
-
-      ToggleButton {
-        focus-on-click: false;
-        icon-name: "format-justify-center-symbolic";
-        tooltip-text: _("Center");
-        action-name: "win.align";
-        action-target: "'center'";
-      }
-
-      ToggleButton {
-        focus-on-click: false;
-        icon-name: "format-justify-right-symbolic";
-        tooltip-text: _("Align Right");
-        action-name: "win.align";
-        action-target: "'right'";
-      }
-
-      ToggleButton {
-        focus-on-click: false;
-        icon-name: "format-justify-fill-symbolic";
-        tooltip-text: _("Justify (for wrapped text)");
-        action-name: "win.align";
-        action-target: "'justify'";
-      }
+    ToggleButton {
+      focus-on-click: false;
+      icon-name: "format-justify-left-symbolic";
+      tooltip-text: _("Align Left");
+      action-name: "win.align";
+      action-target: "'left'";
     }
 
     ToggleButton {
       focus-on-click: false;
-      icon-name: "exqui-wrap-text-symbolic";
-      tooltip-text: _("Wrap Text");
-      action-name: "win.wrap";
-
-      styles [
-        "flat",
-      ]
+      icon-name: "format-justify-center-symbolic";
+      tooltip-text: _("Center");
+      action-name: "win.align";
+      action-target: "'center'";
     }
+
+    ToggleButton {
+      focus-on-click: false;
+      icon-name: "format-justify-right-symbolic";
+      tooltip-text: _("Align Right");
+      action-name: "win.align";
+      action-target: "'right'";
+    }
+
+    ToggleButton {
+      focus-on-click: false;
+      icon-name: "format-justify-fill-symbolic";
+      tooltip-text: _("Justify (for wrapped text)");
+      action-name: "win.align";
+      action-target: "'justify'";
+    }
+  }
+
+  Box valign_row {
+    spacing: 6;
 
     MenuButton valign_button {
       focus-on-click: false;
@@ -134,6 +127,17 @@ template $ExquiTextSection: Box {
           }
         };
       };
+    }
+
+    ToggleButton {
+      focus-on-click: false;
+      icon-name: "exqui-wrap-text-symbolic";
+      tooltip-text: _("Wrap Text");
+      action-name: "win.wrap";
+
+      styles [
+        "flat",
+      ]
     }
   }
 }

@@ -14,7 +14,7 @@ TEXT_STYLES = ("bold", "italic", "underline", "strikethrough")  # Style flags
 class TextSection(Gtk.Box):
     __gtype_name__ = "ExquiTextSection"
 
-    alignment: Gtk.Box = Gtk.Template.Child()
+    valign_row: Gtk.Box = Gtk.Template.Child()
     valign_button = Gtk.Template.Child()
     valign_popover = Gtk.Template.Child()
     valign_box = Gtk.Template.Child()
@@ -32,17 +32,17 @@ class TextSection(Gtk.Box):
     }
 
     def show_collapsed(self, collapsed: bool) -> None:
-        """Popover: alignment in a second row, with inline valign buttons."""
-        if (self.valign_box.get_parent() is self.alignment) == collapsed:
+        """Popover: stacked rows, with inline valign buttons."""
+        if (self.valign_box.get_parent() is self.valign_row) == collapsed:
             return
         self.set_orientation(Gtk.Orientation.VERTICAL if collapsed else Gtk.Orientation.HORIZONTAL)
         self.valign_popover.popdown()
         self.valign_button.set_visible(not collapsed)
         if collapsed:
             self.valign_popover.set_child(None)
-            self.alignment.append(self.valign_box)
+            self.valign_row.prepend(self.valign_box)
         else:
-            self.alignment.remove(self.valign_box)
+            self.valign_row.remove(self.valign_box)
             self.valign_popover.set_child(self.valign_box)
 
     def show_valign(self, valign: str) -> None:

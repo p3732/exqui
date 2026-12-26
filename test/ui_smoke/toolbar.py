@@ -9,6 +9,7 @@ from gi.repository import Gtk
 from .util import (
     check,
     check_eq,
+    direct_children,
     find_buttons,
     find_buttons_in,
     shot,
@@ -234,9 +235,10 @@ def collapsible_sections(ctx):
         f"collapsed text section shows the active text style ({overview(tb.text_group)})",
     )
     check(
-        tb.text.valign_box.get_parent() is tb.text.alignment
+        tb.text.valign_box.get_parent() is tb.text.valign_row
+        and tb.text.valign_row.get_prev_sibling().get_first_child().get_action_name() == "win.align"
         and not tb.text.valign_button.get_visible(),
-        "collapsed text section shows the vertical alignment buttons inline",
+        "collapsed text section shows the vertical alignment buttons inline in an own row",
     )
     check_eq(
         overview(tb.data_group),
@@ -304,6 +306,9 @@ def collapsible_sections(ctx):
     )
     for _frame in range(20):  # button transitions
         yield
+    last = [row.get_last_child().compute_bounds(row)[1] for row in direct_children(tb.text)]
+    ends = [bounds.get_x() + bounds.get_width() for bounds in last]
+    check(len(set(ends)) == 1, f"text popover: rows of the same length ({ends})")
     yield from shot(tb.text_group.popover, "28d-section-popover-flat")
     win.activate_action("win.wrap", None)  # toggled: as in the toolbar
     for _frame in range(20):
