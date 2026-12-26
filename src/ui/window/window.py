@@ -1499,7 +1499,7 @@ class ExquiWindow(
                 filtered=grid.filter_shown(),
                 locked=protection_checks.is_locked(sheet, r, c),
             )
-            self.formula_bar.show_lock(protection_checks.blocks_editing(sheet, r, c))
+            self.formula_bar.locked = protection_checks.blocks_editing(sheet, r, c)
             self.toolbar.hide_note_button.set_visible(any(s.notes for s in self.workbook.sheets))
             self.update_protection_ui()
         finally:
