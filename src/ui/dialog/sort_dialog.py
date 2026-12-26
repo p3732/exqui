@@ -23,53 +23,39 @@ class SortColumn(GObject.Object):
 
 
 class SortLevel(GObject.Object):
-    """A sort level: column offset in the region and order."""
+    """A sort level: a column and its order."""
 
     __gtype_name__ = "ExquiSortLevel"
 
-    column = GObject.Property(type=GObject.TYPE_UINT)  # like AdwComboRow:selected
+    item = GObject.Property(type=SortColumn)
     descending = GObject.Property(type=bool, default=False)
 
 
 @Gtk.Template(resource_path="/io/github/p3732/exqui/ui/sort_level_row.ui")
-class SortLevelRow(Adw.ComboRow):
-    """Shows a SortLevel; emits "remove"."""
+class SortLevelRow(Adw.ActionRow):
+    """Shows a SortLevel, reverses its order when activated; emits "remove"."""
 
     __gtype_name__ = "ExquiSortLevelRow"
     __gsignals__ = {"remove": (GObject.SignalFlags.RUN_FIRST, None, ())}
 
-    level = GObject.Property(type=SortLevel)
+    level = GObject.Property(type=SortLevel)  # shown via Blueprint bindings
 
     order: Adw.ToggleGroup = Gtk.Template.Child()
     remove_button: Gtk.Button = Gtk.Template.Child()
-
-    def __init__(self, columns: Gio.ListModel, level: SortLevel):
-        """Choose among `columns` (SortColumn items) for `level`."""
-        super().__init__()
-        self.set_model(columns)  # first: a new model selects its first item
-        self.level = level
 
     @Gtk.Template.Callback()
     def order_name(self, _row, descending: bool) -> str:
         return "descending" if descending else "ascending"
 
     @Gtk.Template.Callback()
-    def on_selected(self, *_args):
-        # only changes: setting a property notifies even with the same value
-        level, selected = self.level, self.get_selected()
-        if level is not None and selected not in (level.column, Gtk.INVALID_LIST_POSITION):
-            level.column = selected
+    def on_activated(self, _row):
+        self.level.descending = not self.level.descending
 
     @Gtk.Template.Callback()
     def on_order_changed(self, *_args):
         level, descending = self.level, self.order.get_active_name() == "descending"
         if level is not None and level.descending != descending:
             level.descending = descending
-
-    def refresh_subtitle(self) -> None:
-        """Reread the chosen column's changed title: AdwComboRow does not follow its selected
-        item's title, only a new expression (same as the Blueprint's) makes it reread."""
-        self.set_expression(Gtk.PropertyExpression.new(SortColumn, None, "title"))
 
     @Gtk.Template.Callback()
     def on_remove(self, _button):
@@ -112,8 +98,6 @@ class SortDialog(Adw.Dialog):
         data = self.target.data
         top = self.target.header if self.target.header is not None else data.top
         self.region = Range(top, data.left, data.bottom, data.right)
-        self._syncing = False
-        self._level_columns: list[int] = []  # each level's column at the last sync
         self.columns.splice(0, 0, [SortColumn(column=c) for c in range(self.region.cols)])
         # the ListBoxes keep these functions in C, so they hold the dialog weakly
         self.levels.bind_model(self.level_items, weak_callback(self._create_level_row))
@@ -124,7 +108,7 @@ class SortDialog(Adw.Dialog):
         active_col = self.grid.selection.active[1]
         if not data.left <= active_col <= data.right:
             active_col = data.left
-        self._add_level(active_col - data.left)
+        self._add_level(self.columns[active_col - data.left])
         self.on_header_changed()
 
     # ------------------------------------------------------------ levels
@@ -142,17 +126,15 @@ class SortDialog(Adw.Dialog):
         return names
 
     def _create_level_row(self, level: SortLevel) -> SortLevelRow:
-        row = SortLevelRow(self.columns, level)
+        row = SortLevelRow(level=level)
         connect_weak(row, "remove", self._on_remove_level)
         return row
 
     def _create_column_row(self, item: SortColumn) -> SortColumnRow:
         return SortColumnRow(item=item)
 
-    def _add_level(self, column: int) -> None:
-        level = SortLevel(column=column)
-        connect_weak(level, "notify::column", self._on_level_column)
-        self.level_items.append(level)
+    def _add_level(self, item: SortColumn) -> None:
+        self.level_items.append(SortLevel(item=item))
         self._sync_levels()
 
     def _on_remove_level(self, row: SortLevelRow) -> None:
@@ -161,24 +143,10 @@ class SortDialog(Adw.Dialog):
             self.level_items.remove(position)
             self._sync_levels()
 
-    def _on_level_column(self, level: SortLevel, _pspec) -> None:
-        """Columns are unique: picking another level's column swaps the two."""
-        if self._syncing:
-            return
-        _found, position = self.level_items.find(level)
-        old = self._level_columns[position]
-        self._syncing = True
-        for other in self.level_items:
-            if other is not level and other.column == level.column:
-                other.column = old
-        self._syncing = False
-        self._sync_levels()
-
     def _sync_levels(self) -> None:
         """Update titles, remove buttons and which columns are used."""
         levels = list(self.level_items)
-        self._level_columns = [level.column for level in levels]
-        used = set(self._level_columns)
+        used = {level.item.column for level in levels}
         for item in self.columns:
             if item.used != (item.column in used):
                 item.used = item.column in used
@@ -189,7 +157,7 @@ class SortDialog(Adw.Dialog):
 
     @Gtk.Template.Callback()
     def on_available_activated(self, _listbox, row: SortColumnRow):
-        self._add_level(row.item.column)
+        self._add_level(row.item)
 
     @Gtk.Template.Callback()
     def on_header_changed(self, *_args):
@@ -197,8 +165,6 @@ class SortDialog(Adw.Dialog):
         self.window_title.set_subtitle(self._data_range().to_a1())
         for item, name in zip(self.columns, self._column_names()):
             item.title = name
-        for i in range(self.level_items.get_n_items()):
-            self.levels.get_row_at_index(i).refresh_subtitle()
 
     def _data_range(self) -> Range:
         rng = self.region
@@ -214,7 +180,8 @@ class SortDialog(Adw.Dialog):
         target = sheet_ops.SortTarget(
             self._data_range(), header, self.target.table, self.target.autofilter
         )
-        keys = [SortKey(self.region.left + lvl.column, lvl.descending) for lvl in self.level_items]
+        left = self.region.left
+        keys = [SortKey(left + lvl.item.column, lvl.descending) for lvl in self.level_items]
         try:
             command = sheet_ops.sort(self.sheet, target, keys, self.case_switch.get_active())
         except sheet_ops.OperationError as e:

@@ -583,7 +583,7 @@ def sort_and_filter(ctx):
     dialog = win.get_visible_dialog()
 
     def level_columns():
-        return [level.column for level in dialog.level_items]
+        return [level.item.column for level in dialog.level_items]
 
     def level_row(i):
         return dialog.levels.get_row_at_index(i)
@@ -591,7 +591,7 @@ def sort_and_filter(ctx):
     check(
         isinstance(dialog, SortDialog)
         and not dialog.header_switch.get_sensitive()
-        and level_row(0).get_selected() == 0
+        and level_columns() == [0]
         and level_row(0).get_subtitle() == "Name",
         "sort dialog for the filter area",
     )
@@ -609,18 +609,19 @@ def sort_and_filter(ctx):
         yield
         check(
             level_columns() == [0, 1]
-            and level_row(1).get_selected() == 1
+            and level_row(1).get_subtitle() == "Score"
             and not dialog.available_group.get_visible()
             and level_row(0).remove_button.get_sensitive(),
             "available column added as a level",
         )
-        level_row(1).set_selected(0)  # swaps with the first level
-        check_eq(level_columns(), [1, 0], "choosing a used column swaps levels")
-        check_eq(level_row(0).get_selected(), 1, "the other level's row follows the swap")
-        level_row(1).set_selected(1)
-        check_eq(level_columns(), [0, 1], "swapped back")
         level_row(1).order.set_active_name("descending")
         check(dialog.level_items.get_item(1).descending, "the order toggle sets the level")
+        level_row(1).emit("activate")  # as a click or Enter on the row
+        check(
+            level_row(1).order.get_active_name() == "ascending"
+            and not dialog.level_items.get_item(1).descending,
+            "activating a level's row reverses its order",
+        )
         level_row(1).remove_button.emit("clicked")
         yield
         check(
