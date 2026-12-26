@@ -20,6 +20,7 @@ ui_blueprint_groups = {
         'chart_series_row',
         'chart_slice_row',
         'conditional_dialog',
+        'confirm_unprotect_dialog',
         'crop_dialog',
         'csv_save_dialog',
         'custom_format_dialog',

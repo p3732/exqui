@@ -1,0 +1,15 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The Exqui Contributors
+using Gtk 4.0;
+using Adw 1;
+
+template $ExquiConfirmUnprotectDialog: Adw.AlertDialog {
+  heading: _("Unprotect Sheet?");
+  default-response: "unprotect";
+  close-response: "cancel";
+  // body set in Python
+  responses [
+    cancel: _("_Cancel"),
+    unprotect: _("_Unprotect") suggested,
+  ]
+}

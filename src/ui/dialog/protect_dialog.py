@@ -3,10 +3,12 @@
 
 """Sheet and workbook protection dialogs (core.model.protection, features.protection_checks)."""
 
+from collections.abc import Sequence
 from dataclasses import replace
 
 from gi.repository import Adw, Gio, GObject, Gtk
 
+from ...core.base.address import Range
 from ...core.editing.commands import SetEditRanges, SetSheetProtection, Transaction
 from ...core.editing.sheet_ops import own_protection
 from ...core.features import protection_checks
@@ -34,7 +36,7 @@ class EditRangeRow(Adw.ActionRow):
 @Gtk.Template(resource_path="/io/github/p3732/exqui/ui/protect_dialog.ui")
 class ProtectDialog(Adw.Dialog):
     """Sheet protection on/off and permissions beyond editing unlocked cells.
-    Changes apply immediately; disabling a password protection asks for it."""
+    Changes apply immediately; disabling asks for a password or, with locked cells, to confirm."""
 
     __gtype_name__ = "ExquiProtectDialog"
 
@@ -67,17 +69,6 @@ class ProtectDialog(Adw.Dialog):
         for action in SWITCHES:
             getattr(self, action).set_active(action in allowed)
         self.active_row.set_active(current is not None)
-        # locked cell ranges need the protection: it stays on
-        locked = protection_checks.locked_ranges(sheet)
-        if locked:
-            shown = ", ".join(rng.to_a1() for rng in locked[:3])
-            if len(locked) > 3:
-                shown += ", …"
-            self.active_row.set_active(True)
-            self.active_row.set_sensitive(False)
-            self.active_row.set_subtitle(
-                _("Stays on while cells are locked: {ranges}").format(ranges=shown)
-            )
         self.on_active_changed()
         self._loading = False
         self.edit_ranges_group.bind_model(self.edit_range_entries, weak_callback(self._create_row))
@@ -138,12 +129,14 @@ class ProtectDialog(Adw.Dialog):
             label = "Protect Sheet"
             self._execute(Transaction(own_protection(self.sheet, new, label), label))
         elif not self.active_row.get_active() and current is not None:
-            # may ask for a password (and fail): resync afterwards
+            # may ask (and be refused): resync afterwards
+            locked = protection_checks.locked_ranges(self.sheet)
             unprotect(
                 self.window,
                 current,
                 SetSheetProtection(self.sheet, None),
                 self._sync_switch,
+                locked,
             )
 
     @Gtk.Template.Callback()
@@ -163,7 +156,7 @@ class ProtectDialog(Adw.Dialog):
         self.active_row.set_active(self.sheet.protection is not None)
         self.permissions_group.set_sensitive(self.active_row.get_active())
         self._loading = False
-        self.window.update_protection_ui()  # e.g. password prompt canceled: no model change
+        self.window.update_protection_ui()  # e.g. canceled: no model change
 
 
 @Gtk.Template(resource_path="/io/github/p3732/exqui/ui/unprotect_dialog.ui")
@@ -179,28 +172,51 @@ class UnprotectDialog(Adw.AlertDialog):
         self.set_heading(heading)
 
 
-def unprotect(window, current, command, done=None) -> None:
-    """Run `command` (removing `current`), first asking for its password if set (skippable).
-    done() is called afterwards regardless of outcome."""
-    if current.password is None:
+@Gtk.Template(resource_path="/io/github/p3732/exqui/ui/confirm_unprotect_dialog.ui")
+class ConfirmUnprotectDialog(Adw.AlertDialog):
+    """Confirms removing the protection of `locked` ranges."""
+
+    __gtype_name__ = "ExquiConfirmUnprotectDialog"
+
+    MAX_SHOWN = 3
+
+    def __init__(self, locked: Sequence[Range], **kwargs):
+        super().__init__(**kwargs)
+        shown = [rng.to_a1() for rng in locked[: self.MAX_SHOWN]]
+        if len(locked) > self.MAX_SHOWN:
+            shown.append("…")
+        self.set_body(
+            _(
+                "This unlocks all protected cells: {ranges}\n\n"
+                "They are locked again when you turn the protection back on."
+            ).format(ranges=", ".join(shown))
+        )
+
+
+def unprotect(window, current, command, done=None, locked: Sequence[Range] = ()) -> None:
+    """Run `command` (removing `current`), first asking for its password if set (skippable), else
+    to confirm if there are `locked` ranges. done() is called afterwards regardless of outcome."""
+    if current.password is not None:
+        sheet = isinstance(current, SheetProtection)
+        dialog = UnprotectDialog(_("Unprotect Sheet") if sheet else _("Unprotect Workbook"))
+    elif locked:
+        dialog = ConfirmUnprotectDialog(locked)
+    else:
         window.document.execute(command)
         if done is not None:
             done()
         return
-    sheet = isinstance(current, SheetProtection)
-    dialog = UnprotectDialog(_("Unprotect Sheet") if sheet else _("Unprotect Workbook"))
-
-    def answer(response):
-        if response == "skip":
-            window.document.execute(command)
-        elif response == "unprotect":
-            if current.password.matches(dialog.password_row.get_text()):
-                window.document.execute(command)
-            else:
-                window.toast(_("Incorrect password"))
 
     def on_response(_dialog, response):
-        answer(response)
+        wrong = (
+            response == "unprotect"
+            and current.password is not None
+            and not current.password.matches(dialog.password_row.get_text())
+        )
+        if wrong:
+            window.toast(_("Incorrect password"))
+        elif response in ("unprotect", "skip"):
+            window.document.execute(command)
         if done is not None:
             done()
 
