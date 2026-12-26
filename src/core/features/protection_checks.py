@@ -13,8 +13,10 @@ Workbook structure protection blocks sheet add/delete/rename/move/hide/show.
 Stored types and cell lock flags: model.protection.
 """
 
+import re
 from dataclasses import dataclass
 
+from ..model.names import name_for_range
 from ..model.operations import Operation, SheetOperation
 from ..model.protection import ActionProtection, EditRange, cell_locked, line_locked
 
@@ -24,6 +26,8 @@ from ..model.protection import ActionProtection, EditRange, cell_locked, line_lo
 LOCKED_MESSAGE = _("Locked cells cannot be changed")
 SHEET_MESSAGE = _("Not allowed on a protected sheet")
 STRUCTURE_MESSAGE = _("The workbook structure is protected")
+
+_GENERATED_NAME = re.compile(r"Range\d+", re.IGNORECASE)
 
 
 def is_locked(sheet, row: int, col: int) -> bool:
@@ -69,6 +73,14 @@ def next_edit_range_name(sheet) -> str:
     """First unused of Range1, Range2, … (Excel's naming)."""
     used = {e.name.casefold() for e in sheet.edit_ranges}
     return next(f"Range{n}" for n in range(1, len(used) + 2) if f"range{n}" not in used)
+
+
+def edit_range_name(wb, sheet, edit: EditRange) -> str | None:
+    """Defined names of its cells, else its Excel title."""
+    found = [name_for_range(wb, sheet, rng, 0, 0) for rng in edit.ranges]
+    if all(found):
+        return ", ".join(found)
+    return None if _GENERATED_NAME.fullmatch(edit.name) else edit.name
 
 
 def cells_only(sheet) -> bool:

@@ -558,3 +558,21 @@ def test_xlsx_edit_ranges(tmp_path):
     assert 'name="Sha" algorithmName="SHA-512"' in xml
     again = open_xlsx(str(out))[0].workbook.sheets[0].edit_ranges
     assert again == s.edit_ranges
+
+
+def test_edit_range_name():
+    from exqui.core.editing.commands import SetName
+    from exqui.core.model.names import target_for_range
+
+    doc, sheet = make({"A1": "1"})
+    doc.execute(SetName("Prices", target_for_range(sheet.name, R("B2:C3"))))
+    doc.execute(SetName("Total", target_for_range(sheet.name, R("E5"))))
+
+    def shown(title, *ranges):
+        edit = EditRange(title, tuple(R(r) for r in ranges))
+        return protection_checks.edit_range_name(doc.workbook, sheet, edit)
+
+    assert shown("Range1", "B2:C3") == "Prices"
+    assert shown("Range1", "B2:C3", "E5") == "Prices, Total"
+    assert shown("Range1", "B2:C3", "E6") is None
+    assert shown("Input", "B2:C4") == "Input"  # Excel's title
