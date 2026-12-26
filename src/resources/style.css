@@ -15,6 +15,26 @@
   min-height: 0;
 }
 
+/* entry in a bar, clickable from edge to edge */
+.exqui-bar-entry {
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.exqui-bar-entry > text {
+  padding-left: 9px;
+  padding-right: 9px;
+}
+
+.exqui-bar-entry > image.left {
+  margin-left: 9px;
+  margin-right: 0;
+}
+
+.exqui-bar-entry > image.left + text {
+  padding-left: 6px;
+}
+
 /* search field: a box that looks like an entry and hosts option toggles */
 .exqui-search-field {
   background-color: alpha(currentColor, 0.1);

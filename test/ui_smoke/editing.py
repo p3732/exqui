@@ -155,6 +155,20 @@ def formula_bar_locale(ctx):
         win.formula_bar.formula_entry.get_icon_name(Gtk.EntryIconPosition.PRIMARY) is None,
         "no lock in the formula entry",
     )
+    for name in ("name_box", "formula_entry"):
+        entry = getattr(win.formula_bar, name)
+        text, box = entry.get_delegate(), entry.get_parent()
+        bounds = entry.compute_bounds(box)[1]  # with the padding
+        middle = bounds.get_y() + bounds.get_height() / 2
+        check(
+            all(
+                box.pick(x, middle, Gtk.PickFlags.DEFAULT) is text
+                for x in (bounds.get_x() + 1, bounds.get_x() + bounds.get_width() - 2)
+            ),
+            f"{name}: clickable from edge to edge",
+        )
+        start = text.translate_coordinates(box, 0, 0)[0] - bounds.get_x()
+        check_eq(start, 9, f"{name}: text starts as in other entries")
     grid.select_range(Range.parse("D8"))
     grid.clear_contents()
     yield
