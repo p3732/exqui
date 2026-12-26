@@ -137,6 +137,14 @@ template $ExquiWindow: Adw.ApplicationWindow {
             margin-end: 6;
           }
 
+          // only when narrow and not searching
+          Adw.Bin name_box_slot {
+            visible: bind selection_indicator.visible inverted;
+            valign: center;
+            margin-start: 6;
+            margin-end: 6;
+          }
+
           // tab bar, or in narrow windows the sheet's name and the overview's button
           $ExquiSheetSwitcher sheet_switcher {
             hexpand: true;
