@@ -158,19 +158,19 @@ popover.menu.exqui-flat-buttons box.horizontal-buttons > button.model:active {
   background-color: color-mix(in srgb, currentColor 19%, transparent);
 }
 
-/* borders menu: flat icon buttons like the context menu's */
-popover.menu.exqui-border-menu button.flat {
+/* menus of buttons (borders, collapsed insert section): flat like the context menu's */
+popover.menu.exqui-button-menu button.flat {
   background: none;
   box-shadow: none;
   border-radius: 6px;
   min-height: 32px;
 }
 
-popover.menu.exqui-border-menu button.flat:hover {
+popover.menu.exqui-button-menu button.flat:hover {
   background-color: color-mix(in srgb, currentColor 10%, transparent);
 }
 
-popover.menu.exqui-border-menu button.flat:active {
+popover.menu.exqui-button-menu button.flat:active {
   background-color: color-mix(in srgb, currentColor 19%, transparent);
 }
 
