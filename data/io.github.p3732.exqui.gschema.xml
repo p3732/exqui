@@ -13,7 +13,7 @@
       <description>A collapsed section shows a single button with an overview of its settings.</description>
     </key>
     <key name="collapse-font-buttons" type="b">
-      <default>false</default>
+      <default>true</default>
       <summary>Collapse the Font and Colors section of the toolbar</summary>
       <description>A collapsed section shows a single button with an overview of its settings.</description>
     </key>
