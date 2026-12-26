@@ -8,12 +8,7 @@ template $ExquiToolbar: Box {
     "exqui-toolbar",
   ]
 
-  // always shown, not scrolled with the sections
   Box {
-    styles [
-      "linked",
-    ]
-
     Button {
       focus-on-click: false;
       icon-name: "edit-undo-symbolic";
@@ -21,11 +16,16 @@ template $ExquiToolbar: Box {
       action-name: "win.undo";
     }
 
-    Button {
-      focus-on-click: false;
-      icon-name: "edit-redo-symbolic";
-      tooltip-text: _("Redo (Ctrl+Shift+Z)");
-      action-name: "win.redo";
+    Revealer {
+      transition-type: slide_right;
+      reveal-child: bind $shows_redo(redo_button.sensitive, template.narrow) as <bool>;
+
+      child: Button redo_button {
+        focus-on-click: false;
+        icon-name: "edit-redo-symbolic";
+        tooltip-text: _("Redo (Ctrl+Shift+Z)");
+        action-name: "win.redo";
+      };
     }
   }
 

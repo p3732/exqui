@@ -27,6 +27,8 @@ class Toolbar(Gtk.Box):
         "color-changed": (GObject.SignalFlags.RUN_FIRST, None, (str,)),
     }
 
+    narrow = GObject.Property(type=bool, default=False)  # set by the window's breakpoint
+
     # sections, each can be collapsed
     text_group: ToolbarSection = Gtk.Template.Child()
     font_group: ToolbarSection = Gtk.Template.Child()
@@ -79,6 +81,10 @@ class Toolbar(Gtk.Box):
         )
         self.insert_group.show_overview([], "exqui-chart-symbolic")
         self.font_group.show_overview(self.font.overview(), "")
+
+    @Gtk.Template.Callback()
+    def shows_redo(self, _toolbar, sensitive: bool, narrow: bool) -> bool:
+        return sensitive or not narrow
 
     @Gtk.Template.Callback()
     def on_scroll(self, controller, _dx: float, dy: float) -> bool:
