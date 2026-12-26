@@ -62,6 +62,7 @@ class FormulaBar(Gtk.Box):
     searching = GObject.Property(type=bool, default=False)
     replace_visible = GObject.Property(type=bool, default=False)
     reference_visible = GObject.Property(type=bool, default=True)  # the name box
+    narrow = GObject.Property(type=bool, default=False)
 
     SEARCH_DELAY_MS = 100
 
