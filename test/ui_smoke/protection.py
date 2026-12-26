@@ -341,16 +341,30 @@ def cells_sheet_workbook(ctx):
     grid.select_range(Range.parse("X5:Y6"))
     dialog = ProtectDialog(win, sheet)
     dialog.present(win)
-    dialog.on_add_range()
+    yield from frames(20)
+    yield from shot(dialog, "24d-editable-ranges-row")
+    navigation = dialog.active_row.get_ancestor(Adw.NavigationView)
+    dialog.active_row.get_next_sibling().emit("activate")
+    yield from frames(20)
+    check(
+        navigation.get_visible_page().get_tag() == "edit-ranges",
+        "the row below the switch opens the editable ranges",
+    )
+    placeholder = dialog.edit_ranges_group.get_next_sibling()
+    check(
+        placeholder.get_mapped() and not dialog.edit_ranges_group.get_visible(),
+        "placeholder instead of the list without editable ranges",
+    )
+    yield from shot(dialog, "24d-editable-ranges-empty")
+    find_buttons_in(placeholder)[0].emit("clicked")
     check(
         [(e.name, e.ranges) for e in sheet.edit_ranges] == [("Range1", (Range.parse("X5:Y6"),))]
-        and dialog.edit_range_entries.get_n_items() == 1,
+        and dialog.edit_range_entries.get_n_items() == 1
+        and dialog.edit_ranges_group.get_visible()
+        and not placeholder.get_visible(),
         "protection dialog adds the selection as an editable range",
     )
-    yield from frames(20)
-    adj = dialog.edit_ranges_group.get_ancestor(Gtk.ScrolledWindow).get_vadjustment()
-    adj.set_value(adj.get_upper())
-    yield
+    yield from frames(2)
     yield from shot(dialog, "24d-editable-ranges")
     dialog.force_close()
     yield
