@@ -145,7 +145,7 @@ def formula_bar_locale(ctx):
         "note toggle before the toolbar buttons menu",
     )
     check(
-        any(b.get_action_name() == "win.bold" for b in find_buttons_in(win.toolbar.edit_group))
+        any(b.get_action_name() == "win.bold" for b in find_buttons_in(win.toolbar.text_group))
         and not any(
             b.get_action_name() in ("win.cut", "win.copy", "win.paste")
             for b in find_buttons_in(win.toolbar)

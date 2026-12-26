@@ -685,7 +685,7 @@ class ExquiWindow(
             self.toolbar.numbers_group,
             self.toolbar.font_group,
             self.toolbar.cells.borders_button,
-            self.toolbar.alignment.valign_button,
+            self.toolbar.text.valign_button,
         ):
             widget.set_sensitive(can_format)
         self.formula_bar.format_sensitive = can_format

@@ -236,7 +236,7 @@ def toolbar_styles(ctx):
         win.lookup_action("valign").get_state().get_string(), "top", "valign toggle reflects cell"
     )
     check_eq(
-        win.toolbar.alignment.valign_button.get_icon_name(),
+        win.toolbar.text.valign_button.get_icon_name(),
         "exqui-valign-top-symbolic",
         "valign button shows the cell's alignment",
     )

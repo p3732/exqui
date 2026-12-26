@@ -526,7 +526,7 @@ def narrow_window(ctx):
         "narrow layout: cell type button without arrow",
     )
     toolbar = win.toolbar
-    scroller = toolbar.edit_group.get_ancestor(Gtk.ScrolledWindow)
+    scroller = toolbar.text_group.get_ancestor(Gtk.ScrolledWindow)
     adjustment = scroller.get_hadjustment()
     wheel = next(
         c

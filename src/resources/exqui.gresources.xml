@@ -49,7 +49,6 @@
     <file>ui/table_dialog.ui</file>
     <file>ui/table_options_dialog.ui</file>
     <file>ui/text_import_dialog.ui</file>
-    <file>ui/alignment_section.ui</file>
     <file>ui/cells_section.ui</file>
     <file>ui/data_section.ui</file>
     <file>ui/font_section.ui</file>

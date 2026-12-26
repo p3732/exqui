@@ -72,7 +72,6 @@ src/resources/ui/dialog/validation_dialog.blp
 src/resources/ui/grid_view.blp
 src/resources/ui/pages/chart_sheet_view.blp
 src/resources/ui/shortcuts-dialog.blp
-src/resources/ui/toolbar/alignment_section.blp
 src/resources/ui/toolbar/cells_section.blp
 src/resources/ui/toolbar/data_section.blp
 src/resources/ui/toolbar/font_section.blp
@@ -103,9 +102,9 @@ src/ui/dialog/validation_dialog.py
 src/ui/grid/drawings.py
 src/ui/grid/editor.py
 src/ui/grid/view.py
-src/ui/toolbar/alignment_section.py
 src/ui/toolbar/section.py
 src/ui/toolbar/section_menu_entry.py
+src/ui/toolbar/text_section.py
 src/ui/window/file_watch.py
 src/ui/window/files.py
 src/ui/window/search.py

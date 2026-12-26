@@ -60,7 +60,6 @@ ui_blueprint_groups = {
         'sheet_view',
     ],
     'toolbar': [
-        'alignment_section',
         'cells_section',
         'data_section',
         'font_section',

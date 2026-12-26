@@ -6,7 +6,6 @@
 from gi.repository import Gdk, GObject, Gtk, Pango
 
 from ...core.model.sheet import Style
-from .alignment_section import AlignmentSection
 from .cells_section import CellsSection
 from .data_section import DataSection  # noqa: F401  (used in toolbar.blp)
 from .font_section import FontSection
@@ -29,8 +28,7 @@ class Toolbar(Gtk.Box):
     }
 
     # sections, each can be collapsed
-    edit_group: ToolbarSection = Gtk.Template.Child()
-    alignment_group: ToolbarSection = Gtk.Template.Child()
+    text_group: ToolbarSection = Gtk.Template.Child()
     numbers_group: ToolbarSection = Gtk.Template.Child()
     borders_group: ToolbarSection = Gtk.Template.Child()
     data_group: ToolbarSection = Gtk.Template.Child()
@@ -38,7 +36,6 @@ class Toolbar(Gtk.Box):
     font_group: ToolbarSection = Gtk.Template.Child()
     # section contents
     text: TextSection = Gtk.Template.Child()
-    alignment: AlignmentSection = Gtk.Template.Child()
     cells: CellsSection = Gtk.Template.Child()
     font: FontSection = Gtk.Template.Child()
     hide_note_button = Gtk.Template.Child()
@@ -46,8 +43,7 @@ class Toolbar(Gtk.Box):
 
     def sections(self) -> list[ToolbarSection]:
         return [
-            self.edit_group,
-            self.alignment_group,
+            self.text_group,
             self.numbers_group,
             self.borders_group,
             self.data_group,
@@ -70,12 +66,9 @@ class Toolbar(Gtk.Box):
         locked: bool,
     ) -> None:
         """Show the active cell's settings, also in collapsed sections."""
-        self.alignment.show_valign(style.valign)
+        self.text.show_valign(style.valign)
         self.font.show_style(style, base_font)
-        self.edit_group.show_overview(self.text.overview(style), "format-text-bold-symbolic")
-        self.alignment_group.show_overview(
-            self.alignment.overview(style), "format-justify-left-symbolic"
-        )
+        self.text_group.show_overview(self.text.overview(style), "format-text-bold-symbolic")
         self.numbers_group.show_overview([], "exqui-decimals-more-symbolic")
         self.borders_group.show_overview(
             self.cells.overview(frozen, merged, locked),
