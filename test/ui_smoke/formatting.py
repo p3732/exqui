@@ -47,9 +47,7 @@ def number_formats(ctx):
 
     def current_type():
         checked = [r.kind for r in win.formula_bar.number_format.rows() if r.current]
-        return (
-            checked[0] if checked else None
-        ), win.formula_bar.number_format.type_label.get_label()
+        return (checked[0] if checked else None), win.formula_bar.number_format.shown_type()
 
     grid.select_range(Range.parse("A20"))
     shown = [current_type()]
@@ -77,6 +75,21 @@ def number_formats(ctx):
         "date": loc.date_sep.join(date[part] for part in loc.date_order),
     }
     check_eq({kind: examples[kind] for kind in expected}, expected, "examples in the locale")
+    button = win.formula_bar.number_format
+    widths, cut = set(), []
+    for kind in [*(r.kind for r in button.rows() if r.kind != "custom"), None]:
+        button.show_type(kind)
+        yield
+        label = button.type_stack.get_visible_child()
+        widths.add(button.get_width())
+        if label.get_layout().is_ellipsized():
+            cut.append(label.get_label())
+    check(
+        len(widths) == 1 and not cut,
+        f"cell type button always as wide as the longest type ({widths}, cut off: {cut})",
+    )
+    win._update_cell_ui()
+    yield from shot(win.formula_bar, "03d-cell-type-button")
     win.formula_bar.number_format.popup()
     yield
     yield from shot(win.formula_bar.number_format.popover, "03b-cell-types")
@@ -113,8 +126,8 @@ def number_formats(ctx):
     yield
     check(
         sheet.style(21, 0).number_format == '0.0 "pcs"'
-        and win.formula_bar.number_format.type_label.get_label() == _("Number"),
-        f"custom format applied ({win.formula_bar.number_format.type_label.get_label()})",
+        and win.formula_bar.number_format.shown_type() == _("Number"),
+        f"custom format applied ({win.formula_bar.number_format.shown_type()})",
     )
     undo(win, 2)
 

@@ -6,11 +6,8 @@ using Gtk 4.0;
 template $ExquiCellTypeButton: MenuButton {
   always-show-arrow: true;
   tooltip-text: _("Cell Type");
-  // the current type; shortened with "…" when the window is very narrow (long translations)
-  child: Label type_label {
-    ellipsize: end;
-    width-chars: 4;
-  };
+  // a label per type (added in Python), the current one visible: always as wide as the longest
+  child: Stack type_stack {};
 
   popover: Popover popover {
     styles [
