@@ -171,6 +171,34 @@ def collapsible_sections(ctx):
         needed < size_text.get_width() <= needed + 3,
         f"font size entry just fits 3 digits ({needed} px in {size_text.get_width()} px)",
     )
+    families = sorted((f.get_name() for f in grid.get_pango_context().list_families()), key=len)
+    widths = []
+    for family in (families[0], families[-1]):
+        styled = DEFAULT_STYLE.with_(font=family)
+        win.document.execute(SetCells(sheet, {(0, 0): (sheet.raw(0, 0), styled)}))
+        yield
+        widths.append(tb.font.font_button.get_width())
+        check_eq(
+            tb.font.font_button.get_tooltip_text(),
+            _("Font: {name}").format(name=family),
+            "font button: full name as tooltip",
+        )
+    styled = DEFAULT_STYLE.with_(font="Liberation Sans Not Installed")
+    win.document.execute(SetCells(sheet, {(0, 0): (sheet.raw(0, 0), styled)}))
+    yield
+    button = tb.font.font_button
+    widths.append(button.get_width())
+    check(
+        button.family_label.get_text() == styled.font
+        and button.family_label.get_layout().is_ellipsized()
+        and button.missing_icon.get_mapped()
+        and button.get_tooltip_text() == _("Font: {name} (not installed)").format(name=styled.font),
+        "font button: name and icon of a font that is not installed",
+    )
+    yield from shot(tb, "28i-long-font-name")
+    undo(win, 3)
+    check(not button.missing_icon.get_visible(), "font button: no icon for an installed font")
+    check(len(set(widths)) == 1, f"font button: fixed width ({widths} for {families[-1]!r})")
     entries = list(tb.menu_entries)
     check_eq(
         [entry.props.section for entry in entries], sections, "toolbar menu: an entry per section"
@@ -341,6 +369,20 @@ def collapsible_sections(ctx):
     check(
         chooser and not tb.font_group.popover.get_visible(),
         "a color chooser closes the section's popover",
+    )
+    for window in chooser:
+        window.close()
+    yield
+    tb.font_group.summary.popup()
+    yield
+    before = set(Gtk.Window.list_toplevels())
+    tb.font.font_button.emit("clicked")
+    for _frame in range(5):
+        yield
+    chooser = [w for w in Gtk.Window.list_toplevels() if w not in before and w.get_visible()]
+    check(
+        chooser and not tb.font_group.popover.get_visible(),
+        "a font chooser closes the section's popover",
     )
     for window in chooser:
         window.close()

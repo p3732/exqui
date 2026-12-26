@@ -274,7 +274,7 @@ def toolbar_styles(ctx):
     check_eq(sheet.style(0, 3).font_size, 16, "font size applied")
     from gi.repository import Pango
 
-    win.toolbar.font.font_button.set_font_desc(Pango.FontDescription.from_string("Monospace"))
+    win.toolbar.font.font_button.props.family = "Monospace"
     check_eq(sheet.style(0, 1).font, "Monospace", "font applied")
     grid.autofit_row(0)
     check(

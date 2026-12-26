@@ -8,7 +8,7 @@ from gi.repository import GObject, Gtk, Pango
 from ...core.base.values import format_general
 from ...core.model.sheet import Style
 from ..util import color_conversion
-from ..widgets import color_button  # noqa: F401  (registers ExquiColorButton)
+from ..widgets import color_button, font_button  # noqa: F401  (used in font_section.blp)
 
 
 @Gtk.Template(resource_path="/io/github/p3732/exqui/ui/font_section.ui")
@@ -29,8 +29,7 @@ class FontSection(Gtk.Box):
 
     def show_style(self, style: Style, base: Pango.FontDescription) -> None:
         """`base`: default cell font in points."""
-        family = style.font or base.get_family()
-        self.font_button.set_font_desc(Pango.FontDescription.from_string(family))
+        self.font_button.props.family = style.font or base.get_family()
         self.font_size.set_value(style.font_size or base.get_size() / Pango.SCALE)
         # unset (None): plain icon instead of a color blob
         self.bg_color.set_rgba(color_conversion.rgba(style.bg))
@@ -43,7 +42,7 @@ class FontSection(Gtk.Box):
         return [("blob", ("exqui-font-size-symbolic", *colors)), ("text", size)]
 
     @Gtk.Template.Callback()
-    def on_font_desc(self, *_args):
+    def on_font_family(self, *_args):
         self.emit("font-family-changed")
 
     @Gtk.Template.Callback()

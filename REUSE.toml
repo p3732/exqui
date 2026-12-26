@@ -49,6 +49,7 @@ path = [
     "src/resources/icons/scalable/actions/money-symbolic.svg",
     "src/resources/icons/scalable/actions/padlock-closed-symbolic.svg",
     "src/resources/icons/scalable/actions/reorder-symbolic.svg",
+    "src/resources/icons/scalable/actions/round-exclamation-symbolic.svg",
 ]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "GNOME Icon Development Kit contributors"

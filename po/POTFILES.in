@@ -80,6 +80,7 @@ src/resources/ui/toolbar/numbers_section.blp
 src/resources/ui/toolbar/section.blp
 src/resources/ui/toolbar/text_section.blp
 src/resources/ui/toolbar/toolbar.blp
+src/resources/ui/widgets/font_button.blp
 src/resources/ui/window.blp
 src/ui/controls/cell_type_button.py
 src/ui/controls/sheet_switcher.py
@@ -105,6 +106,7 @@ src/ui/grid/view.py
 src/ui/toolbar/section.py
 src/ui/toolbar/section_menu_entry.py
 src/ui/toolbar/text_section.py
+src/ui/widgets/font_button.py
 src/ui/window/file_watch.py
 src/ui/window/files.py
 src/ui/window/search.py
