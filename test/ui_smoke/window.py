@@ -524,6 +524,20 @@ def narrow_window(ctx):
     toolbar = win.toolbar
     scroller = toolbar.edit_group.get_ancestor(Gtk.ScrolledWindow)
     adjustment = scroller.get_hadjustment()
+    wheel = next(
+        c
+        for c in scroller.observe_controllers()
+        if isinstance(c, Gtk.EventControllerScroll)
+        and c.get_propagation_phase() == Gtk.PropagationPhase.CAPTURE
+        and c.get_flags() == Gtk.EventControllerScrollFlags.VERTICAL
+    )
+    handled = wheel.emit("scroll", 0, 1)
+    scrolled = adjustment.get_value()
+    wheel.emit("scroll", 0, -1)
+    check(
+        handled and scrolled > 0 and adjustment.get_value() == 0,
+        f"mouse wheel scrolls the overflowing toolbar ({scrolled:.0f} px)",
+    )
     adjustment.set_value(adjustment.get_upper())
     yield from frames(2)
     pinned = [

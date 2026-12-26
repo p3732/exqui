@@ -41,6 +41,12 @@ template $ExquiToolbar: Box {
     vscrollbar-policy: never;
     propagate-natural-height: true;
 
+    EventControllerScroll {
+      flags: vertical;
+      propagation-phase: capture;
+      scroll => $on_scroll();
+    }
+
     child: Box {
       spacing: 3; // around the sections' separators
 
