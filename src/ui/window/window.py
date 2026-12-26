@@ -249,6 +249,7 @@ class ExquiWindow(
     ods_dialog = Gtk.Template.Child()
     tab_view = Gtk.Template.Child()
     selection_indicator = Gtk.Template.Child()
+    name_box_slot: Adw.Bin = Gtk.Template.Child()
     file_changed_banner = Gtk.Template.Child()
     links_changed_banner = Gtk.Template.Child()
     formula_bar = Gtk.Template.Child()
@@ -1530,18 +1531,24 @@ class ExquiWindow(
     def on_narrow(self, *_args):
         self._narrow = True
         self.lookup_action("print-from-menu").set_enabled(True)
+        self.formula_bar.remove(self.formula_bar.name_group)
+        self.name_box_slot.set_child(self.formula_bar.name_group)
         self._update_toolbar_visibility()
 
     @Gtk.Template.Callback()
     def on_wide(self, *_args):
         self._narrow = False
         self.lookup_action("print-from-menu").set_enabled(False)
+        self.name_box_slot.set_child(None)
+        self.formula_bar.prepend(self.formula_bar.name_group)
         self._update_toolbar_visibility()
 
     def _update_toolbar_visibility(self):
-        """Narrow: replace row hides the toolbar, search hides the name box (fits 360x294)."""
+        """Narrow: replace row hides the toolbar, search shows its status instead of the name box
+        (fits 360x294)."""
         replacing = self.lookup_action("search-replace").get_state().get_boolean()
         self.formula_bar.reference_visible = not (self._narrow and self._search_active())
+        self.selection_indicator.set_visible(not self._narrow or self._search_active())
         self.toolbar.set_visible(not (self._narrow and replacing))
 
     @Gtk.Template.Callback()

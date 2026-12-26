@@ -61,7 +61,8 @@ def selection_indicator(ctx):
         f"{win.selection_indicator.average_label.get_text()!r})",
     )
     check(
-        win.selection_indicator.get_next_sibling() is win.sheet_switcher
+        win.selection_indicator.get_next_sibling() is win.name_box_slot
+        and win.name_box_slot.get_next_sibling() is win.sheet_switcher
         and win.selection_indicator.get_parent().get_last_child() is win.zoom_button,
         "selection indicator before the sheet tabs, zoom in the corner",
     )

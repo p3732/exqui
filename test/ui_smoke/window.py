@@ -509,6 +509,10 @@ def narrow_window(ctx):
     check(min_w <= 360 and min_h <= 294, f"fits 360x294 while searching (minimum {min_w}x{min_h})")
     yield from shot(win, "09b-narrow-search")
     check(not win.toolbar.get_visible(), "narrow + replace hides the formatting toolbar")
+    check(
+        win.selection_indicator.get_mapped() and not win.formula_bar.name_group.get_mapped(),
+        "narrow + search shows the search status instead of the name box",
+    )
     win.set_search(False)
     check(
         win.lookup_action("print-from-menu").get_enabled(), "narrow layout: print in the main menu"
@@ -554,10 +558,16 @@ def narrow_window(ctx):
     )
     yield from shot(win, "09d-narrow-scrolled")
     adjustment.set_value(0)
+    name_group = win.formula_bar.name_group
     check(
-        win.selection_indicator.get_visible()
-        and win.sheet_switcher.get_visible_child_name() == "narrow",
-        "narrow layout: selection indicator kept, sheet name + tab button instead of the tab bar",
+        name_group.get_parent() is win.name_box_slot
+        and name_group.get_mapped()
+        and not win.selection_indicator.get_visible(),
+        "narrow layout: name box instead of the selection indicator",
+    )
+    check(
+        win.sheet_switcher.get_visible_child_name() == "narrow",
+        "narrow layout: sheet name + tab button instead of the tab bar",
     )
     check_eq(bottom_bar.get_height(), wide_height, "narrow layout: bottom bar keeps its height")
     check_eq(
@@ -631,7 +641,10 @@ def narrow_window(ctx):
     check(
         win.print_button.get_visible()
         and win.save_content.get_label() != ""
-        and win.sheet_switcher.get_visible_child_name() == "wide",
+        and win.sheet_switcher.get_visible_child_name() == "wide"
+        and win.formula_bar.get_first_child() is name_group
+        and win.selection_indicator.get_visible()
+        and not win.name_box_slot.get_visible(),
         "wide layout restored",
     )
     check(
