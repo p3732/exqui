@@ -5,6 +5,7 @@ using Gtk 4.0;
 // example per type (set in Python)
 template $ExquiCellTypeButton: MenuButton {
   always-show-arrow: true;
+  has-frame: false;
   tooltip-text: _("Cell Type");
   // a label per type (added in Python), the current one visible: always as wide as the longest
   child: Stack type_stack {};

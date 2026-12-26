@@ -236,6 +236,7 @@ template $ExquiFormulaBar: Box {
   $ExquiCellTypeButton number_format {
     visible: bind template.searching inverted;
     sensitive: bind template.format-sensitive;
+    always-show-arrow: bind template.narrow inverted;
     valign: start;
     focus-on-click: false;
     chosen => $on_cell_type();
