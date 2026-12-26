@@ -5,10 +5,10 @@ msgid ""
 msgstr ""
 "Project-Id-Version: exqui\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 16:14+0100\n"
+"POT-Creation-Date: 2026-12-26 16:30+0100\n"
 "PO-Revision-Date: 2026-12-01 03:30+0100\n"
 "Last-Translator: \n"
-"Language-Team: German <gnome-de@gnome.org>\n"
+"Language-Team: \n"
 "Language: de\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -30,49 +30,8 @@ msgid "spreadsheet;table;calc;csv;formula;"
 msgstr "spreadsheet;table;calc;csv;formula;Tabellenkalkulation;Tabelle;Kalkulation;Formel;"
 
 #: data/io.github.p3732.exqui.gschema.xml
-msgid "Show the text style buttons in the toolbar"
-msgstr "Die Schaltflächen für den Textstil in der Werkzeugleiste anzeigen"
-
-#: data/io.github.p3732.exqui.gschema.xml
-msgid "Show the alignment buttons in the toolbar"
-msgstr "Die Schaltflächen für die Ausrichtung in der Werkzeugleiste anzeigen"
-
-#: data/io.github.p3732.exqui.gschema.xml
-msgid "Show the buttons for more or fewer decimal places in the toolbar"
-msgstr ""
-"Die Schaltflächen für mehr oder weniger Nachkommastellen in der "
-"Werkzeugleiste anzeigen"
-
-#: data/io.github.p3732.exqui.gschema.xml
-msgid ""
-"Show the cell buttons (borders, freeze panes, merging, locking, sheet "
-"protection) in the toolbar"
-msgstr ""
-"Die Zellschaltflächen (Rahmen, Fixieren, Verbinden, Sperren, Blattschutz) in "
-"der Werkzeugleiste anzeigen"
-
-#: data/io.github.p3732.exqui.gschema.xml
-msgid "Show the table, filter, sort and data validation buttons in the toolbar"
-msgstr ""
-"Die Schaltflächen für Tabelle, Filter, Sortieren und Datenüberprüfung in der "
-"Werkzeugleiste anzeigen"
-
-#: data/io.github.p3732.exqui.gschema.xml
-msgid "Show the chart, image, link and note buttons in the toolbar"
-msgstr ""
-"Die Schaltflächen für Diagramm, Bild, Link und Notiz in der Werkzeugleiste "
-"anzeigen"
-
-#: data/io.github.p3732.exqui.gschema.xml
-msgid ""
-"Show the font family and size controls and the color buttons in the toolbar"
-msgstr ""
-"Die Auswahl für Schriftart und Schriftgröße sowie die Farbschaltflächen in "
-"der Werkzeugleiste anzeigen"
-
-#: data/io.github.p3732.exqui.gschema.xml
-msgid "Collapse the Text Style section of the toolbar"
-msgstr "Den Abschnitt „Textstil“ der Werkzeugleiste einklappen"
+msgid "Collapse the Cells section of the toolbar"
+msgstr "Den Abschnitt „Zellen“ der Werkzeugleiste einklappen"
 
 #: data/io.github.p3732.exqui.gschema.xml
 msgid ""
@@ -82,28 +41,24 @@ msgstr ""
 "Übersicht seiner Einstellungen."
 
 #: data/io.github.p3732.exqui.gschema.xml
-msgid "Collapse the Alignment section of the toolbar"
-msgstr "Den Abschnitt „Ausrichtung“ der Werkzeugleiste einklappen"
-
-#: data/io.github.p3732.exqui.gschema.xml
-msgid "Collapse the Numbers section of the toolbar"
-msgstr "Den Abschnitt „Zahlen“ der Werkzeugleiste einklappen"
-
-#: data/io.github.p3732.exqui.gschema.xml
-msgid "Collapse the Cells section of the toolbar"
-msgstr "Den Abschnitt „Zellen“ der Werkzeugleiste einklappen"
-
-#: data/io.github.p3732.exqui.gschema.xml
 msgid "Collapse the Data Refinement section of the toolbar"
 msgstr "Den Abschnitt „Datenaufbereitung“ der Werkzeugleiste einklappen"
+
+#: data/io.github.p3732.exqui.gschema.xml
+msgid "Collapse the Font and Colors section of the toolbar"
+msgstr "Den Abschnitt „Schrift und Farben“ der Werkzeugleiste einklappen"
 
 #: data/io.github.p3732.exqui.gschema.xml
 msgid "Collapse the Insert section of the toolbar"
 msgstr "Den Abschnitt „Einfügen“ der Werkzeugleiste einklappen"
 
 #: data/io.github.p3732.exqui.gschema.xml
-msgid "Collapse the Font and Colors section of the toolbar"
-msgstr "Den Abschnitt „Schrift und Farben“ der Werkzeugleiste einklappen"
+msgid "Collapse the Numbers section of the toolbar"
+msgstr "Den Abschnitt „Zahlen“ der Werkzeugleiste einklappen"
+
+#: data/io.github.p3732.exqui.gschema.xml
+msgid "Collapse the Text section of the toolbar"
+msgstr "Den Abschnitt „Text“ der Werkzeugleiste einklappen"
 
 #: data/io.github.p3732.exqui.gschema.xml
 msgid "Hide notes"
@@ -120,7 +75,9 @@ msgstr ""
 #: data/io.github.p3732.exqui.metainfo.xml.in
 msgid ""
 "A simple spreadsheet editor that supports Excel, OpenDocument and CSV files"
-msgstr "Eine einfache Tabellenkalkulation, die Excel-, OpenDocument- und CSV-Dateien unterstützt"
+msgstr ""
+"Eine einfache Tabellenkalkulation, die Excel-, OpenDocument- und CSV-Dateien "
+"unterstützt"
 
 #: data/io.github.p3732.exqui.metainfo.xml.in src/app.py
 msgid "The Exqui Developers"
@@ -151,17 +108,23 @@ msgid ""
 "\n"
 "Without FILE an empty workbook is opened."
 msgstr ""
-"Jede DATEI wird in einem eigenen Fenster geöffnet; eine bereits geöffnete Datei wird in den Vordergrund geholt.\n"
+"Jede DATEI wird in einem eigenen Fenster geöffnet; eine bereits geöffnete "
+"Datei wird in den Vordergrund geholt.\n"
 "\n"
 "Unterstützte Dateien:\n"
-"  .exqui              Exqui-Arbeitsmappe, wird in dieselbe Datei gespeichert\n"
-"  .xlsx, .xlsm        Excel-Arbeitsmappe, als Kopie geöffnet: Speichern fragt nach\n"
-"                      einem neuen Dateinamen, das Original bleibt unverändert\n"
+"  .exqui              Exqui-Arbeitsmappe, wird in dieselbe Datei "
+"gespeichert\n"
+"  .xlsx, .xlsm        Excel-Arbeitsmappe, als Kopie geöffnet: Speichern "
+"fragt nach\n"
+"                      einem neuen Dateinamen, das Original bleibt "
+"unverändert\n"
 "  .ods                OpenDocument-Tabelle, wie eine Excel-Arbeitsmappe als\n"
 "                      Kopie geöffnet\n"
 "  .csv, .tsv, .txt    Texttabelle, wird im eigenen Format in dieselbe Datei\n"
-"                      gespeichert; fragt vorher, wenn die Arbeitsmappe etwas\n"
-"                      nutzt, das CSV nicht kann (Formatierung, mehr Blätter, …)\n"
+"                      gespeichert; fragt vorher, wenn die Arbeitsmappe "
+"etwas\n"
+"                      nutzt, das CSV nicht kann (Formatierung, mehr Blätter, "
+"…)\n"
 "\n"
 "Ohne DATEI wird eine leere Arbeitsmappe geöffnet."
 
@@ -802,6 +765,20 @@ msgstr "Unterhaltungskommentare (nur die Platzhalter-Notiz von Excel)"
 msgid "links to other kinds of data (not workbooks)"
 msgstr "Verknüpfungen zu anderen Datenarten (keine Arbeitsmappen)"
 
+#: src/core/formula/excel_compat.py
+#, python-brace-format
+msgid "“{sheet}” is a chart sheet and has no cells"
+msgstr "„{sheet}“ ist ein Diagrammblatt und hat keine Zellen"
+
+#: src/core/formula/excel_compat.py
+msgid "IFS needs a value for every condition"
+msgstr "IFS braucht zu jeder Bedingung einen Wert"
+
+#: src/core/formula/excel_compat.py
+#, python-brace-format
+msgid "argument {number} of {function} must be a range"
+msgstr "Argument {number} von {function} muss ein Bezug sein"
+
 #: src/core/formula/parser.py
 msgid "unterminated string"
 msgstr "nicht abgeschlossene Zeichenkette"
@@ -996,12 +973,12 @@ msgid "Custom…"
 msgstr "Benutzerdefiniert…"
 
 #: src/resources/ui/controls/filter_popover.blp
-#: src/resources/ui/toolbar/toolbar.blp
+#: src/resources/ui/toolbar/data_section.blp
 msgid "Sort A–Z"
 msgstr "A–Z sortieren"
 
 #: src/resources/ui/controls/filter_popover.blp
-#: src/resources/ui/toolbar/toolbar.blp
+#: src/resources/ui/toolbar/data_section.blp
 msgid "Sort Z–A"
 msgstr "Z–A sortieren"
 
@@ -1121,6 +1098,10 @@ msgid "Cell Content"
 msgstr "Zellinhalt"
 
 #: src/resources/ui/controls/formula_bar.blp
+msgid "Locked"
+msgstr "Gesperrt"
+
+#: src/resources/ui/controls/formula_bar.blp
 msgid "Search cells"
 msgstr "Zellen durchsuchen"
 
@@ -1202,355 +1183,6 @@ msgstr "Ausgeblendete Tabellenblätter"
 msgid "Add Sheet"
 msgstr "Tabellenblatt hinzufügen"
 
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Line Style"
-msgstr "Linienart"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "T_hin"
-msgstr "_Dünn"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "_Medium"
-msgstr "_Mittel"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Thic_k"
-msgstr "Dic_k"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "_Dashed"
-msgstr "_Gestrichelt"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Dott_ed"
-msgstr "Gep_unktet"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Do_uble"
-msgstr "D_oppelt"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Color"
-msgstr "Farbe"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Undo (Ctrl+Z)"
-msgstr "Rückgängig (Strg+Z)"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Redo (Ctrl+Shift+Z)"
-msgstr "Wiederholen (Strg+Umschalt+Z)"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Clear Style"
-msgstr "Formatierung löschen"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Bold (Ctrl+B)"
-msgstr "Fett (Strg+B)"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Italic (Ctrl+I)"
-msgstr "Kursiv (Strg+I)"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Underline (Ctrl+U)"
-msgstr "Unterstrichen (Strg+U)"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Strikethrough (Ctrl+5)"
-msgstr "Durchgestrichen (Strg+5)"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Collapse Text Style"
-msgstr "Textformatierung einklappen"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Expand Text Style"
-msgstr "Textformatierung ausklappen"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Align Left"
-msgstr "Linksbündig"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Center"
-msgstr "Zentriert"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Align Right"
-msgstr "Rechtsbündig"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Justify (for wrapped text)"
-msgstr "Blocksatz (für umbrochenen Text)"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Wrap Text"
-msgstr "Zeilenumbruch"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Vertical Alignment"
-msgstr "Vertikale Ausrichtung"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Align Top"
-msgstr "Oben ausrichten"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Align Middle"
-msgstr "Mittig ausrichten"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Align Bottom"
-msgstr "Unten ausrichten"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Collapse Alignment"
-msgstr "Ausrichtung einklappen"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Expand Alignment"
-msgstr "Ausrichtung ausklappen"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Show Fewer Digits"
-msgstr "Weniger Nachkommastellen"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Show More Digits"
-msgstr "Mehr Nachkommastellen"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Collapse Numbers"
-msgstr "Zahlen einklappen"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Expand Numbers"
-msgstr "Zahlen ausklappen"
-
-#: src/resources/ui/toolbar/toolbar.blp src/ui/window/window.py
-msgid "Bottom Border"
-msgstr "Rahmenlinie unten"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Borders"
-msgstr "Rahmen"
-
-#: src/resources/ui/toolbar/toolbar.blp src/ui/window/window.py
-msgid "All Borders"
-msgstr "Alle Rahmenlinien"
-
-#: src/resources/ui/toolbar/toolbar.blp src/resources/ui/shortcuts-dialog.blp
-#: src/ui/window/window.py
-msgid "Outside Borders"
-msgstr "Rahmenlinien außen"
-
-#: src/resources/ui/toolbar/toolbar.blp src/ui/window/window.py
-msgid "Inside Borders"
-msgstr "Rahmenlinien innen"
-
-#: src/resources/ui/toolbar/toolbar.blp src/ui/window/window.py
-msgid "Vertical Inside Borders"
-msgstr "Vertikale Rahmenlinien innen"
-
-#: src/resources/ui/toolbar/toolbar.blp src/ui/window/window.py
-msgid "Horizontal Inside Borders"
-msgstr "Horizontale Rahmenlinien innen"
-
-#: src/resources/ui/toolbar/toolbar.blp src/resources/ui/shortcuts-dialog.blp
-#: src/ui/window/window.py
-msgid "No Borders"
-msgstr "Kein Rahmen"
-
-#: src/resources/ui/toolbar/toolbar.blp src/ui/window/window.py
-msgid "Top Border"
-msgstr "Rahmenlinie oben"
-
-#: src/resources/ui/toolbar/toolbar.blp src/ui/window/window.py
-msgid "Left Border"
-msgstr "Rahmenlinie links"
-
-#: src/resources/ui/toolbar/toolbar.blp src/ui/window/window.py
-msgid "Right Border"
-msgstr "Rahmenlinie rechts"
-
-#: src/resources/ui/toolbar/toolbar.blp src/ui/window/window.py
-msgid "Diagonal Down Border"
-msgstr "Diagonale Rahmenlinie nach unten"
-
-#: src/resources/ui/toolbar/toolbar.blp src/ui/window/window.py
-msgid "Diagonal Up Border"
-msgstr "Diagonale Rahmenlinie nach oben"
-
-#: src/resources/ui/toolbar/toolbar.blp src/ui/window/window.py
-msgid "Diagonal Cross Borders"
-msgstr "Diagonal gekreuzte Rahmenlinien"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Border Color"
-msgstr "Rahmenfarbe"
-
-#: src/resources/ui/toolbar/toolbar.blp
-#: src/resources/ui/dialog/chart_series_row.blp
-#: src/resources/ui/dialog/chart_slice_row.blp
-msgid "_Automatic"
-msgstr "_Automatisch"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Borders in the text color"
-msgstr "Rahmen in der Schriftfarbe"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Freeze Rows and Columns Above and Left of the Active Cell"
-msgstr "Zeilen und Spalten oberhalb und links der aktiven Zelle fixieren"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Merge Cells"
-msgstr "Zellen verbinden"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Protect Cells"
-msgstr "Zellen schützen"
-
-#: src/resources/ui/toolbar/toolbar.blp
-#: src/resources/ui/dialog/protect_dialog.blp
-msgid "Sheet Protection"
-msgstr "Tabellenblattschutz"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Collapse Cells"
-msgstr "Zellen einklappen"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Expand Cells"
-msgstr "Zellen ausklappen"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Create Table (Ctrl+T)"
-msgstr "Tabelle erstellen (Strg+T)"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Filter (Ctrl+Shift+L)"
-msgstr "Filter (Strg+Umschalt+L)"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Custom Sort"
-msgstr "Benutzerdefiniertes Sortieren"
-
-#: src/resources/ui/toolbar/toolbar.blp
-#: src/resources/ui/dialog/validation_dialog.blp
-msgid "Data Validation"
-msgstr "Datenüberprüfung"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Collapse Data Refinement"
-msgstr "Datenaufbereitung einklappen"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Expand Data Refinement"
-msgstr "Datenaufbereitung ausklappen"
-
-#: src/resources/ui/toolbar/toolbar.blp src/ui/dialog/chart_dialog.py
-#: src/ui/grid/drawings.py
-msgid "Insert Chart"
-msgstr "Diagramm einfügen"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Insert Image"
-msgstr "Bild einfügen"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Add Link (Ctrl+K)"
-msgstr "Link hinzufügen (Strg+K)"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Add Note (Shift+F2)"
-msgstr "Notiz hinzufügen (Umschalt+F2)"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Collapse Insert"
-msgstr "Einfügen einklappen"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Expand Insert"
-msgstr "Einfügen ausklappen"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Font"
-msgstr "Schriftart"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Select Font"
-msgstr "Schriftart auswählen"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Font Size"
-msgstr "Schriftgröße"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Background Color"
-msgstr "Hintergrundfarbe"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Font Color"
-msgstr "Schriftfarbe"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Collapse Font and Colors"
-msgstr "Schrift und Farben einklappen"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Expand Font and Colors"
-msgstr "Schrift und Farben ausklappen"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Hide Notes"
-msgstr "Notizen ausblenden"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Toolbar Sections"
-msgstr "Abschnitte der Werkzeugleiste"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Alignment"
-msgstr "Ausrichtung"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Numbers"
-msgstr "Zahlen"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Cells"
-msgstr "Zellen"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Data Refinement"
-msgstr "Datenaufbereitung"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Insert"
-msgstr "Einfügen"
-
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Font and Colors"
-msgstr "Schrift und Farben"
-
-#: src/ui/toolbar/section_menu_entry.py
-msgid "Expand Section"
-msgstr "Abschnitt ausklappen"
-
-#: src/ui/toolbar/section_menu_entry.py
-msgid "Collapse Section"
-msgstr "Abschnitt einklappen"
-
-#: src/resources/ui/toolbar/toolbar.blp
-#: src/resources/ui/dialog/chart_dialog.blp
-#: src/resources/ui/dialog/pivot_dialog.blp
-msgid "_Insert"
-msgstr "_Einfügen"
-
 #: src/resources/ui/dialog/alt_text_dialog.blp src/ui/grid/drawings.py
 msgid "Alt Text"
 msgstr "Alternativtext"
@@ -1561,11 +1193,13 @@ msgstr "Beschreiben Sie das Bild für Menschen, die es nicht sehen können."
 
 #: src/resources/ui/dialog/alt_text_dialog.blp
 #: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/dialog/confirm_unprotect_dialog.blp
 #: src/resources/ui/dialog/csv_save_dialog.blp
 #: src/resources/ui/dialog/external_links_dialog.blp
 #: src/resources/ui/dialog/file_changed_dialog.blp
 #: src/resources/ui/dialog/link_dialog.blp
 #: src/resources/ui/dialog/names_dialog.blp
+#: src/resources/ui/dialog/reload_dialog.blp
 #: src/resources/ui/dialog/rename_dialog.blp
 #: src/resources/ui/dialog/save_changes_dialog.blp
 #: src/resources/ui/dialog/scenario_dialog.blp
@@ -1741,6 +1375,11 @@ msgstr "Keine"
 msgid "_Data Labels"
 msgstr "_Datenbeschriftungen"
 
+#: src/resources/ui/dialog/chart_dialog.blp
+#: src/resources/ui/dialog/pivot_dialog.blp
+msgid "_Insert"
+msgstr "_Einfügen"
+
 #: src/resources/ui/dialog/chart_series_row.blp
 msgid "_Name (text, or =cell)"
 msgstr "_Name (Text oder =Zelle)"
@@ -1753,6 +1392,12 @@ msgstr "_Werte"
 #: src/resources/ui/dialog/picture_border_dialog.blp
 msgid "C_olor"
 msgstr "_Farbe"
+
+#: src/resources/ui/dialog/chart_series_row.blp
+#: src/resources/ui/dialog/chart_slice_row.blp
+#: src/resources/ui/toolbar/cells_section.blp
+msgid "_Automatic"
+msgstr "_Automatisch"
 
 #: src/resources/ui/dialog/chart_series_row.blp
 msgid "Use the next color of the palette"
@@ -2010,6 +1655,15 @@ msgstr ""
 "Fügen Sie oben eine Regel hinzu, um die ausgewählten Zellen abhängig von "
 "ihren Werten hervorzuheben"
 
+#: src/resources/ui/dialog/confirm_unprotect_dialog.blp
+msgid "Unprotect Sheet?"
+msgstr "Tabellenblattschutz aufheben?"
+
+#: src/resources/ui/dialog/confirm_unprotect_dialog.blp
+#: src/resources/ui/dialog/unprotect_dialog.blp
+msgid "_Unprotect"
+msgstr "Schutz _aufheben"
+
 #: src/resources/ui/dialog/crop_dialog.blp src/ui/grid/drawings.py
 msgid "Crop Picture"
 msgstr "Bild zuschneiden"
@@ -2130,6 +1784,10 @@ msgstr "Bearbeiten"
 #: src/resources/ui/dialog/scenario_row.blp src/resources/ui/grid_view.blp
 msgid "Delete"
 msgstr "Löschen"
+
+#: src/resources/ui/dialog/editable_range_row.blp
+msgid "Asks before the first change"
+msgstr "Fragt vor der ersten Änderung nach"
 
 #: src/resources/ui/dialog/editable_range_row.blp
 msgid "Remove"
@@ -2256,6 +1914,27 @@ msgstr ""
 "Fügen Sie oben einen Namen hinzu oder wählen Sie Zellen aus und geben Sie "
 "einen neuen Namen in das Zellbezugsfeld ein"
 
+#: src/resources/ui/dialog/network_links_dialog.blp
+msgid "Connect to Network Locations?"
+msgstr "Mit Netzwerkorten verbinden?"
+
+#: src/resources/ui/dialog/network_links_dialog.blp
+msgid ""
+"These linked workbooks are on servers that may receive your sign-in data. "
+"Only connect if you trust them."
+msgstr ""
+"Diese verknüpften Arbeitsmappen liegen auf Servern, die Ihre Anmeldedaten "
+"erhalten können. Verbinden Sie sich nur, wenn Sie ihnen vertrauen."
+
+#: src/resources/ui/dialog/network_links_dialog.blp
+#: src/resources/ui/dialog/unprotect_dialog.blp
+msgid "_Skip"
+msgstr "Über_springen"
+
+#: src/resources/ui/dialog/network_links_dialog.blp
+msgid "_Connect"
+msgstr "_Verbinden"
+
 #: src/resources/ui/dialog/note_dialog.blp
 msgid "Note"
 msgstr "Notiz"
@@ -2360,8 +2039,17 @@ msgid "Filter"
 msgstr "Filter"
 
 #: src/resources/ui/dialog/protect_dialog.blp
+#: src/resources/ui/toolbar/cells_section.blp
+msgid "Sheet Protection"
+msgstr "Tabellenblattschutz"
+
+#: src/resources/ui/dialog/protect_dialog.blp
 msgid "_Active"
 msgstr "_Aktiv"
+
+#: src/resources/ui/dialog/protect_dialog.blp
+msgid "Editable Ranges"
+msgstr "Bearbeitbare Bereiche"
 
 #: src/resources/ui/dialog/protect_dialog.blp
 msgid "Allow Everyone To"
@@ -2453,16 +2141,28 @@ msgid "Create, change and delete them"
 msgstr "Erstellen, ändern und löschen"
 
 #: src/resources/ui/dialog/protect_dialog.blp
-msgid "Editable Ranges"
-msgstr "Bearbeitbare Bereiche"
-
-#: src/resources/ui/dialog/protect_dialog.blp
 msgid "Locked cells in these ranges can still be changed"
 msgstr "Gesperrte Zellen in diesen Bereichen können weiterhin geändert werden"
 
 #: src/resources/ui/dialog/protect_dialog.blp
-msgid "Add Selection"
-msgstr "Auswahl hinzufügen"
+msgid "Add Range"
+msgstr "Bereich hinzufügen"
+
+#: src/resources/ui/dialog/protect_dialog.blp
+msgid "No Editable Ranges"
+msgstr "Keine bearbeitbaren Bereiche"
+
+#: src/resources/ui/dialog/protect_dialog.blp
+msgid "_Add Range"
+msgstr "Bereich _hinzufügen"
+
+#: src/resources/ui/dialog/reload_dialog.blp
+msgid "Reload Workbook?"
+msgstr "Arbeitsmappe neu laden?"
+
+#: src/resources/ui/dialog/reload_dialog.blp src/ui/window/file_watch.py
+msgid "_Reload"
+msgstr "_Neu laden"
 
 #: src/resources/ui/dialog/rename_dialog.blp
 msgid "Rename Sheet"
@@ -2580,8 +2280,8 @@ msgid "Sort By"
 msgstr "Sortieren nach"
 
 #: src/resources/ui/dialog/sort_dialog.blp
-msgid "Rows that are equal so far are sorted by the next level"
-msgstr "Bisher gleiche Zeilen werden nach der nächsten Ebene sortiert"
+msgid "Equal rows are sorted by the next level"
+msgstr "Gleiche Zeilen werden nach der nächsten Ebene sortiert"
 
 #: src/resources/ui/dialog/sort_dialog.blp
 msgid "Available Columns"
@@ -2698,14 +2398,6 @@ msgstr ""
 msgid "Password"
 msgstr "Passwort"
 
-#: src/resources/ui/dialog/unprotect_dialog.blp
-msgid "_Skip"
-msgstr "Über_springen"
-
-#: src/resources/ui/dialog/unprotect_dialog.blp
-msgid "_Unprotect"
-msgstr "Schutz _aufheben"
-
 #: src/resources/ui/dialog/validation_alert.blp
 msgid "_No"
 msgstr "_Nein"
@@ -2721,6 +2413,11 @@ msgstr "_Ja"
 #: src/resources/ui/dialog/validation_alert.blp
 msgid "_OK"
 msgstr "_OK"
+
+#: src/resources/ui/dialog/validation_dialog.blp
+#: src/resources/ui/toolbar/data_section.blp
+msgid "Data Validation"
+msgstr "Datenüberprüfung"
 
 #: src/resources/ui/dialog/validation_dialog.blp
 msgid "Allowed Values"
@@ -3188,6 +2885,16 @@ msgid "Formatting"
 msgstr "Formatierung"
 
 #: src/resources/ui/shortcuts-dialog.blp
+#: src/resources/ui/toolbar/cells_section.blp src/ui/window/window.py
+msgid "Outside Borders"
+msgstr "Rahmenlinien außen"
+
+#: src/resources/ui/shortcuts-dialog.blp
+#: src/resources/ui/toolbar/cells_section.blp src/ui/window/window.py
+msgid "No Borders"
+msgstr "Kein Rahmen"
+
+#: src/resources/ui/shortcuts-dialog.blp
 msgid "Automatic Cell Type"
 msgstr "Zelltyp Automatisch"
 
@@ -3215,6 +2922,259 @@ msgstr "Zelltyp Prozent"
 msgid "Scientific Cell Type"
 msgstr "Zelltyp Wissenschaftlich"
 
+#: src/resources/ui/toolbar/cells_section.blp
+msgid "Line Style"
+msgstr "Linienart"
+
+#: src/resources/ui/toolbar/cells_section.blp
+msgid "T_hin"
+msgstr "_Dünn"
+
+#: src/resources/ui/toolbar/cells_section.blp
+msgid "_Medium"
+msgstr "_Mittel"
+
+#: src/resources/ui/toolbar/cells_section.blp
+msgid "Thic_k"
+msgstr "Dic_k"
+
+#: src/resources/ui/toolbar/cells_section.blp
+msgid "_Dashed"
+msgstr "_Gestrichelt"
+
+#: src/resources/ui/toolbar/cells_section.blp
+msgid "Dott_ed"
+msgstr "Gep_unktet"
+
+#: src/resources/ui/toolbar/cells_section.blp
+msgid "Do_uble"
+msgstr "D_oppelt"
+
+#: src/resources/ui/toolbar/cells_section.blp
+msgid "Color"
+msgstr "Farbe"
+
+#: src/resources/ui/toolbar/cells_section.blp src/ui/window/window.py
+msgid "Bottom Border"
+msgstr "Rahmenlinie unten"
+
+#: src/resources/ui/toolbar/cells_section.blp
+msgid "Borders"
+msgstr "Rahmen"
+
+#: src/resources/ui/toolbar/cells_section.blp src/ui/window/window.py
+msgid "All Borders"
+msgstr "Alle Rahmenlinien"
+
+#: src/resources/ui/toolbar/cells_section.blp src/ui/window/window.py
+msgid "Inside Borders"
+msgstr "Rahmenlinien innen"
+
+#: src/resources/ui/toolbar/cells_section.blp src/ui/window/window.py
+msgid "Vertical Inside Borders"
+msgstr "Vertikale Rahmenlinien innen"
+
+#: src/resources/ui/toolbar/cells_section.blp src/ui/window/window.py
+msgid "Horizontal Inside Borders"
+msgstr "Horizontale Rahmenlinien innen"
+
+#: src/resources/ui/toolbar/cells_section.blp src/ui/window/window.py
+msgid "Top Border"
+msgstr "Rahmenlinie oben"
+
+#: src/resources/ui/toolbar/cells_section.blp src/ui/window/window.py
+msgid "Left Border"
+msgstr "Rahmenlinie links"
+
+#: src/resources/ui/toolbar/cells_section.blp src/ui/window/window.py
+msgid "Right Border"
+msgstr "Rahmenlinie rechts"
+
+#: src/resources/ui/toolbar/cells_section.blp src/ui/window/window.py
+msgid "Diagonal Down Border"
+msgstr "Diagonale Rahmenlinie nach unten"
+
+#: src/resources/ui/toolbar/cells_section.blp src/ui/window/window.py
+msgid "Diagonal Up Border"
+msgstr "Diagonale Rahmenlinie nach oben"
+
+#: src/resources/ui/toolbar/cells_section.blp src/ui/window/window.py
+msgid "Diagonal Cross Borders"
+msgstr "Diagonal gekreuzte Rahmenlinien"
+
+#: src/resources/ui/toolbar/cells_section.blp
+msgid "Border Color"
+msgstr "Rahmenfarbe"
+
+#: src/resources/ui/toolbar/cells_section.blp
+msgid "_Select…"
+msgstr "Aus_wählen…"
+
+#: src/resources/ui/toolbar/cells_section.blp
+msgid "Borders in the text color"
+msgstr "Rahmen in der Schriftfarbe"
+
+#: src/resources/ui/toolbar/cells_section.blp
+msgid "Freeze Rows and Columns Above and Left of the Active Cell"
+msgstr "Zeilen und Spalten oberhalb und links der aktiven Zelle fixieren"
+
+#: src/resources/ui/toolbar/cells_section.blp
+msgid "Merge Cells"
+msgstr "Zellen verbinden"
+
+#: src/resources/ui/toolbar/cells_section.blp
+msgid "Protect Cells"
+msgstr "Zellen schützen"
+
+#: src/resources/ui/toolbar/data_section.blp
+msgid "Create Table (Ctrl+T)"
+msgstr "Tabelle erstellen (Strg+T)"
+
+#: src/resources/ui/toolbar/data_section.blp
+msgid "Filter (Ctrl+Shift+L)"
+msgstr "Filter (Strg+Umschalt+L)"
+
+#: src/resources/ui/toolbar/data_section.blp
+msgid "Custom Sort"
+msgstr "Benutzerdefiniertes Sortieren"
+
+#: src/resources/ui/toolbar/font_section.blp
+msgid "Font Size"
+msgstr "Schriftgröße"
+
+#: src/resources/ui/toolbar/font_section.blp
+msgid "Background Color"
+msgstr "Hintergrundfarbe"
+
+#: src/resources/ui/toolbar/font_section.blp
+msgid "Font Color"
+msgstr "Schriftfarbe"
+
+#: src/resources/ui/toolbar/insert_section.blp src/ui/dialog/chart_dialog.py
+#: src/ui/grid/drawings.py
+msgid "Insert Chart"
+msgstr "Diagramm einfügen"
+
+#: src/resources/ui/toolbar/insert_section.blp
+msgid "Insert Image"
+msgstr "Bild einfügen"
+
+#: src/resources/ui/toolbar/insert_section.blp
+msgid "Add Link (Ctrl+K)"
+msgstr "Link hinzufügen (Strg+K)"
+
+#: src/resources/ui/toolbar/insert_section.blp
+msgid "Add Note (Shift+F2)"
+msgstr "Notiz hinzufügen (Umschalt+F2)"
+
+#: src/resources/ui/toolbar/numbers_section.blp
+msgid "Show Fewer Digits"
+msgstr "Weniger Nachkommastellen"
+
+#: src/resources/ui/toolbar/numbers_section.blp
+msgid "Show More Digits"
+msgstr "Mehr Nachkommastellen"
+
+#: src/resources/ui/toolbar/text_section.blp
+msgid "Bold (Ctrl+B)"
+msgstr "Fett (Strg+B)"
+
+#: src/resources/ui/toolbar/text_section.blp
+msgid "Italic (Ctrl+I)"
+msgstr "Kursiv (Strg+I)"
+
+#: src/resources/ui/toolbar/text_section.blp
+msgid "Underline (Ctrl+U)"
+msgstr "Unterstrichen (Strg+U)"
+
+#: src/resources/ui/toolbar/text_section.blp
+msgid "Strikethrough (Ctrl+5)"
+msgstr "Durchgestrichen (Strg+5)"
+
+#: src/resources/ui/toolbar/text_section.blp
+msgid "Align Left"
+msgstr "Linksbündig"
+
+#: src/resources/ui/toolbar/text_section.blp
+msgid "Center"
+msgstr "Zentriert"
+
+#: src/resources/ui/toolbar/text_section.blp
+msgid "Align Right"
+msgstr "Rechtsbündig"
+
+#: src/resources/ui/toolbar/text_section.blp
+msgid "Justify (for wrapped text)"
+msgstr "Blocksatz (für umbrochenen Text)"
+
+#: src/resources/ui/toolbar/text_section.blp
+msgid "Vertical Alignment"
+msgstr "Vertikale Ausrichtung"
+
+#: src/resources/ui/toolbar/text_section.blp
+msgid "Align Top"
+msgstr "Oben ausrichten"
+
+#: src/resources/ui/toolbar/text_section.blp
+msgid "Align Middle"
+msgstr "Mittig ausrichten"
+
+#: src/resources/ui/toolbar/text_section.blp
+msgid "Align Bottom"
+msgstr "Unten ausrichten"
+
+#: src/resources/ui/toolbar/text_section.blp
+msgid "Wrap Text"
+msgstr "Zeilenumbruch"
+
+#: src/resources/ui/toolbar/toolbar.blp
+msgid "Undo (Ctrl+Z)"
+msgstr "Rückgängig (Strg+Z)"
+
+#: src/resources/ui/toolbar/toolbar.blp
+msgid "Redo (Ctrl+Shift+Z)"
+msgstr "Wiederholen (Strg+Umschalt+Z)"
+
+#: src/resources/ui/toolbar/toolbar.blp
+msgid "Clear Style"
+msgstr "Formatierung löschen"
+
+#: src/resources/ui/toolbar/toolbar.blp
+msgid "Text"
+msgstr "Text"
+
+#: src/resources/ui/toolbar/toolbar.blp
+msgid "Font and Colors"
+msgstr "Schrift und Farben"
+
+#: src/resources/ui/toolbar/toolbar.blp
+msgid "Numbers"
+msgstr "Zahlen"
+
+#: src/resources/ui/toolbar/toolbar.blp
+msgid "Cells"
+msgstr "Zellen"
+
+#: src/resources/ui/toolbar/toolbar.blp
+msgid "Data Refinement"
+msgstr "Datenaufbereitung"
+
+#: src/resources/ui/toolbar/toolbar.blp
+msgid "Insert"
+msgstr "Einfügen"
+
+#: src/resources/ui/toolbar/toolbar.blp
+msgid "Hide Notes"
+msgstr "Notizen ausblenden"
+
+#: src/resources/ui/toolbar/toolbar.blp
+msgid "Toolbar Sections"
+msgstr "Abschnitte der Werkzeugleiste"
+
+#: src/resources/ui/widgets/font_button.blp
+msgid "Select Font"
+msgstr "Schriftart auswählen"
+
 #: src/resources/ui/window.blp
 msgid "Open a Workbook (Ctrl+O)"
 msgstr "Arbeitsmappe öffnen (Strg+O)"
@@ -3226,10 +3186,6 @@ msgstr "Tabellenblatt drucken (Strg+P)"
 #: src/resources/ui/window.blp
 msgid "Save (Ctrl+S)"
 msgstr "Speichern (Strg+S)"
-
-#: src/resources/ui/window.blp
-msgid "Values from other workbooks are shown as last read"
-msgstr "Werte aus anderen Arbeitsmappen werden wie zuletzt gelesen angezeigt"
 
 #: src/resources/ui/window.blp
 msgid "_Update Links"
@@ -3368,16 +3324,16 @@ msgid "_Hide"
 msgstr "_Ausblenden"
 
 #: src/resources/ui/window.blp
+msgid "_Unhide"
+msgstr "_Einblenden"
+
+#: src/resources/ui/window.blp
 msgid "Sheet _Protection…"
 msgstr "Blatt_schutz…"
 
 #: src/ui/controls/cell_type_button.py src/ui/dialog/chart_dialog.py
 msgid "Custom"
 msgstr "Benutzerdefiniert"
-
-#: src/ui/controls/formula_bar.py
-msgid "Locked"
-msgstr "Gesperrt"
 
 #: src/ui/controls/sheet_switcher.py
 msgid "Show Sheets"
@@ -3413,11 +3369,6 @@ msgid "{count} Sheet"
 msgid_plural "{count} Sheets"
 msgstr[0] "{count} Tabellenblatt"
 msgstr[1] "{count} Tabellenblätter"
-
-#: src/ui/toolbar/toolbar.py
-#, python-brace-format
-msgid "Vertical Alignment: {label}"
-msgstr "Vertikale Ausrichtung: {label}"
 
 #: src/ui/dialog/chart_dialog.py
 msgid "_X Values"
@@ -3502,6 +3453,15 @@ msgstr ""
 "geändert. Beim Überschreiben gehen diese Änderungen verloren."
 
 #: src/ui/dialog/dialogs.py
+#, python-brace-format
+msgid ""
+"“{name}” was changed by another program. Reloading it discards your unsaved "
+"changes."
+msgstr ""
+"„{name}“ wurde von einem anderen Programm geändert. Beim Neuladen gehen Ihre "
+"ungespeicherten Änderungen verloren."
+
+#: src/ui/dialog/dialogs.py
 msgid "Workbook"
 msgstr "Arbeitsmappe"
 
@@ -3529,6 +3489,14 @@ msgstr ""
 "„{filename}“ verwendet Funktionen, die Exqui noch nicht unterstützt. Der "
 "Rest der Datei wurde geöffnet; beim Speichern wird eine Exqui-Arbeitsmappe "
 "erstellt und die ursprüngliche Datei bleibt unverändert."
+
+#: src/ui/dialog/editable_range_row.py
+msgid "Enter Range"
+msgstr "Bereich eingeben"
+
+#: src/ui/dialog/editable_range_row.py
+msgid "Unnamed Range"
+msgstr "Unbenannter Bereich"
 
 #: src/ui/dialog/link_dialog.py
 msgid "Picture"
@@ -3598,13 +3566,14 @@ msgstr "{shown} von {count} angezeigt"
 
 #: src/ui/dialog/protect_dialog.py
 #, python-brace-format
-msgid "Stays on while cells are locked: {ranges}"
-msgstr "Bleibt aktiv, solange Zellen gesperrt sind: {ranges}"
-
-#: src/ui/dialog/protect_dialog.py
-#, python-brace-format
-msgid "{cells} · asks before the first change"
-msgstr "{cells} · fragt vor der ersten Änderung nach"
+msgid ""
+"This unlocks all protected cells: {ranges}\n"
+"\n"
+"They are locked again when you turn the protection back on."
+msgstr ""
+"Dadurch werden alle geschützten Zellen entsperrt: {ranges}\n"
+"\n"
+"Sie werden wieder gesperrt, sobald Sie den Schutz erneut einschalten."
 
 #: src/ui/dialog/protect_dialog.py
 msgid "Unprotect Sheet"
@@ -3816,6 +3785,10 @@ msgstr ""
 "nicht berechnen, daher wird der Wert nicht aktualisiert"
 
 #: src/ui/grid/view.py
+msgid "Create _Table…"
+msgstr "_Tabelle erstellen…"
+
+#: src/ui/grid/view.py
 msgid "Un_merge Cells"
 msgstr "Ver_bund aufheben"
 
@@ -3889,10 +3862,6 @@ msgid "_Table Options…"
 msgstr "_Tabellenoptionen…"
 
 #: src/ui/grid/view.py
-msgid "Create _Table…"
-msgstr "_Tabelle erstellen…"
-
-#: src/ui/grid/view.py
 msgid "_Protect Cell"
 msgstr "Zelle _schützen"
 
@@ -3963,6 +3932,49 @@ msgstr[1] "{shown} von {total} Zeilen"
 #, python-brace-format
 msgid "{rows}R × {cols}C"
 msgstr "{rows}Z × {cols}S"
+
+#: src/ui/toolbar/section_menu_entry.py
+msgid "Expand Section"
+msgstr "Abschnitt ausklappen"
+
+#: src/ui/toolbar/section_menu_entry.py
+msgid "Collapse Section"
+msgstr "Abschnitt einklappen"
+
+#: src/ui/toolbar/text_section.py
+#, python-brace-format
+msgid "Vertical Alignment: {label}"
+msgstr "Vertikale Ausrichtung: {label}"
+
+#: src/ui/widgets/font_button.py
+#, python-brace-format
+msgid "Font: {name} (not installed)"
+msgstr "Schriftart: {name} (nicht installiert)"
+
+#: src/ui/widgets/font_button.py
+#, python-brace-format
+msgid "Font: {name}"
+msgstr "Schriftart: {name}"
+
+#: src/ui/window/file_watch.py
+#, python-brace-format
+msgid "“{name}” was deleted or moved by another program"
+msgstr "„{name}“ wurde von einem anderen Programm gelöscht oder verschoben"
+
+#: src/ui/window/file_watch.py
+#, python-brace-format
+msgid "Reloaded “{name}”, changed by another program"
+msgstr "„{name}“ neu geladen, von einem anderen Programm geändert"
+
+#: src/ui/window/file_watch.py
+#, python-brace-format
+msgid "“{name}” was changed by another program"
+msgstr "„{name}“ wurde von einem anderen Programm geändert"
+
+#: src/ui/window/file_watch.py
+#, python-brace-format
+msgid "Could not reload “{name}”: {error}"
+msgstr "„{name}“ konnte nicht neu geladen werden: {error}"
 
 #: src/ui/window/files.py
 #, python-brace-format
@@ -4199,6 +4211,28 @@ msgstr "„{name}“ befindet sich auf dem ausgeblendeten Tabellenblatt „{shee
 
 #: src/ui/window/workbook_links.py
 #, python-brace-format
+msgid "“{name}” was changed – its values are shown as last read"
+msgstr ""
+"„{name}“ wurde geändert – ihre Werte werden wie zuletzt gelesen angezeigt"
+
+#: src/ui/window/workbook_links.py
+#, python-brace-format
+msgid "{count} linked workbook was changed – its values are shown as last read"
+msgid_plural ""
+"{count} linked workbooks were changed – their values are shown as last read"
+msgstr[0] ""
+"{count} verknüpfte Arbeitsmappe wurde geändert – ihre Werte werden wie "
+"zuletzt gelesen angezeigt"
+msgstr[1] ""
+"{count} verknüpfte Arbeitsmappen wurden geändert – ihre Werte werden wie "
+"zuletzt gelesen angezeigt"
+
+#: src/ui/window/workbook_links.py
+msgid "Values from other workbooks are shown as last read"
+msgstr "Werte aus anderen Arbeitsmappen werden wie zuletzt gelesen angezeigt"
+
+#: src/ui/window/workbook_links.py
+#, python-brace-format
 msgid ""
 "{count} linked workbook could not be read – its values stay as last read"
 msgid_plural ""
@@ -4221,36 +4255,3 @@ msgstr[1] "{count} verknüpfte Arbeitsmappen aktualisiert"
 #, python-brace-format
 msgid "Open “{name}”"
 msgstr "„{name}“ öffnen"
-
-#~ msgid "Save as _Exqui Workbook…"
-#~ msgstr "Als _Exqui-Arbeitsmappe speichern…"
-
-#~ msgid "Existing Excel files are not overwritten – choose a new file name"
-#~ msgstr ""
-#~ "Vorhandene Excel-Dateien werden nicht überschrieben – wählen Sie einen "
-#~ "neuen Dateinamen"
-
-#~ msgid ""
-#~ "Exqui is a simple spreadsheet editor: enter values and formulas, format "
-#~ "cells and work with several sheets."
-#~ msgstr ""
-#~ "Exqui ist eine einfache Tabellenkalkulation: Geben Sie Werte und Formeln "
-#~ "ein, formatieren Sie Zellen und arbeiten Sie mit mehreren "
-#~ "Tabellenblättern."
-
-#~ msgid "About 80 common functions such as SUM, IF, VLOOKUP and DATE"
-#~ msgstr "Etwa 80 gängige Funktionen wie SUM, IF, VLOOKUP und DATE"
-
-#~ msgid "Automatic recalculation, undo and redo"
-#~ msgstr "Automatische Neuberechnung, Rückgängig und Wiederholen"
-
-#~ msgid "Copy and paste, fill handle, inserting and deleting rows and columns"
-#~ msgstr ""
-#~ "Kopieren und Einfügen, Ausfüllkästchen, Einfügen und Löschen von Zeilen "
-#~ "und Spalten"
-
-#~ msgid "Native workbook format plus CSV import and export"
-#~ msgstr "Eigenes Arbeitsmappenformat sowie CSV-Import und -Export"
-
-#~ msgid "Light Red Fill"
-#~ msgstr "Hellrote Füllung"
