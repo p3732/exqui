@@ -63,7 +63,7 @@ from ..grid.view import GridView
 from ..pages.chart_sheet import ChartSheetView
 from ..pages.sheet_view import SheetView
 from ..paint import images
-from ..toolbar.text_style_section import TEXT_STYLES
+from ..toolbar.text_section import TEXT_STYLES
 from ..toolbar.toolbar import Toolbar
 from ..util.feedback import present_alert
 from ..util.lifetime import dispose_later, weak_callback
