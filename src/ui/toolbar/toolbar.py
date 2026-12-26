@@ -14,7 +14,7 @@ from .insert_section import InsertSection  # noqa: F401  (used in toolbar.blp)
 from .numbers_section import NumbersSection  # noqa: F401  (used in toolbar.blp)
 from .section import ToolbarSection
 from .section_menu_entry import SectionMenuEntry  # noqa: F401  (used in toolbar.blp)
-from .text_style_section import TextStyleSection
+from .text_section import TextSection
 
 
 @Gtk.Template(resource_path="/io/github/p3732/exqui/ui/toolbar.ui")
@@ -37,7 +37,7 @@ class Toolbar(Gtk.Box):
     insert_group: ToolbarSection = Gtk.Template.Child()
     font_group: ToolbarSection = Gtk.Template.Child()
     # section contents
-    text_style: TextStyleSection = Gtk.Template.Child()
+    text: TextSection = Gtk.Template.Child()
     alignment: AlignmentSection = Gtk.Template.Child()
     cells: CellsSection = Gtk.Template.Child()
     font: FontSection = Gtk.Template.Child()
@@ -72,7 +72,7 @@ class Toolbar(Gtk.Box):
         """Show the active cell's settings, also in collapsed sections."""
         self.alignment.show_valign(style.valign)
         self.font.show_style(style, base_font)
-        self.edit_group.show_overview(self.text_style.overview(style), "format-text-bold-symbolic")
+        self.edit_group.show_overview(self.text.overview(style), "format-text-bold-symbolic")
         self.alignment_group.show_overview(
             self.alignment.overview(style), "format-justify-left-symbolic"
         )

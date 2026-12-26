@@ -68,7 +68,7 @@ ui_blueprint_groups = {
         'numbers_section',
         'section',
         'section_menu_entry',
-        'text_style_section',
+        'text_section',
         'toolbar',
     ],
 }

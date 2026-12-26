@@ -79,7 +79,7 @@ src/resources/ui/toolbar/font_section.blp
 src/resources/ui/toolbar/insert_section.blp
 src/resources/ui/toolbar/numbers_section.blp
 src/resources/ui/toolbar/section.blp
-src/resources/ui/toolbar/text_style_section.blp
+src/resources/ui/toolbar/text_section.blp
 src/resources/ui/toolbar/toolbar.blp
 src/resources/ui/window.blp
 src/ui/controls/cell_type_button.py
