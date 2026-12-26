@@ -171,6 +171,7 @@ class GridView(
         self._scroll_target = None
         self._rhw = MIN_ROW_HEADER
         self._drag = None  # active drag operation (dict)
+        self._show_size = False  # name box: selection's size instead of the active cell
         self.drawing: int | None = None  # selected index in sheet.drawings
         self.cropping: int | None = None  # index of the picture in crop mode
         self.circle_invalid = False  # circle cells breaking their data validation
@@ -410,7 +411,7 @@ class GridView(
 
     def _press_corner(self, kind, r, c, n_press, x, y, state) -> None:
         self.selection.select_all()
-        self._selection_changed(scroll=False)
+        self._selection_changed(scroll=False, show_size=True)
 
     def _press_header(self, kind, r, c, n_press, x, y, state) -> None:
         """Select whole columns/rows (Shift extends from the anchor, Ctrl adds them)."""
@@ -432,7 +433,7 @@ class GridView(
         else:
             sel.select_rows(r)
         self._drag = {"mode": DragMode.COLS if cols else DragMode.ROWS}
-        self._selection_changed(scroll=False)
+        self._selection_changed(scroll=False, show_size=True)
 
     def _press_cell(self, kind, r, c, n_press, x, y, state) -> None:
         """Open a clicked link, else select (Shift extends, Ctrl adds a range); double-click
@@ -456,7 +457,7 @@ class GridView(
         else:
             self.selection.set(r, c)
         self._drag = {"mode": DragMode.CELLS}
-        self._selection_changed(scroll=False)
+        self._selection_changed(scroll=False, show_size=True)
         if n_press == 2 and not shift and not ctrl:
             self.start_edit()
 
@@ -502,13 +503,13 @@ class GridView(
         if mode == DragMode.CELLS:
             if (r, c) != self.selection.cursor:
                 self.selection.extend(r, c)
-                self._selection_changed(scroll=False)
+                self._selection_changed(scroll=False, show_size=True)
         elif mode == DragMode.ROWS:
             self.selection.select_rows(self.selection.anchor[0], r, extend=True)
-            self._selection_changed(scroll=False)
+            self._selection_changed(scroll=False, show_size=True)
         elif mode == DragMode.COLS:
             self.selection.select_cols(self.selection.anchor[1], c, extend=True)
-            self._selection_changed(scroll=False)
+            self._selection_changed(scroll=False, show_size=True)
         elif mode == DragMode.PICK:
             self._extend_pick(r, c)
         elif mode == DragMode.FILL:
@@ -694,7 +695,7 @@ class GridView(
             if shift and self.selection.mode != SelectionMode.CELLS:
                 self.selection.mode = SelectionMode.CELLS
             self.selection.move(r - base[0], c - base[1], extend=shift)
-            self._selection_changed()
+            self._selection_changed(show_size=shift)
             return True
         if keyval in (K.KEY_Page_Down, K.KEY_Page_Up):
             r0, r1, _c0, _c1 = self._visible()
@@ -704,7 +705,7 @@ class GridView(
                 self._vadj.set_value(
                     max(0, self._vadj.get_value() + step * self.sheet.rows.default)
                 )
-            self._selection_changed()
+            self._selection_changed(show_size=shift)
             return True
         if keyval in (K.KEY_Home, K.KEY_KP_Home):
             r, c = self.selection.cursor if shift else self.selection.active
@@ -713,7 +714,7 @@ class GridView(
                 self.selection.extend(*target)
             else:
                 self.selection.set(*target)
-            self._selection_changed()
+            self._selection_changed(show_size=shift)
             return True
         if keyval in (K.KEY_End, K.KEY_KP_End) and ctrl:
             rows, cols = self.sheet.extent()
@@ -722,7 +723,7 @@ class GridView(
                 self.selection.extend(*target)
             else:
                 self.selection.set(*target)
-            self._selection_changed()
+            self._selection_changed(show_size=shift)
             return True
         if keyval in (K.KEY_Return, K.KEY_KP_Enter, K.KEY_ISO_Enter):
             self._move_within(-1 if shift else 1, 0)
@@ -804,7 +805,7 @@ class GridView(
                     return
         sel.restore(last)
 
-    def _selection_changed(self, scroll: bool = True) -> None:
+    def _selection_changed(self, scroll: bool = True, show_size: bool = False) -> None:
         if self.sheet.protection is not None:
             self._keep_selectable()
         rows, cols = self.sheet.rows, self.sheet.cols
@@ -817,6 +818,7 @@ class GridView(
             # the top-left cell of a merge holds its content
             self.selection.active = (m.top, m.left)
         self._last_selection = self.selection.state()
+        self._show_size = show_size
         if scroll:
             self.scroll_to(*self.selection.cursor)
         self._update_extents()
@@ -992,7 +994,7 @@ class GridView(
             self.selection.active = active
         else:
             self.selection.select_all()
-        self._selection_changed(scroll=False)
+        self._selection_changed(scroll=False, show_size=True)
 
     def select_lines(self, axis: Axis) -> None:
         """Select the whole rows (columns) the selection spans; the active cell stays."""
@@ -1003,14 +1005,14 @@ class GridView(
         else:
             sel.select_cols(rng.left, rng.right)
         sel.active = active
-        self._selection_changed(scroll=False)
+        self._selection_changed(scroll=False, show_size=True)
 
     def select_region(self) -> None:
         """Select the block of data around the active cell; the active cell stays."""
         active = self.selection.active
         self.selection.select_range(navigation.current_region(self.sheet, *active))
         self.selection.active = active
-        self._selection_changed(scroll=False)
+        self._selection_changed(scroll=False, show_size=True)
 
     def select_range(self, rng: Range) -> None:
         self.selection.select_range(rng)
@@ -1387,7 +1389,6 @@ class GridView(
     def active_cell_name(self) -> str:
         sel = self.selection.range
         single = sel.is_cell or sel == self.sheet.merge_at(*self.selection.active)
-        selecting = (DragMode.CELLS, DragMode.ROWS, DragMode.COLS)
-        if self._drag and self._drag.get("mode") in selecting and not single:
+        if self._show_size and not single:
             return _("{rows}R × {cols}C").format(rows=sel.rows, cols=sel.cols)
         return cell_name(*self.selection.active)

@@ -203,6 +203,48 @@ def excel_shortcuts(ctx):
     undo_to(win, mark)
 
 
+def selection_size(ctx):
+    """Selecting by keyboard or mouse shows the size in the name box, anything else the cell."""
+    win, grid = ctx.win, ctx.grid
+    shift = Gdk.ModifierType.SHIFT_MASK
+
+    def shown():
+        return win.formula_bar.name_box.get_text()
+
+    def size():
+        rng = grid.selection.range
+        return _("{rows}R × {cols}C").format(rows=rng.rows, cols=rng.cols)
+
+    click(grid, "B2")
+    check_eq(shown(), "B2", "a clicked cell")
+    key(grid, Gdk.KEY_Down, shift)
+    key(grid, Gdk.KEY_Down, shift)
+    key(grid, Gdk.KEY_Right, shift)
+    check_eq(shown(), _("{rows}R × {cols}C").format(rows=3, cols=2), "Shift+arrows: size")
+    yield
+    yield from shot(win, "02b-selection-size")
+    key(grid, Gdk.KEY_Tab)
+    check_eq(shown(), "C2", "moving inside the selection: cell")
+    key(grid, Gdk.KEY_Right)
+    check_eq(shown(), "D2", "moving on: cell")
+    for keyval, state in (
+        (Gdk.KEY_Page_Down, shift),
+        (Gdk.KEY_Home, shift),
+        (Gdk.KEY_End, shift | Gdk.ModifierType.CONTROL_MASK),
+    ):
+        click(grid, "D3")
+        key(grid, keyval, state)
+        check(not grid.selection.range.is_cell and shown() == size(), f"{shown()}: {keyval}")
+    for action in ("select-rows", "select-cols", "select-all", "select-region"):
+        click(grid, "B2")
+        win.activate_action(f"win.{action}", None)
+        check(not grid.selection.range.is_cell and shown() == size(), f"{shown()}: {action}")
+    drag(grid, center(grid, "B2"), center(grid, "C4"))
+    check_eq(shown(), size(), "dragging: size")
+    grid.select_range(Range.parse("A1"))
+    yield
+
+
 def multi_selection(ctx):
     """Ctrl+click/drag adds ranges; formatting, clearing, statistics act on all; one-range
     actions refused."""
