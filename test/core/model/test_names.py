@@ -3,8 +3,9 @@
 
 """Defined names: relative names under row/column changes, scope moves, hidden, comments."""
 
+import pytest
 from exqui.core.base.address import Axis
-from exqui.core.editing.commands import InsertLines, SetCells, SetName
+from exqui.core.editing.commands import AddSheet, InsertLines, SetCells, SetName
 from exqui.core.model import names
 from exqui.core.model.names import parse_definition
 from exqui.core.model.sheet import DEFAULT_STYLE, Sheet
@@ -90,3 +91,26 @@ def test_hidden_names_and_comments_are_kept(tmp_path):
         secret = back.names["secret"]
         assert (secret.hidden, secret.comment) == (True, 'Base "rate" & more'), save
         assert back.sheets[0].names["local"].comment == "here"
+
+
+def test_parse_ranges():
+    doc, sheet = make({"A1": "1"})
+    doc.execute(AddSheet(Sheet("Other"), 1))
+    for name, target in (
+        ("Prices", "Sheet1!$B$2:$C$3"),
+        ("Total", "Sheet1!$E$5"),
+        ("Elsewhere", "Other!$A$1"),
+        ("Relative", "Sheet1!A1"),
+        ("Constant", "5"),
+    ):
+        doc.execute(SetName(name, parse_target(target, "Sheet1")))
+
+    def parse(text):
+        return names.ranges_text(names.parse_ranges(doc.workbook, sheet, text))
+
+    assert parse("b2:c3; $E$5, ") == "B2:C3, E5"
+    assert parse("prices, D7;Total") == "B2:C3, D7, E5"
+    invalid = ("", " , ", "B2:", "B2 C3", "A1:B2:C3")
+    for text in (*invalid, "Unknown", "Elsewhere", "Relative", "Constant"):
+        with pytest.raises(ValueError):
+            parse(text)
