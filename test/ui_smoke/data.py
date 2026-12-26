@@ -417,6 +417,10 @@ def tables(ctx):
     grid.select_range(Range.parse("N3"))
     labels = context_labels(grid)
     check(_("_Table Options…") in labels, "context menu offers the table options")
+    grid.select_range(Range.parse("M2:N3"))
+    grid._rebuild_context_menu()
+    check_eq(grid.table_section.get_n_items(), 0, "no Create Table entry inside a table")
+    grid.select_range(Range.parse("N3"))
     win.activate_action("win.table-options", None)
     yield
     dialog = win.get_visible_dialog()

@@ -143,6 +143,7 @@ class GridView(
     drawing_menu: Gio.Menu = Gtk.Template.Child()
     chart_menu: Gio.Menu = Gtk.Template.Child()
     sort_menu: Gio.Menu = Gtk.Template.Child()
+    table_section: Gio.Menu = Gtk.Template.Child()
     lines_section: Gio.Menu = Gtk.Template.Child()
 
     def __init__(self, **kwargs):
@@ -582,6 +583,13 @@ class GridView(
         header. Toggles use action labels, not check marks, so labels stay left-aligned."""
         sheet = self.sheet
         frozen, merged = self.frozen_and_merged()
+        table = tables.table_at(sheet, *self.selection.active)
+        self.table_section.remove_all()
+        rng = self.selection.range
+        if table is None and not (
+            self.selection.is_multiple or merged or 1 in (rng.rows, rng.cols)
+        ):
+            self.table_section.append(_("Create _Table…"), "win.create-table")
         section = self.state_section
         section.remove_all()
         # merging needs several cells (of one range); a selected merge counts as several
@@ -629,10 +637,8 @@ class GridView(
         more.append(_("Define _Name…"), "win.names")
         more.append(_("Insert _Picture…"), "win.insert-image")
         more.append(_("Insert C_hart…"), "win.insert-chart")
-        if tables.table_at(sheet, *active) is not None:
+        if table is not None:
             more.append(_("_Table Options…"), "win.table-options")
-        else:
-            more.append(_("Create _Table…"), "win.create-table")
         more.append(_("_Protect Cell"), "win.lock-cells")
         section.append_submenu(_("_More"), more)
         # hide / show the selection's rows/columns: those of the header the menu opened on,

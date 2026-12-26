@@ -7,6 +7,7 @@ from exqui.core.base.address import Range
 from gi.repository import Adw, Gdk, GLib, Gtk
 
 from .util import (
+    center,
     check,
     check_eq,
     click,
@@ -169,7 +170,6 @@ def merged_cells(ctx):
             _("Define _Name…"),
             _("Insert _Picture…"),
             _("Insert C_hart…"),
-            _("Create _Table…"),
             _("_Protect Cell"),
         ]
         and subs[_("Sort and _Filter")][:4]
@@ -189,6 +189,31 @@ def merged_cells(ctx):
     )
     labels = menu_labels("E20:F21")
     check(_("_Merge Cells") in labels, f"merge entry for several cells ({labels})")
+
+    def table_labels(rng):
+        menu_labels(rng)
+        section = grid.table_section
+        return [
+            section.get_item_attribute_value(i, "label", None).get_string()
+            for i in range(section.get_n_items())
+        ]
+
+    check_eq(
+        {rng: table_labels(rng) for rng in ("E20", "E20:E22", "E20:G20", "B12", "E20:F21")},
+        {
+            "E20": [],
+            "E20:E22": [],
+            "E20:G20": [],
+            "B12": [],  # merged
+            "E20:F21": [_("Create _Table…")],
+        },
+        "Create Table entry only for at least 2x2 cells",
+    )
+    grid.select_range(Range.parse("F2:G3"))
+    grid._on_context_menu(None, 1, *center(grid, "F2"))
+    yield from frames(2)
+    yield from shot(grid.context_menu, "14c-context-menu-table")
+    grid.context_menu.popdown()
     # a merge crossing the freeze line is cut: frozen part stays, the rest scrolls
     grid.select_range(Range.parse("C1"))
     win.activate_action("win.freeze", None)
