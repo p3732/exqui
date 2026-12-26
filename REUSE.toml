@@ -15,6 +15,7 @@ path = [
     "po/*.po",
     "po/LINGUAS",
     "po/POTFILES.in",
+    "PRIVACY.md",
     "pytest.ini",
     "Readme.md",
     "REUSE.toml",
