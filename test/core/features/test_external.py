@@ -115,3 +115,41 @@ def test_unread_books():
     wb, _sheet = make({"A1": "=[Prices.xlsx]Sheet1!A1", "A2": "=[New.xlsx]S!A1"})
     wb.execute(SetExternal(linked()))
     assert external.has_external_refs(wb.workbook) and external.unread(wb.workbook) == ["new.xlsx"]
+
+
+def test_windows_paths_stay_absolute():
+    base = os.path.abspath("docs")
+    for path in (r"\\server\share\a.xlsx", r"C:\dir\a.xlsx", "C:/dir/a.xlsx"):
+        assert external.is_absolute(path) and external.resolve(path, base) == path
+    assert not external.is_absolute("a.xlsx") and not external.is_absolute("../a.xlsx")
+
+
+def test_windows_servers():
+    for path, server in (
+        (r"\\Server\share\a.xlsx", "server"),
+        ("//server/share/a.xlsx", "server"),
+        (r"\/server\share\a.xlsx", "server"),
+        (r"\\server@SSL\DavWWWRoot\a.xlsx", "server@ssl"),
+        (r"\\?\UNC\server\share\a.xlsx", "server"),
+        (r"\\.\unc\server\share\a.xlsx", "server"),
+        (r"\??\UNC\server\share\a.xlsx", "server"),
+        (r"\\?\GLOBALROOT\Device\Mup\server\share\a.xlsx", "globalroot"),
+        (r"\\.\C:\..\UNC\server\share\a.xlsx", "c:"),
+        ("//./C:/../UNC/server/share/a.xlsx", "c:"),
+        (r"C:\dir\a.xlsx", None),
+        (r"C:\dir\..\a.xlsx", None),
+        (r"\\?\C:\dir\a.xlsx", None),
+        (r"\dir\a.xlsx", None),
+        (r"..\a.xlsx", None),
+        ("a.xlsx", None),
+        ("", None),
+    ):
+        assert external.windows_server(path) == server, path
+
+
+def test_network_server_only_on_windows(monkeypatch):
+    path = r"\\server\share\a.xlsx"
+    monkeypatch.setattr(external.os, "name", "posix")
+    assert external.network_server(path) is None  # a plain file name there
+    monkeypatch.setattr(external.os, "name", "nt")
+    assert external.network_server(path) == "server"

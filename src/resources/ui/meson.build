@@ -32,6 +32,7 @@ ui_blueprint_groups = {
         'link_dialog',
         'linked_file_row',
         'names_dialog',
+        'network_links_dialog',
         'note_dialog',
         'picture_border_dialog',
         'pivot_dialog',

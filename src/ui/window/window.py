@@ -331,6 +331,7 @@ class ExquiWindow(
         self._spilled_formula = False  # formula bar shows a spilled-from formula
         self._link_base: str | None = None  # folder relative links start from
         self._link_access: dict[str, str] = {}  # linked files picked this session
+        self._link_servers: set[str] = set()
         self._link_monitors: dict[str, tuple[str, Gio.FileMonitor]] = {}
         self._link_etags: dict[str, str | None] = {}
         self._changed_links: set[str] = set()

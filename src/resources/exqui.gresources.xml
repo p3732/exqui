@@ -27,6 +27,7 @@
     <file>ui/link_dialog.ui</file>
     <file>ui/linked_file_row.ui</file>
     <file>ui/names_dialog.ui</file>
+    <file>ui/network_links_dialog.ui</file>
     <file>ui/note_dialog.ui</file>
     <file>ui/picture_border_dialog.ui</file>
     <file>ui/pivot_dialog.ui</file>

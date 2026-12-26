@@ -18,6 +18,7 @@ import functools
 import html
 import importlib.util
 import io
+import ntpath
 import os
 import posixpath
 import re
@@ -1859,7 +1860,14 @@ def _link_path(target: str) -> str:
     from urllib.parse import unquote, urlparse
 
     if target.startswith("file:"):
-        return unquote(urlparse(target).path) or target
+        url = urlparse(target)
+        host, path = unquote(url.netloc), unquote(url.path)
+        if host and host.casefold() != "localhost":
+            # file://server/share/…, file://C:/… or file://\\server\…
+            path = host + path if ntpath.isabs(host + path) else f"//{host}{path}"
+        if path.startswith("/") and ntpath.isabs(path[1:]):  # file:///C:/…, file:///\\server\…
+            path = path[1:]
+        return path or target
     return unquote(target)
 
 

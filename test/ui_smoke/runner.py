@@ -50,6 +50,7 @@ STEPS = [
     editing.selection_indicator,
     formulas.spill,
     formulas.external_links,
+    formulas.network_links,
     drawings.pictures,
     drawings.charts,
     drawings.chart_sheets,

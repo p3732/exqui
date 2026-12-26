@@ -17,7 +17,7 @@ from ...core.fileio import gfile
 from ...core.fileio.formats import read_workbook
 from ...core.fileio.host import host_dir, host_path
 from ...core.util.mainloop import SourceId
-from ..dialog.external_links_dialog import ExternalLinksDialog
+from ..dialog.external_links_dialog import ExternalLinksDialog, NetworkLinksDialog
 from ..util.feedback import present_alert
 from ..util.lifetime import connect_weak
 
@@ -37,6 +37,7 @@ class LinksHost(Protocol):
     links_changed_banner: Adw.Banner
     _link_base: str | None  # folder relative link paths start from
     _link_access: dict  # casefolded book -> readable path picked this session
+    _link_servers: set[str]  # network servers the user agreed to contact
     _link_monitors: dict[str, tuple[str, Gio.FileMonitor]]  # casefolded book -> watched path
     _link_etags: dict[str, str | None]  # path -> etag as read (None: missing)
     _changed_links: set[str]  # casefolded books changed since read
@@ -58,6 +59,7 @@ class LinksMixin:
         """Reset link state; relative links start from origin's folder (None: new)."""
         self._link_base = host_dir(origin)
         self._link_access = {}
+        self._link_servers = set()
         self._unwatch_links()
         self._link_etags = {}
         self._changed_links = set()
@@ -83,7 +85,7 @@ class LinksMixin:
         books = list(self.workbook.external.values())
         old_paths = [book.path for book in books]
         for book in books:
-            if not os.path.isabs(book.path):
+            if not external.is_absolute(book.path):
                 book.path = external.relative(external.resolve(book.path, old_base), new_base)
         self._link_base = new_base
 
@@ -96,6 +98,15 @@ class LinksMixin:
 
     def _link_path(self, key: str, book) -> str:
         return self._link_access.get(key) or external.resolve(book.path, self._link_base)
+
+    def _needs_consent(self, path: str) -> bool:
+        """Whether path is on a server not yet agreed to. The workbook's own server is ok."""
+        server = external.network_server(path)
+        return (
+            server is not None
+            and server not in self._link_servers
+            and server != external.network_server(self._link_base or "")
+        )
 
     def _set_links_title(self) -> None:
         links = external.links(self.workbook)
@@ -115,14 +126,16 @@ class LinksMixin:
         self.links_changed_banner.set_title(GLib.markup_escape_text(title))
 
     def _watch_links(self) -> None:
-        """Sync monitors with the links. A new one takes the current etag as read."""
+        """Sync monitors with the links. A new one takes the current etag as read. Files
+        needing consent aren't watched: a crafted workbook could contact any server."""
         wanted = {}
         if not self._closed:
             own = self.local_path
             own = {os.path.normpath(own), os.path.normpath(host_path(own))} if own else set()
             for key, book in external.links(self.workbook).items():
                 path = self._link_path(key, book)
-                if os.path.normpath(path) not in own:  # own saves are not external
+                # own saves are not external
+                if os.path.normpath(path) not in own and not self._needs_consent(path):
                     wanted[key] = path
         dropped_changed = False
         for key, (path, monitor) in list(self._link_monitors.items()):
@@ -179,10 +192,28 @@ class LinksMixin:
             self.links_changed_banner.set_revealed(True)
 
     def update_links(self) -> None:
-        """Re-read linked workbooks; ask to locate unreadable ones."""
+        """Re-read linked workbooks; ask before contacting servers and to locate unreadable
+        ones."""
         links = external.links(self.workbook)
         tries = {key: self._link_path(key, book) for key, book in links.items()}
-        self._read_links(tries, {}, ask=True)
+        remote = {key: path for key, path in tries.items() if self._needs_consent(path)}
+        if not remote:
+            self._read_links(tries, {}, ask=True)
+            return
+        workbook = self.workbook  # the answer belongs to it, not to one shown later
+
+        def connect():
+            if workbook is self.workbook:
+                self._link_servers.update(external.network_server(p) for p in remote.values())
+                self._read_links(tries, {}, ask=True)
+
+        def skip():
+            local = {key: path for key, path in tries.items() if key not in remote}
+            if local and workbook is self.workbook:
+                self._read_links(local, {}, ask=True)
+
+        dialog = NetworkLinksDialog([(links[key].name, path) for key, path in remote.items()])
+        present_alert(dialog, self, {"connect": connect, "skip": skip})
 
     def _read_links(self, tries: dict[str, str], chosen: dict[str, str], ask: bool) -> None:
         """Read tries {key: path} in a thread, then apply; chosen: user-picked paths,
@@ -218,6 +249,9 @@ class LinksMixin:
             if key in chosen:  # user-picked: store its new path
                 path = external.relative(host_path(chosen[key]), self._link_base)
                 self._link_access[key] = chosen[key]
+                server = external.network_server(chosen[key])
+                if server is not None:
+                    self._link_servers.add(server)
             updated[key] = external.refreshed(book, result, ranges.get(key, {}), path)
             self._link_etags[tries[key]] = etags[key]
             self._changed_links.discard(key)
@@ -238,7 +272,8 @@ class LinksMixin:
                 ).format(count=len(failed))
             )
         elif read:
-            self.links_changed_banner.set_revealed(False)
+            skipped = any(self._needs_consent(self._link_path(k, b)) for k, b in links.items())
+            self.links_changed_banner.set_revealed(skipped)
             self.toast(
                 ngettext(
                     "Updated {count} linked workbook", "Updated {count} linked workbooks", read

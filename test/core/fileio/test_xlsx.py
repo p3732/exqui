@@ -477,6 +477,22 @@ def test_external_links_from_excel_files(tmp_path):
     assert raw(back.workbook.sheets[0], "A1") == "10" and raw(back.workbook.sheets[0], "A2") == "kg"
 
 
+def test_external_link_targets():
+    for target, path in (
+        ("../shared/My%20Prices.xlsx", "../shared/My Prices.xlsx"),
+        ("file:///home/u/a.xlsx", "/home/u/a.xlsx"),
+        ("file:///C:/My%20Files/a.xlsx", "C:/My Files/a.xlsx"),
+        (r"file:///C:\dir\a.xlsx", r"C:\dir\a.xlsx"),
+        (r"file:///\\server\share\a.xlsx", r"\\server\share\a.xlsx"),
+        ("file://server/share/My%20Prices.xlsx", "//server/share/My Prices.xlsx"),
+        ("file:////server/share/a.xlsx", "//server/share/a.xlsx"),
+        ("file://localhost/home/u/a.xlsx", "/home/u/a.xlsx"),
+        ("file://C:/dir/a.xlsx", "C:/dir/a.xlsx"),
+        (r"file://\\server\share\a.xlsx", r"\\server\share\a.xlsx"),
+    ):
+        assert xlsx_io._link_path(target) == path, target
+
+
 def _png(width: int, height: int) -> bytes:
     """Minimal one-color PNG."""
     import struct
