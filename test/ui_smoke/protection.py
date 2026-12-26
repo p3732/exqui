@@ -336,7 +336,8 @@ def cells_sheet_workbook(ctx):
     sheet.protection = None
     # editable ranges: dialog adds the selection; a password range asks before editing
     from exqui.core.editing import sheet_ops
-    from exqui.core.editing.commands import SetEditRanges
+    from exqui.core.editing.commands import SetEditRanges, SetName
+    from exqui.core.model.names import target_for_range
 
     grid.select_range(Range.parse("X5:Y6"))
     dialog = ProtectDialog(win, sheet)
@@ -365,12 +366,87 @@ def cells_sheet_workbook(ctx):
         "protection dialog adds the selection as an editable range",
     )
     yield from frames(2)
+    row = dialog.edit_ranges_group.get_row(0)
+    check(
+        (row.get_title(), row.get_text()) == (_("Unnamed Range"), "X5:Y6")
+        and row.get_delegate().has_focus()
+        and tuple(row.get_selection_bounds())[-2:] == (0, 5),
+        "the added range is selected for typing over it",
+    )
     yield from shot(dialog, "24d-editable-ranges")
+    history = undo_mark(win)
+
+    def type_over(typed):
+        row.select_region(0, -1)
+        row.get_delegate().emit("backspace")
+        for char in typed:
+            row.get_delegate().emit("insert-at-cursor", char)
+
+    def visible_apply_button():
+        buttons = [b for b in find_buttons_in(row) if b.has_css_class("suggested-action")]
+        return buttons[0] if buttons[0].get_mapped() else None
+
+    type_over("x5:")
+    yield
+    visible_apply_button().emit("clicked")
+    check(
+        row.has_css_class("error") and row.get_text() == "x5:" and undo_mark(win) == history,
+        "an invalid range is not applied",
+    )
+    type_over("")
+    yield from frames(2)
+    check(
+        row.get_title() == _("Enter Range") and not row.has_css_class("error"),
+        "an empty row asks for a range",
+    )
+    yield from shot(dialog, "24d-editable-ranges-no-text")
+    visible_apply_button().emit("clicked")
+    check_eq(row.get_text(), "X5:Y6", "an empty row gets its range back")
+    type_over("x5:y6; $aa7")
+    yield from frames(2)
+    yield from shot(dialog, "24d-editable-ranges-changed")
+    visible_apply_button().emit("clicked")
+    yield
+    check(
+        sheet.edit_ranges[0].ranges == (Range.parse("X5:Y6"), Range.parse("AA7"))
+        and row.get_text() == "X5:Y6, AA7"
+        and not row.has_css_class("error")
+        and visible_apply_button() is None,
+        "the range row changes the cells",
+    )
+    type_over("X5:Y6,AA7")
+    yield
+    visible_apply_button().emit("clicked")
+    check_eq(undo_mark(win), history + 1, "applying the same cells changes nothing")
+    win.document.execute(SetName("Input", target_for_range(sheet.name, Range.parse("X5:Y6"))))
+    type_over("input")
+    yield
+    visible_apply_button().emit("clicked")
+    yield from frames(2)
+    check(
+        sheet.edit_ranges[0].ranges == (Range.parse("X5:Y6"),)
+        and (row.get_title(), row.get_text()) == ("Input", "X5:Y6"),
+        "a defined name is accepted and shown",
+    )
+    yield from shot(dialog, "24d-editable-ranges-named")
     dialog.force_close()
     yield
     sheet.protection = SheetProtection()  # Excel's: everything locked
     secret = EditRange("Secret", (Range.parse("Z9"),), Password.make("pw"))
     win.document.execute(SetEditRanges(sheet, [*sheet.edit_ranges, secret]))
+    dialog = ProtectDialog(win, sheet)
+    dialog.present(win)
+    dialog.active_row.get_next_sibling().emit("activate")
+    yield from frames(20)
+    rows = [dialog.edit_ranges_group.get_row(i) for i in range(2)]
+    check_eq(
+        [(r.has_password, r.get_title()) for r in rows],
+        [(False, "Input"), (True, "Secret")],
+        "password ranges have a lock icon, titles from Excel are kept",
+    )
+    yield from shot(dialog, "24d-editable-ranges-password")
+    dialog.force_close()
+    yield
     win.document.execute(sheet_ops.set_cell_protection(sheet, Range.parse("X5:Z9"), locked=True))
     check(
         protection_checks.is_locked(sheet, 4, 23) and protection_checks.is_locked(sheet, 8, 25),

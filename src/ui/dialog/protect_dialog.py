@@ -12,6 +12,7 @@ from ...core.base.address import Range
 from ...core.editing.commands import SetEditRanges, SetSheetProtection, Transaction
 from ...core.editing.sheet_ops import own_protection
 from ...core.features import protection_checks
+from ...core.model import names
 from ...core.model.protection import DEFAULT_ALLOWED, ActionProtection, EditRange, SheetProtection
 from ..util.lifetime import connect_weak, weak_callback
 from ..util.list_entry import ListEntry, show_entries
@@ -63,29 +64,50 @@ class ProtectDialog(Adw.Dialog):
         self.props.focus_widget = self.active_row
 
     def _fill_edit_ranges(self) -> None:
-        entries = []
-        for index, edit in enumerate(self.sheet.edit_ranges):
-            cells = ", ".join(rng.to_a1() for rng in edit.ranges)
-            if edit.password is not None:
-                cells = _("{cells} · asks before the first change").format(cells=cells)
-            entries.append(ListEntry(edit.name, cells, index))
+        entries = [
+            ListEntry(*self._name_and_cells(edit), index)
+            for index, edit in enumerate(self.sheet.edit_ranges)
+        ]
         show_entries(self.edit_range_entries, entries)
 
+    def _name_and_cells(self, edit: EditRange) -> tuple[str, str]:
+        name = protection_checks.edit_range_name(self.window.workbook, self.sheet, edit)
+        return name or "", names.ranges_text(edit.ranges)
+
     def _create_row(self, item: ListEntry) -> EditableRangeRow:
-        row = EditableRangeRow(item=item)
+        edit = self.sheet.edit_ranges[item.value]
+        row = EditableRangeRow(
+            self.window.workbook, self.sheet, item=item, has_password=edit.password is not None
+        )
+        connect_weak(row, "apply", self._on_apply_range)
         connect_weak(row, "remove", self._on_remove_range)
         return row
 
     @Gtk.Template.Callback()
     def on_add_range(self, *_args):
+        """Add the selection, ready to edit."""
         grid = self.window.grid()
         if grid is None:
             return
         edit = EditRange(
-            protection_checks.next_edit_range_name(self.sheet), (grid.selection.range,)
+            protection_checks.next_edit_range_name(self.sheet), tuple(grid.selection.ranges)
         )
         self._execute(SetEditRanges(self.sheet, [*self.sheet.edit_ranges, edit]))
         self._fill_edit_ranges()
+        row = self.edit_ranges_group.get_row(len(self.sheet.edit_ranges) - 1)
+        row.grab_focus()
+        row.select_region(0, -1)
+
+    def _on_apply_range(self, row: EditableRangeRow) -> None:
+        """Empty text restores the range."""
+        edits, index = list(self.sheet.edit_ranges), row.item.value
+        ranges = row.typed_ranges() if row.get_text().strip() else edits[index].ranges
+        if ranges is None:
+            return
+        if ranges != edits[index].ranges:
+            edits[index] = replace(edits[index], ranges=ranges)
+            self._execute(SetEditRanges(self.sheet, edits))
+        row.show_range(*self._name_and_cells(edits[index]))
 
     def _on_remove_range(self, row: EditableRangeRow) -> None:
         index = row.item.value
