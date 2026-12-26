@@ -35,9 +35,19 @@ from openpyxl.formatting.rule import (
     IconSetRule,
     Rule,
 )
+from openpyxl.packaging.relationship import Relationship
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.styles.differential import DifferentialStyle
 from openpyxl.workbook.defined_name import DefinedName
+from openpyxl.workbook.external_link.external import (
+    ExternalBook,
+    ExternalCell,
+    ExternalLink,
+    ExternalRow,
+    ExternalSheetData,
+    ExternalSheetDataSet,
+    ExternalSheetNames,
+)
 from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.worksheet.formula import ArrayFormula
 from openpyxl.worksheet.hyperlink import Hyperlink
@@ -462,6 +472,32 @@ def budget():
     book.save(HERE / "budget.xlsx")
 
 
+# ----------------------------------------------------------- network link
+
+
+def network_link():
+    """Link to a workbook on a server: on Windows, updating links asks before connecting."""
+    book = new_book()
+    ws = book.active
+    ws.title = "Order"
+    header(ws, 1, "Item", "Price")
+    ws.append(["Coffee", "=[1]Prices!B2"])
+    row = ExternalRow(r=2, cell=[ExternalCell(r="B2", v="4.5")])
+    link = ExternalLink(
+        externalBook=ExternalBook(
+            sheetNames=ExternalSheetNames(sheetName=["Prices"]),
+            sheetDataSet=ExternalSheetDataSet(sheetData=[ExternalSheetData(sheetId=0, row=[row])]),
+        )
+    )
+    link.file_link = Relationship(
+        type="externalLinkPath",
+        Target=r"file:///\\fileserver.example\share\Prices.xlsx",
+        TargetMode="External",
+    )
+    book._external_links.append(link)
+    book.save(HERE / "network-link.xlsx")
+
+
 # ------------------------------------------------------------ pivot tables
 
 PIVOT_REGIONS = ("North", "South", "East", "West")
@@ -720,6 +756,7 @@ def outputs() -> dict:
         validation: ["validation.xlsx"],
         notes: ["notes.xlsx"],
         budget: ["budget.xlsx"],
+        network_link: ["network-link.xlsx"],
         pivots: ["pivots.xlsx"],
         pictures: ["pictures.xlsx"],
         csv_files: list(CSV_FILES),

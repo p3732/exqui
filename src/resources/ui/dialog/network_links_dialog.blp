@@ -6,9 +6,7 @@ using Gio 2.0;
 // linked workbooks on servers not contacted yet
 template $ExquiNetworkLinksDialog: Adw.AlertDialog {
   heading: _("Connect to Network Locations?");
-  body: _(
-    "These linked workbooks are on servers that may receive your sign-in data. Only connect if you trust them."
-  );
+  body: _("These linked workbooks are on servers that may receive your sign-in data. Only connect if you trust them.");
   default-response: "skip";
   close-response: "skip";
 
