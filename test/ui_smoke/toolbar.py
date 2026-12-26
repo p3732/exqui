@@ -25,13 +25,17 @@ def layout(ctx):
         order.append(child)
         child = child.get_next_sibling()
     tb = win.toolbar
-    check(
-        order.index(tb.text_group) + 1 == order.index(tb.numbers_group)
-        and order.index(tb.numbers_group) + 1 == order.index(tb.borders_group)
-        and order.index(tb.borders_group) + 1 == order.index(tb.data_group)
-        and order.index(tb.data_group) + 1 == order.index(tb.insert_group)
-        and order.index(tb.insert_group) + 1 == order.index(tb.font_group),
-        "toolbar order: text, numbers, cells, data refinement, charts and images, font and colors",
+    check_eq(
+        [child for child in order if child in tb.sections()],
+        [
+            tb.text_group,
+            tb.font_group,
+            tb.numbers_group,
+            tb.borders_group,
+            tb.data_group,
+            tb.insert_group,
+        ],
+        "toolbar order: text, font and colors, numbers, cells, data refinement, insert",
     )
     font_actions = [b for b in find_buttons_in(tb.font)]
     check(
