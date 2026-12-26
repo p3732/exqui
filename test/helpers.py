@@ -12,10 +12,14 @@ from exqui.core.fileio import csv_io, native, xlsx_io
 from exqui.core.model.names import target_for_range
 from exqui.core.model.sheet import DEFAULT_STYLE
 from exqui.core.model.workbook import Workbook
+from exqui_examples import outputs
 
 TESTS = pathlib.Path(__file__).resolve().parent
 SRC = TESTS.parent / "src"
 EXAMPLES = TESTS / "examples"  # written by examples/generate.py
+XLSX_EXAMPLES = sorted(
+    name for names in outputs().values() for name in names if name.endswith(".xlsx")
+)
 
 
 def put(doc: Document, sheet, cells: dict[str, str]):
