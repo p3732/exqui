@@ -377,6 +377,14 @@ def collapsed_at_start(ctx):
         ["font", "insert"],
         "font section collapsed by default",
     )
+    size = win.toolbar.font_group.overview.get_first_child().get_next_sibling()
+    win.set_default_size(360, 294)  # overflowing: sections get their minimum width
+    yield
+    yield
+    check(
+        size.get_mapped() and not size.get_layout().is_ellipsized(),
+        "collapsed font size not cut off in an overflowing toolbar",
+    )
     group = win.toolbar.insert_group
     group.summary.popup()
     yield

@@ -3,7 +3,7 @@
 
 """Collapsible toolbar section."""
 
-from gi.repository import GObject, Gtk, Pango
+from gi.repository import GObject, Gtk
 
 from ..widgets.color_blob import ColorBlob
 
@@ -89,6 +89,4 @@ class ToolbarSection(Gtk.Box):
                 blob.set_colors(*value)
                 box.append(blob)
             else:
-                box.append(
-                    Gtk.Label(label=value, ellipsize=Pango.EllipsizeMode.END, max_width_chars=16)
-                )
+                box.append(Gtk.Label(label=value))
