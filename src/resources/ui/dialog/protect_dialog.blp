@@ -145,7 +145,7 @@ template $ExquiProtectDialog: Adw.Dialog {
         Adw.HeaderBar {}
 
         content: Adw.PreferencesPage {
-          // one $ExquiEditRangeRow per entry of edit_range_entries (bound in Python)
+          // an $ExquiEditableRangeRow per edit_range_entries item
           Adw.PreferencesGroup edit_ranges_group {
             visible: bind edit_range_entries.n-items as <bool>;
             description: _("Locked cells in these ranges can still be changed");
