@@ -3,7 +3,7 @@
 using Gtk 4.0;
 using Adw 1;
 // protect dialog: an editable range (title), its cells and whether it asks first (subtitle)
-template $ExquiEditRangeRow: Adw.ActionRow {
+template $ExquiEditableRangeRow: Adw.ActionRow {
   title: bind template.item as <$ExquiListEntry>.title;
   subtitle: bind template.item as <$ExquiListEntry>.subtitle;
   use-markup: false; // range names

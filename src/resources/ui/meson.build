@@ -25,7 +25,7 @@ ui_blueprint_groups = {
         'csv_save_dialog',
         'custom_format_dialog',
         'defined_name_row',
-        'edit_range_row',
+        'editable_range_row',
         'external_links_dialog',
         'file_changed_dialog',
         'format_rule_row',

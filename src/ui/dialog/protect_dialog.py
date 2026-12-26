@@ -6,7 +6,7 @@
 from collections.abc import Sequence
 from dataclasses import replace
 
-from gi.repository import Adw, Gio, GObject, Gtk
+from gi.repository import Adw, Gio, Gtk
 
 from ...core.base.address import Range
 from ...core.editing.commands import SetEditRanges, SetSheetProtection, Transaction
@@ -15,22 +15,9 @@ from ...core.features import protection_checks
 from ...core.model.protection import DEFAULT_ALLOWED, ActionProtection, EditRange, SheetProtection
 from ..util.lifetime import connect_weak, weak_callback
 from ..util.list_entry import ListEntry, show_entries
+from .editable_range_row import EditableRangeRow
 
 SWITCHES = tuple(ActionProtection)  # in switch order
-
-
-@Gtk.Template(resource_path="/io/github/p3732/exqui/ui/edit_range_row.ui")
-class EditRangeRow(Adw.ActionRow):
-    """An editable range; its item's value is the range's index. Emits "remove"."""
-
-    __gtype_name__ = "ExquiEditRangeRow"
-    __gsignals__ = {"remove": (GObject.SignalFlags.RUN_FIRST, None, ())}
-
-    item = GObject.Property(type=ListEntry)  # shown via Blueprint bindings
-
-    @Gtk.Template.Callback()
-    def on_remove(self, _button):
-        self.emit("remove")
 
 
 @Gtk.Template(resource_path="/io/github/p3732/exqui/ui/protect_dialog.ui")
@@ -84,8 +71,8 @@ class ProtectDialog(Adw.Dialog):
             entries.append(ListEntry(edit.name, cells, index))
         show_entries(self.edit_range_entries, entries)
 
-    def _create_row(self, item: ListEntry) -> EditRangeRow:
-        row = EditRangeRow(item=item)
+    def _create_row(self, item: ListEntry) -> EditableRangeRow:
+        row = EditableRangeRow(item=item)
         connect_weak(row, "remove", self._on_remove_range)
         return row
 
@@ -100,7 +87,7 @@ class ProtectDialog(Adw.Dialog):
         self._execute(SetEditRanges(self.sheet, [*self.sheet.edit_ranges, edit]))
         self._fill_edit_ranges()
 
-    def _on_remove_range(self, row: EditRangeRow) -> None:
+    def _on_remove_range(self, row: EditableRangeRow) -> None:
         index = row.item.value
         kept = [e for i, e in enumerate(self.sheet.edit_ranges) if i != index]
         self._execute(SetEditRanges(self.sheet, kept))

@@ -40,7 +40,7 @@ src/resources/ui/dialog/crop_dialog.blp
 src/resources/ui/dialog/csv_save_dialog.blp
 src/resources/ui/dialog/custom_format_dialog.blp
 src/resources/ui/dialog/defined_name_row.blp
-src/resources/ui/dialog/edit_range_row.blp
+src/resources/ui/dialog/editable_range_row.blp
 src/resources/ui/dialog/external_links_dialog.blp
 src/resources/ui/dialog/file_changed_dialog.blp
 src/resources/ui/dialog/format_rule_row.blp

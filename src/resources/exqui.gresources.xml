@@ -16,7 +16,7 @@
     <file>ui/csv_save_dialog.ui</file>
     <file>ui/custom_format_dialog.ui</file>
     <file>ui/defined_name_row.ui</file>
-    <file>ui/edit_range_row.ui</file>
+    <file>ui/editable_range_row.ui</file>
     <file>ui/external_links_dialog.ui</file>
     <file>ui/file_changed_dialog.ui</file>
     <file>ui/filter_popover.ui</file>

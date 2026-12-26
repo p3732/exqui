@@ -2131,7 +2131,7 @@ msgstr "Bearbeiten"
 msgid "Delete"
 msgstr "Löschen"
 
-#: src/resources/ui/dialog/edit_range_row.blp
+#: src/resources/ui/dialog/editable_range_row.blp
 msgid "Remove"
 msgstr "Entfernen"
 
