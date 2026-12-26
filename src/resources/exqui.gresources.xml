@@ -11,6 +11,7 @@
     <file>ui/chart_sheet_view.ui</file>
     <file>ui/chart_slice_row.ui</file>
     <file>ui/conditional_dialog.ui</file>
+    <file>ui/confirm_unprotect_dialog.ui</file>
     <file>ui/crop_dialog.ui</file>
     <file>ui/csv_save_dialog.ui</file>
     <file>ui/custom_format_dialog.ui</file>

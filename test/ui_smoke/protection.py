@@ -36,7 +36,11 @@ def cells_sheet_workbook(ctx):
         Password,
         SheetProtection,
     )
-    from exqui.ui.dialog.protect_dialog import ProtectDialog, UnprotectDialog
+    from exqui.ui.dialog.protect_dialog import (
+        ConfirmUnprotectDialog,
+        ProtectDialog,
+        UnprotectDialog,
+    )
 
     grid = win.grid()
     sheet = grid.sheet
@@ -157,7 +161,7 @@ def cells_sheet_workbook(ctx):
         and win._pages[sheet].get_icon() is None,
         "nothing left to protect: protection removed",
     )
-    # locked cells keep the protection switch on
+    # locked cells: unprotecting asks first and keeps the lock flags
     for rng in ("Y1", "Y3:Z4", "AB1", "AD1"):
         grid.select_range(Range.parse(rng))
         win.activate_action("win.lock-cells", None)
@@ -167,16 +171,48 @@ def cells_sheet_workbook(ctx):
     check(
         isinstance(dialog, ProtectDialog)
         and dialog.active_row.get_active()
-        and not dialog.active_row.get_sensitive()
-        and dialog.active_row.get_subtitle().endswith("Y1, AB1, AD1, …"),
-        f"locked cells: protection stays on ({dialog.active_row.get_subtitle() if dialog else None})",
+        and dialog.active_row.get_sensitive(),
+        "locked cells: protection can be switched off",
     )
-    if dialog is not None:
+    if isinstance(dialog, ProtectDialog):
+        dialog.active_row.set_active(False)
         yield from frames(20)
-        yield from shot(dialog, "24d-protect-locked")
+        confirm = win.get_visible_dialog()
+        check(
+            isinstance(confirm, ConfirmUnprotectDialog)
+            and "Y1, AB1, AD1, …" in confirm.get_body()
+            and sheet.protection is not None,
+            "locked cells: unprotecting asks first",
+        )
+        yield from shot(win, "24d-confirm-unprotect")
+        confirm.emit("response", "cancel")
+        confirm.force_close()
+        yield
+        check(
+            sheet.protection is not None and dialog.active_row.get_active(),
+            "canceled: protection and switch stay on",
+        )
+        dialog.active_row.set_active(False)
+        yield
+        confirm = win.get_visible_dialog()
+        confirm.emit("response", "unprotect")
+        confirm.force_close()
+        yield
+        check(
+            sheet.protection is None
+            and not dialog.active_row.get_active()
+            and not protection_checks.is_locked(sheet, 0, 24),
+            "confirmed: sheet unprotected, locked cells can be changed",
+        )
+        dialog.active_row.set_active(True)
+        check(
+            protection_checks.is_locked(sheet, 0, 24)
+            and not protection_checks.is_locked(sheet, 0, 0),
+            "protected again: the same cells are locked",
+        )
         dialog.close()
     yield
-    undo(win, 4)
+    undo(win, 6)
     check(
         sheet.protection is None and not protection_checks.locked_ranges(sheet),
         "locks undone",

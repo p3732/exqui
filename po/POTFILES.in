@@ -35,6 +35,7 @@ src/resources/ui/dialog/chart_dialog.blp
 src/resources/ui/dialog/chart_series_row.blp
 src/resources/ui/dialog/chart_slice_row.blp
 src/resources/ui/dialog/conditional_dialog.blp
+src/resources/ui/dialog/confirm_unprotect_dialog.blp
 src/resources/ui/dialog/crop_dialog.blp
 src/resources/ui/dialog/csv_save_dialog.blp
 src/resources/ui/dialog/custom_format_dialog.blp
