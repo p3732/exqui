@@ -10,11 +10,10 @@ from exqui.core.features import external
 from exqui.core.fileio import csv_io, native, xlsx_io
 from exqui.core.model.hyperlink import Hyperlink
 from exqui.core.text.localization import NumberLocale
-from helpers import EXAMPLES, open_csv, open_native, open_xlsx
+from helpers import EXAMPLES, XLSX_EXAMPLES, open_csv, open_native, open_xlsx
 
-FILES = sorted(p.name for p in EXAMPLES.glob("*.xlsx"))
 # xlsx and ods get external links as values
-EXPORTABLE = [name for name in FILES if name != "network-link.xlsx"]
+EXPORTABLE = [name for name in XLSX_EXAMPLES if name != "network-link.xlsx"]
 
 
 def load(name):
@@ -26,7 +25,7 @@ def value(wb, sheet, cell):
 
 
 def test_all_examples_present():
-    assert FILES == [
+    assert XLSX_EXAMPLES == [
         "basics.xlsx",
         "budget.xlsx",
         "conditional.xlsx",

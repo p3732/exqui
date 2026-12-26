@@ -18,7 +18,7 @@ from exqui.core.fileio.ods import formula, numbers, reader, writer
 from exqui.core.fileio.ods.common import MIMETYPE, NS, XMLNS, q
 from exqui.core.model.hyperlink import Hyperlink
 from exqui.core.model.sheet import DEFAULT_STYLE
-from helpers import EXAMPLES, make, raw, ref_target, val
+from helpers import EXAMPLES, XLSX_EXAMPLES, make, raw, ref_target, val
 
 # ------------------------------------------------------------------ LibreOffice-style files
 
@@ -281,7 +281,7 @@ def _merged_literals(code: str) -> str:
 @pytest.mark.parametrize(
     "name",
     # external links are written as values
-    sorted(p.name for p in EXAMPLES.glob("*.xlsx") if p.name != "network-link.xlsx"),
+    [name for name in XLSX_EXAMPLES if name != "network-link.xlsx"],
 )
 def test_examples_roundtrip(name):
     wb, xlsx_report = xlsx_io.load(str(EXAMPLES / name))

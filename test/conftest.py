@@ -28,5 +28,6 @@ def pytest_configure(config):
         "exqui_examples", pathlib.Path(__file__).resolve().parent / "examples" / "generate.py"
     )
     examples = importlib.util.module_from_spec(spec)
+    sys.modules["exqui_examples"] = examples
     spec.loader.exec_module(examples)
     examples.generate(missing_only=True)
