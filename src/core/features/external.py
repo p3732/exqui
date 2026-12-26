@@ -8,6 +8,7 @@ plus cached values of referenced cells (saved with the workbook, so they show
 when the file is missing).
 """
 
+import ntpath
 import os
 
 from ..base.address import Range
@@ -53,11 +54,39 @@ def unread(wb) -> list[str]:
     return [key for key in referenced(wb) if key not in wb.external]
 
 
+def is_absolute(path: str) -> bool:
+    return os.path.isabs(path) or ntpath.isabs(path)
+
+
 def resolve(path: str, base_dir: str | None) -> str:
     """Link path resolved against base_dir."""
-    if os.path.isabs(path) or base_dir is None:
+    if is_absolute(path) or base_dir is None:
         return path
     return os.path.normpath(os.path.join(base_dir, path))
+
+
+def network_server(path: str) -> str | None:
+    """Server a Windows network path (\\\\server\\share\\…) leads to, None for others. Only
+    looks at the path: any file access would already contact the server."""
+    return windows_server(path) if os.name == "nt" else None
+
+
+def windows_server(path: str) -> str | None:
+    """network_server by Windows' rules; unknown device paths count as servers."""
+    path = path.replace("/", "\\")
+    if path.startswith("\\??\\"):
+        path = "\\\\?" + path[3:]
+    if not path.startswith("\\\\"):
+        return None
+    parts = [part for part in path.split("\\") if part]
+    if parts and parts[0] in ("?", "."):  # \\?\C:\…, \\?\UNC\server\share\…
+        parts = parts[1:]
+        drive = parts and len(parts[0]) == 2 and parts[0][0].isalpha() and parts[0][1] == ":"
+        if drive and ".." not in parts:  # \\.\C:\..\UNC\server\… leaves the drive
+            return None
+        if parts and parts[0].casefold() == "unc":
+            parts = parts[1:]
+    return parts[0].casefold() if parts else ""
 
 
 def relative(path: str, base_dir: str | None) -> str:

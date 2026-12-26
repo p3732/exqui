@@ -127,6 +127,62 @@ def external_links(ctx):
     check(not win.links_changed_banner.get_revealed(), "no links left: banner hidden")
 
 
+def network_links(ctx):
+    """Linked workbooks on other servers aren't touched before the user agrees."""
+    win, grid, sheet, outdir = ctx.win, ctx.grid, ctx.sheet, ctx.outdir
+    from exqui.core.editing.document import Document
+    from exqui.core.features import external
+    from exqui.core.fileio import native as native_io
+    from exqui.ui.dialog.external_links_dialog import NetworkLinksDialog
+
+    for name in ("netlocal.exqui", "netremote.exqui"):
+        linked = Document().workbook
+        linked.set_cell(linked.sheets[0], 0, 0, "42")
+        native_io.save(linked, os.path.join(outdir, name))
+    win._link_base = outdir
+    network_server = external.network_server
+    # stands in for a Windows network path
+    external.network_server = lambda path: "server" if "netremote" in path else None
+    try:
+        grid.selection.set(0, 28)
+        type_text(grid, "=[netlocal.exqui]Sheet1!A1")
+        type_text(grid, "=[netremote.exqui]Sheet1!A1")
+        check_eq(list(win._link_monitors), ["netlocal.exqui"], "only the local link is watched")
+        check(not any("netremote" in p for p in win._link_etags), "the server isn't contacted")
+
+        win.activate_action("win.update-links", None)
+        yield
+        dialog = win.get_visible_dialog()
+        check(isinstance(dialog, NetworkLinksDialog), "Update Links asks before contacting it")
+        check_eq(dialog.files_list.get_first_child().get_title(), "netremote.exqui", "it is listed")
+        check(dialog.files_list.get_row_at_index(1) is None, "local links aren't listed")
+        yield from shot(dialog, "27c-network-links-dialog")
+        dialog.close()  # skips
+        yield from until(lambda: sheet.value(0, 28) == 42, 20)
+        check(
+            sheet.value(0, 28) == 42 and str(sheet.value(1, 28)) == "#REF!",
+            "Skip reads the local link only",
+        )
+        check(win.links_changed_banner.get_revealed(), "skipped links keep the banner")
+        check("netremote.exqui" not in win._link_monitors, "skipped links aren't watched")
+
+        win.activate_action("win.update-links", None)
+        yield
+        dialog = win.get_visible_dialog()
+        dialog.emit("response", "connect")
+        dialog.force_close()
+        yield from until(lambda: sheet.value(1, 28) == 42, 20)
+        check_eq(sheet.value(1, 28), 42, "Connect reads it")
+        check("netremote.exqui" in win._link_monitors, "and watches it")
+        check(not win.links_changed_banner.get_revealed(), "all read: banner hidden")
+        win.activate_action("win.update-links", None)
+        yield
+        check(win.get_visible_dialog() is None, "the server is asked about once")
+        yield from until(lambda: False, 5)
+    finally:
+        external.network_server = network_server
+
+
 def named_ranges(ctx):
     """Name box, sheet scope, Names dialog, constants, relative names, renames."""
     win, wb = ctx.win, ctx.wb

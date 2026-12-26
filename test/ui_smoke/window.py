@@ -302,7 +302,7 @@ def other_dialogs_freed(ctx):
         RenameDialog,
         SaveChangesDialog,
     )
-    from exqui.ui.dialog.external_links_dialog import ExternalLinksDialog
+    from exqui.ui.dialog.external_links_dialog import ExternalLinksDialog, NetworkLinksDialog
     from exqui.ui.dialog.link_dialog import LinkDialog
     from exqui.ui.dialog.picture_border_dialog import PictureBorderDialog
     from exqui.ui.dialog.protect_dialog import ProtectDialog, UnprotectDialog
@@ -337,6 +337,7 @@ def other_dialogs_freed(ctx):
         lambda: AltTextDialog(""),
         lambda: ImportReportDialog("a.xlsx", SimpleNamespace(skipped=Counter({"Macros": 1}))),
         lambda: ExternalLinksDialog([("b.xlsx", "/nowhere/b.xlsx")]),
+        lambda: NetworkLinksDialog([("b.xlsx", r"\\server\share\b.xlsx")]),
         lambda: RenameDialog("Sheet1"),
         lambda: SaveChangesDialog(),
         lambda: CsvSaveDialog("a.csv", ["Formatting"]),

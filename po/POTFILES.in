@@ -47,6 +47,7 @@ src/resources/ui/dialog/import_report_dialog.blp
 src/resources/ui/dialog/link_dialog.blp
 src/resources/ui/dialog/linked_file_row.blp
 src/resources/ui/dialog/names_dialog.blp
+src/resources/ui/dialog/network_links_dialog.blp
 src/resources/ui/dialog/note_dialog.blp
 src/resources/ui/dialog/picture_border_dialog.blp
 src/resources/ui/dialog/pivot_dialog.blp
