@@ -13,125 +13,182 @@ template $ExquiProtectDialog: Adw.Dialog {
   width-request: 320;
   height-request: 260;
 
-  child: Adw.ToolbarView {
-    [top]
-    Adw.HeaderBar {}
+  child: Adw.NavigationView {
+    Adw.NavigationPage {
+      tag: "main";
+      title: _("Sheet Protection");
 
-    content: Adw.PreferencesPage {
-      Adw.PreferencesGroup {
-        Adw.SwitchRow active_row {
-          title: _("_Active");
-          subtitle: _("Locked cells cannot be changed");
-          use-underline: true;
-          notify::active => $on_active_changed();
-        }
-      }
+      child: Adw.ToolbarView {
+        [top]
+        Adw.HeaderBar {}
 
-      Adw.PreferencesGroup permissions_group {
-        title: _("Allow Everyone To");
-        description: _("Cells are locked with Protect Cells in the toolbar");
+        content: Adw.PreferencesPage {
+          Adw.PreferencesGroup {
+            Adw.SwitchRow active_row {
+              title: _("_Active");
+              subtitle: _("Locked cells cannot be changed");
+              use-underline: true;
+              notify::active => $on_active_changed();
+            }
 
-        Adw.SwitchRow select_locked_cells {
-          title: _("Select Locked Cells");
-          notify::active => $on_permission_changed();
-        }
+            Adw.ActionRow {
+              title: _("Editable Ranges");
+              activatable: true;
+              action-name: "navigation.push";
+              action-target: "'edit-ranges'";
 
-        Adw.SwitchRow select_unlocked_cells {
-          title: _("Select Unlocked Cells");
-          notify::active => $on_select_unlocked_changed();
-          notify::active => $on_permission_changed();
-        }
+              [suffix]
+              Image {
+                icon-name: "go-next-symbolic";
+                accessible-role: presentation;
+              }
+            }
+          }
 
-        Adw.SwitchRow format_cells {
-          title: _("Format Cells");
-          notify::active => $on_permission_changed();
-        }
+          Adw.PreferencesGroup permissions_group {
+            title: _("Allow Everyone To");
+            description: _("Cells are locked with Protect Cells in the toolbar");
 
-        Adw.SwitchRow format_columns {
-          title: _("Format Columns");
-          subtitle: _("Width, hide and show");
-          notify::active => $on_permission_changed();
-        }
+            Adw.SwitchRow select_locked_cells {
+              title: _("Select Locked Cells");
+              notify::active => $on_permission_changed();
+            }
 
-        Adw.SwitchRow format_rows {
-          title: _("Format Rows");
-          subtitle: _("Height, hide and show");
-          notify::active => $on_permission_changed();
-        }
+            Adw.SwitchRow select_unlocked_cells {
+              title: _("Select Unlocked Cells");
+              notify::active => $on_select_unlocked_changed();
+              notify::active => $on_permission_changed();
+            }
 
-        Adw.SwitchRow insert_columns {
-          title: _("Insert Columns");
-          notify::active => $on_permission_changed();
-        }
+            Adw.SwitchRow format_cells {
+              title: _("Format Cells");
+              notify::active => $on_permission_changed();
+            }
 
-        Adw.SwitchRow insert_rows {
-          title: _("Insert Rows");
-          notify::active => $on_permission_changed();
-        }
+            Adw.SwitchRow format_columns {
+              title: _("Format Columns");
+              subtitle: _("Width, hide and show");
+              notify::active => $on_permission_changed();
+            }
 
-        Adw.SwitchRow insert_hyperlinks {
-          title: _("Insert Links");
-          notify::active => $on_permission_changed();
-        }
+            Adw.SwitchRow format_rows {
+              title: _("Format Rows");
+              subtitle: _("Height, hide and show");
+              notify::active => $on_permission_changed();
+            }
 
-        Adw.SwitchRow delete_columns {
-          title: _("Delete Columns");
-          subtitle: _("Only without locked cells");
-          notify::active => $on_permission_changed();
-        }
+            Adw.SwitchRow insert_columns {
+              title: _("Insert Columns");
+              notify::active => $on_permission_changed();
+            }
 
-        Adw.SwitchRow delete_rows {
-          title: _("Delete Rows");
-          subtitle: _("Only without locked cells");
-          notify::active => $on_permission_changed();
-        }
+            Adw.SwitchRow insert_rows {
+              title: _("Insert Rows");
+              notify::active => $on_permission_changed();
+            }
 
-        Adw.SwitchRow sort {
-          title: _("Sort");
-          subtitle: _("Only without locked cells");
-          notify::active => $on_permission_changed();
-        }
+            Adw.SwitchRow insert_hyperlinks {
+              title: _("Insert Links");
+              notify::active => $on_permission_changed();
+            }
 
-        Adw.SwitchRow autofilter {
-          title: _("Use Filters");
-          subtitle: _("Filter buttons that already exist");
-          notify::active => $on_permission_changed();
-        }
+            Adw.SwitchRow delete_columns {
+              title: _("Delete Columns");
+              subtitle: _("Only without locked cells");
+              notify::active => $on_permission_changed();
+            }
 
-        Adw.SwitchRow objects {
-          title: _("Edit Notes");
-          notify::active => $on_permission_changed();
-        }
+            Adw.SwitchRow delete_rows {
+              title: _("Delete Rows");
+              subtitle: _("Only without locked cells");
+              notify::active => $on_permission_changed();
+            }
 
-        Adw.SwitchRow scenarios {
-          title: _("Edit Scenarios");
-          notify::active => $on_permission_changed();
-        }
+            Adw.SwitchRow sort {
+              title: _("Sort");
+              subtitle: _("Only without locked cells");
+              notify::active => $on_permission_changed();
+            }
 
-        Adw.SwitchRow pivot_tables {
-          title: _("Use Pivot Tables");
-          subtitle: _("Create, change and delete them");
-          notify::active => $on_permission_changed();
-        }
-      }
+            Adw.SwitchRow autofilter {
+              title: _("Use Filters");
+              subtitle: _("Filter buttons that already exist");
+              notify::active => $on_permission_changed();
+            }
 
-      // one $ExquiEditRangeRow per entry of edit_range_entries (bound in Python)
-      Adw.PreferencesGroup edit_ranges_group {
-        title: _("Editable Ranges");
-        description: _("Locked cells in these ranges can still be changed");
+            Adw.SwitchRow objects {
+              title: _("Edit Notes");
+              notify::active => $on_permission_changed();
+            }
 
-        header-suffix: Button add_range_button {
-          icon-name: "list-add-symbolic";
-          tooltip-text: _("Add Selection");
-          valign: center;
-          clicked => $on_add_range();
+            Adw.SwitchRow scenarios {
+              title: _("Edit Scenarios");
+              notify::active => $on_permission_changed();
+            }
 
-          styles [
-            "flat",
-          ]
+            Adw.SwitchRow pivot_tables {
+              title: _("Use Pivot Tables");
+              subtitle: _("Create, change and delete them");
+              notify::active => $on_permission_changed();
+            }
+          }
         };
-      }
-    };
+      };
+    }
+
+    Adw.NavigationPage {
+      tag: "edit-ranges";
+      title: _("Editable Ranges");
+
+      child: Adw.ToolbarView {
+        [top]
+        Adw.HeaderBar {}
+
+        content: Adw.PreferencesPage {
+          // one $ExquiEditRangeRow per entry of edit_range_entries (bound in Python)
+          Adw.PreferencesGroup edit_ranges_group {
+            visible: bind edit_range_entries.n-items as <bool>;
+            description: _("Locked cells in these ranges can still be changed");
+
+            header-suffix: Button add_range_button {
+              icon-name: "list-add-symbolic";
+              tooltip-text: _("Add Range");
+              valign: center;
+              clicked => $on_add_range();
+
+              styles [
+                "flat",
+              ]
+            };
+          }
+
+          // placeholder without ranges
+          Adw.PreferencesGroup {
+            visible: bind edit_ranges_group.visible inverted;
+
+            Adw.StatusPage {
+              icon-name: "document-edit-symbolic";
+              title: _("No Editable Ranges");
+
+              styles [
+                "compact",
+              ]
+
+              child: Button {
+                label: _("_Add Range");
+                use-underline: true;
+                halign: center;
+                clicked => $on_add_range();
+
+                styles [
+                  "pill",
+                ]
+              };
+            }
+          }
+        };
+      };
+    }
   };
 }
 
