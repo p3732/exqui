@@ -8,6 +8,34 @@ template $ExquiToolbar: Box {
     "exqui-toolbar",
   ]
 
+  // always shown, not scrolled with the sections
+  Box {
+    styles [
+      "linked",
+    ]
+
+    Button {
+      focus-on-click: false;
+      icon-name: "edit-undo-symbolic";
+      tooltip-text: _("Undo (Ctrl+Z)");
+      action-name: "win.undo";
+    }
+
+    Button {
+      focus-on-click: false;
+      icon-name: "edit-redo-symbolic";
+      tooltip-text: _("Redo (Ctrl+Shift+Z)");
+      action-name: "win.redo";
+    }
+  }
+
+  Button {
+    focus-on-click: false;
+    icon-name: "exqui-eraser-symbolic";
+    tooltip-text: _("Clear Style");
+    action-name: "win.clear-style";
+  }
+
   ScrolledWindow {
     hexpand: true;
     vscrollbar-policy: never;
@@ -15,35 +43,6 @@ template $ExquiToolbar: Box {
 
     child: Box {
       spacing: 3; // around the sections' separators
-      // always shown
-      Box {
-        styles [
-          "linked",
-        ]
-
-        Button {
-          focus-on-click: false;
-          icon-name: "edit-undo-symbolic";
-          tooltip-text: _("Undo (Ctrl+Z)");
-          action-name: "win.undo";
-        }
-
-        Button {
-          focus-on-click: false;
-          icon-name: "edit-redo-symbolic";
-          tooltip-text: _("Redo (Ctrl+Shift+Z)");
-          action-name: "win.redo";
-        }
-      }
-
-      // always shown, even with formatting sections hidden
-      Button {
-        margin-start: 3;
-        focus-on-click: false;
-        icon-name: "exqui-eraser-symbolic";
-        tooltip-text: _("Clear Style");
-        action-name: "win.clear-style";
-      }
 
       $ExquiToolbarSection edit_group {
         section: "edit";
