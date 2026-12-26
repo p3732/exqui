@@ -3,7 +3,7 @@
 
 """Formatting toolbar: undo/redo, clear style, collapsible sections."""
 
-from gi.repository import GObject, Gtk, Pango
+from gi.repository import Gdk, GObject, Gtk, Pango
 
 from ...core.model.sheet import Style
 from .alignment_section import AlignmentSection
@@ -86,6 +86,17 @@ class Toolbar(Gtk.Box):
         )
         self.insert_group.show_overview([], "exqui-chart-symbolic")
         self.font_group.show_overview(self.font.overview(), "")
+
+    @Gtk.Template.Callback()
+    def on_scroll(self, controller, _dx: float, dy: float) -> bool:
+        """Scroll the sections sideways with a mouse wheel."""
+        adjustment = controller.get_widget().get_hadjustment()
+        page = adjustment.get_page_size()
+        overflowing = adjustment.get_upper() - adjustment.get_lower() > page
+        if not overflowing or controller.get_unit() != Gdk.ScrollUnit.WHEEL:
+            return Gdk.EVENT_PROPAGATE
+        adjustment.set_value(adjustment.get_value() + dy * page ** (2 / 3))  # step as in GTK
+        return Gdk.EVENT_STOP
 
     @Gtk.Template.Callback()
     def on_font_family(self, *_args):
