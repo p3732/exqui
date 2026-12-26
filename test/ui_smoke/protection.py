@@ -25,9 +25,8 @@ from .util import (
 def cells_sheet_workbook(ctx):
     """Locked cells, Sheet Protection dialog, passwords, editable ranges, workbook structure."""
     win = ctx.win
-    name_box_width = win.formula_bar.name_box.measure(Gtk.Orientation.HORIZONTAL, -1)[
-        1
-    ]  # no lock yet
+    formula_entry = win.formula_bar.formula_entry
+    formula_width = formula_entry.get_width()  # no lock yet
     from exqui.core.features import protection_checks
     from exqui.core.model.protection import (
         DEFAULT_ALLOWED,
@@ -69,14 +68,13 @@ def cells_sheet_workbook(ctx):
         "lock toggle in the cells section of the toolbar",
     )
     check_eq(
-        win.formula_bar.name_box.get_icon_name(Gtk.EntryIconPosition.SECONDARY),
+        formula_entry.get_icon_name(Gtk.EntryIconPosition.PRIMARY),
         "exqui-lock-symbolic",
-        "lock indicator in the name box for a locked cell",
+        "lock icon in the formula entry for a locked cell",
     )
+    yield from frames(2)
     check_eq(
-        win.formula_bar.name_box.measure(Gtk.Orientation.HORIZONTAL, -1)[1],
-        name_box_width,
-        "name box keeps its width with the lock icon",
+        formula_entry.get_width(), formula_width, "formula entry keeps its width with the lock icon"
     )
     yield from shot(win, "24a-locked-cell")
     grid._rebuild_context_menu()

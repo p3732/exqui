@@ -57,6 +57,7 @@ class FormulaBar(Gtk.Box):
 
     # shown via Blueprint bindings
     editable = GObject.Property(type=bool, default=True)  # the formula entry
+    locked = GObject.Property(type=bool, default=False)  # lock icon in the formula entry
     format_sensitive = GObject.Property(type=bool, default=True)  # the cell type menu
     # search bar replaces the formula entry; cell type menu hides for room in narrow windows
     searching = GObject.Property(type=bool, default=False)
@@ -70,7 +71,6 @@ class FormulaBar(Gtk.Box):
         super().__init__(**kwargs)
         self._quiet = False  # formula text set from outside: no "formula-edited"
         self._search_timeout = SourceId()  # pending debounced "search-changed"
-        self.show_lock(False)
 
     def do_unroot(self):
         self._search_timeout.remove()  # no late "search-changed" from a closed window
@@ -102,16 +102,11 @@ class FormulaBar(Gtk.Box):
         """No cell (chart sheets): empty and read-only."""
         self.name_box.set_text("")
         self.set_formula_text("")
-        self.editable = False
+        self.editable = self.locked = False
 
-    def show_lock(self, locked: bool) -> None:
-        """Lock icon in the name box; an empty paintable keeps its width."""
-        icon = Gtk.EntryIconPosition.SECONDARY
-        if locked:
-            self.name_box.set_icon_from_icon_name(icon, "exqui-lock-symbolic")
-        else:
-            self.name_box.set_icon_from_paintable(icon, Gdk.Paintable.new_empty(16, 16))
-        self.name_box.set_icon_tooltip_text(icon, _("Locked") if locked else None)
+    @Gtk.Template.Callback()
+    def lock_icon(self, _bar, locked: bool) -> str | None:
+        return "exqui-lock-symbolic" if locked else None
 
     def set_formula_text(self, text: str) -> None:
         """Show `text` without reporting it as an edit."""

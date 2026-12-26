@@ -152,8 +152,8 @@ def formula_bar_locale(ctx):
         "text style section, no clipboard buttons in the toolbar",
     )
     check(
-        win.formula_bar.name_box.get_icon_name(Gtk.EntryIconPosition.SECONDARY) is None,
-        "no lock in the name box",
+        win.formula_bar.formula_entry.get_icon_name(Gtk.EntryIconPosition.PRIMARY) is None,
+        "no lock in the formula entry",
     )
     grid.select_range(Range.parse("D8"))
     grid.clear_contents()

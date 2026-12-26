@@ -83,7 +83,6 @@ src/resources/ui/toolbar/text_style_section.blp
 src/resources/ui/toolbar/toolbar.blp
 src/resources/ui/window.blp
 src/ui/controls/cell_type_button.py
-src/ui/controls/formula_bar.py
 src/ui/controls/sheet_switcher.py
 src/ui/dialog/chart_dialog.py
 src/ui/dialog/conditional_dialog.py

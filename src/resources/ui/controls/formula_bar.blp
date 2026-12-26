@@ -77,6 +77,9 @@ template $ExquiFormulaBar: Box {
           hexpand: true;
           width-chars: 3;
           tooltip-text: _("Cell Content");
+          primary-icon-name: bind $lock_icon(template.locked) as <string>;
+          primary-icon-tooltip-text: _("Locked");
+          primary-icon-activatable: false;
           activate => $on_formula_activate();
           changed => $on_formula_changed();
           // capture: before the entry's own Return handling
