@@ -18,6 +18,7 @@ from gi.repository import Adw, GLib, Gtk
 from .util import (
     check,
     check_eq,
+    find_buttons_in,
     frames,
     shot,
     undo,
@@ -520,6 +521,25 @@ def narrow_window(ctx):
         not win.formula_bar.number_format.get_always_show_arrow(),
         "narrow layout: cell type button without arrow",
     )
+    toolbar = win.toolbar
+    scroller = toolbar.edit_group.get_ancestor(Gtk.ScrolledWindow)
+    adjustment = scroller.get_hadjustment()
+    adjustment.set_value(adjustment.get_upper())
+    yield from frames(2)
+    pinned = [
+        b
+        for b in find_buttons_in(toolbar)
+        if b.get_action_name() in ("win.undo", "win.redo", "win.clear-style")
+    ]
+    bounds = [b.compute_bounds(toolbar)[1] for b in pinned]
+    check(
+        adjustment.get_value() > 0
+        and len(pinned) == 3
+        and all(0 <= r.get_x() < scroller.compute_bounds(toolbar)[1].get_x() for r in bounds),
+        "undo, redo and clear style stay in front of the scrolled sections",
+    )
+    yield from shot(win, "09d-narrow-scrolled")
+    adjustment.set_value(0)
     check(
         win.selection_indicator.get_visible()
         and win.sheet_switcher.get_visible_child_name() == "narrow",
