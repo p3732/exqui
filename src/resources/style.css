@@ -97,6 +97,22 @@
   margin-bottom: 0;
 }
 
+/* for narrow spin button */
+.exqui-compact-spin > text {
+  min-width: 0;
+  padding-right: 0;
+}
+
+.exqui-compact-spin > button {
+  min-width: 18px;
+  padding: 0;
+  border: none;
+}
+
+.exqui-compact-spin > button:last-child {
+  padding-right: 4px;
+}
+
 /* toolbar menu: compact rows, as high as menu items */
 popover.menu.exqui-section-menu list.navigation-sidebar > row {
   margin-top: 0;

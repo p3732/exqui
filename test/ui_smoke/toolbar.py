@@ -165,6 +165,12 @@ def collapsible_sections(ctx):
         )
     yield
     yield from shot(tb, "28a-expanded-toolbar")
+    size_text = tb.font.font_size.get_delegate()
+    needed = size_text.create_pango_layout("144").get_pixel_size()[0]
+    check(
+        needed < size_text.get_width() <= needed + 3,
+        f"font size entry just fits 3 digits ({needed} px in {size_text.get_width()} px)",
+    )
     entries = list(tb.menu_entries)
     check_eq(
         [entry.props.section for entry in entries], sections, "toolbar menu: an entry per section"
