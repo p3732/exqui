@@ -16,6 +16,12 @@ from .util import (
 )
 
 
+def _expand_sections(win):
+    for group in win.toolbar.sections():
+        if group.props.collapsed:
+            win.activate_action(f"win.collapse-{group.props.section}-buttons", None)
+
+
 def layout(ctx):
     """Section order and contents; more/fewer decimal places."""
     win, grid, sheet = ctx.win, ctx.grid, ctx.sheet
@@ -109,6 +115,7 @@ def focus(ctx):
         and not isinstance(b.get_ancestor(Gtk.SpinButton), Gtk.SpinButton)
     ]
     check(not grabby, f"toolbar buttons do not take focus on click ({grabby})")
+    _expand_sections(win)
     for group in win.toolbar.sections():
         action = f"win.collapse-{group.props.section}-buttons"
         win.activate_action(action, None)
@@ -144,6 +151,7 @@ def collapsible_sections(ctx):
     colored = sheet.style(0, 1).with_(bg="#f6d32d", fg="#1c71d8")
     win.document.execute(SetCells(sheet, {(0, 1): (sheet.raw(0, 1), colored)}))
     tb = win.toolbar
+    _expand_sections(win)
     sections = [g.props.section for g in tb.sections()]
     for group in tb.sections():
         separator = group.get_first_child()
@@ -354,10 +362,16 @@ def collapsed_at_start(ctx):
     settings = app_settings()
     if settings is None:
         return
+    settings.reset("collapse-font-buttons")
     settings.set_boolean("collapse-insert-buttons", True)
     win = ctx.app.new_window()
     win.present()
     yield
+    check_eq(
+        [g.props.section for g in win.toolbar.sections() if g.props.collapsed],
+        ["font", "insert"],
+        "font section collapsed by default",
+    )
     group = win.toolbar.insert_group
     group.summary.popup()
     yield
