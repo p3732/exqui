@@ -13,6 +13,7 @@ means "the cell left of me". Deleting a referenced cell gives ErrorLit(#REF!).
 """
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
 
 from ..base.address import MAX_COLS, MAX_ROWS, Range, col_index
@@ -296,3 +297,29 @@ def name_for_range(wb, sheet, rng: Range, row: int, col: int) -> str | None:
             if not has_relative(defined.target):
                 return defined.name
     return None
+
+
+def parse_ranges(wb, sheet, text: str) -> tuple[Range, ...]:
+    """Parse e.g. "B2:C4, D7; Prices"; raises ValueError."""
+    parts = [part.strip() for part in text.replace(";", ",").split(",")]
+    ranges = tuple(_parse_range(wb, sheet, part) for part in parts if part)
+    if not ranges:
+        raise ValueError("no ranges")
+    return ranges
+
+
+def _parse_range(wb, sheet, text: str) -> Range:
+    try:
+        return Range.parse(text.replace("$", ""))
+    except ValueError:
+        defined = lookup(wb, sheet, text)
+        if defined is None or has_relative(defined.target):
+            raise
+        found = name_range(wb, defined)
+        if found is None or found[0] is not sheet:
+            raise
+        return found[1]
+
+
+def ranges_text(ranges: Iterable[Range]) -> str:
+    return ", ".join(rng.to_a1() for rng in ranges)
