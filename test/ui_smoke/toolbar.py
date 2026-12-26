@@ -135,6 +135,7 @@ def collapsible_sections(ctx):
     """Separator between sections; collapsed: overview button with the buttons in a popover."""
     win, grid, sheet = ctx.win, ctx.grid, ctx.sheet
     from exqui.core.editing.commands import SetCells
+    from exqui.core.model.sheet import DEFAULT_STYLE
 
     colored = sheet.style(0, 1).with_(bg="#f6d32d", fg="#1c71d8")
     win.document.execute(SetCells(sheet, {(0, 1): (sheet.raw(0, 1), colored)}))
@@ -216,7 +217,8 @@ def collapsible_sections(ctx):
     check(
         tb.text_group.content.is_ancestor(tb.text_group.popover)
         and tb.text_group.summary.get_visible()
-        and overview(tb.text_group) == ["format-text-bold-symbolic", "pan-down-symbolic"],
+        and overview(tb.text_group)
+        == ["format-text-bold-symbolic", "format-justify-left-symbolic", "pan-down-symbolic"],
         f"collapsed text section shows the active text style ({overview(tb.text_group)})",
     )
     check(
@@ -257,12 +259,17 @@ def collapsible_sections(ctx):
         f"collapsed font: icon in the cell's font color on its background color ({bg}, {fg})",
     )
     grid.select_range(Range.parse("A1"))
-    win.activate_action("win.bold", None)  # overview follows the cell
+    styled = DEFAULT_STYLE.with_(
+        italic=True, underline=True, align="right", valign="top", wrap=True
+    )
+    win.document.execute(SetCells(sheet, {(0, 0): (sheet.raw(0, 0), styled)}))
     check_eq(
         overview(tb.text_group),
-        ["format-text-bold-symbolic", "pan-down-symbolic"],
-        "overview follows the active cell",
+        ["format-text-italic-symbolic", "format-justify-right-symbolic", "pan-down-symbolic"],
+        "overview follows the active cell: one icon for text style, one for alignment",
     )
+    yield
+    yield from shot(tb, "28c-collapsed-text")
     undo(win)
     # the overview button shows the buttons in a popover; they work there
     group = tb.text_group

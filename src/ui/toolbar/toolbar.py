@@ -68,7 +68,7 @@ class Toolbar(Gtk.Box):
         """Show the active cell's settings, also in collapsed sections."""
         self.text.show_valign(style.valign)
         self.font.show_style(style, base_font)
-        self.text_group.show_overview(self.text.overview(style), "format-text-bold-symbolic")
+        self.text_group.show_overview(self.text.overview(style), "")
         self.numbers_group.show_overview([], "exqui-decimals-more-symbolic")
         self.borders_group.show_overview(
             self.cells.overview(frozen, merged, locked),
