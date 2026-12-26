@@ -73,6 +73,7 @@ STEPS = [
     clipboard.cut_paste,
     grid.ctrl_arrows,
     grid.excel_shortcuts,
+    grid.selection_size,
     grid.multi_selection,
     grid.header_context_menu,
     grid.context_menu,
