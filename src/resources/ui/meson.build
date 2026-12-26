@@ -70,6 +70,9 @@ ui_blueprint_groups = {
         'text_section',
         'toolbar',
     ],
+    'widgets': [
+        'font_button',
+    ],
 }
 
 ui_blueprint_names = [

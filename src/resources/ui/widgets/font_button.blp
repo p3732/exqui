@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The Exqui Contributors
+using Gtk 4.0;
+using Pango 1.0;
+
+template $ExquiFontButton: Button {
+  tooltip-text: bind $tooltip(template.family) as <string>;
+  clicked => $on_clicked();
+
+  child: Overlay {
+    // fixed width
+    child: Label {
+      width-chars: 11;
+    };
+
+    [overlay]
+    Box {
+      spacing: 6;
+
+      Image missing_icon {
+        visible: bind $is_missing(template.family) as <bool>;
+        icon-name: "exqui-round-exclamation-symbolic";
+        accessible-role: presentation;
+      }
+
+      Label family_label {
+        label: bind template.family;
+        attributes: bind $font_attributes(template.family) as <Pango.AttrList>;
+        hexpand: true;
+        ellipsize: end;
+        xalign: 0;
+      }
+    }
+  };
+
+  styles [
+    "exqui-font-button",
+  ]
+}
+
+FontDialog dialog {
+  title: _("Select Font");
+}

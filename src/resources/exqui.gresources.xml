@@ -22,6 +22,7 @@
     <file>ui/filter_popover.ui</file>
     <file>ui/filter_value_check.ui</file>
     <file>ui/format_rule_row.ui</file>
+    <file>ui/font_button.ui</file>
     <file>ui/formula_bar.ui</file>
     <file>ui/grid_view.ui</file>
     <file>ui/import_report_dialog.ui</file>
@@ -79,6 +80,7 @@
     <file preprocess="xml-stripblanks" alias="exqui-image-symbolic.svg">image-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="exqui-lock-symbolic.svg">padlock-closed-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="exqui-money-symbolic.svg">money-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="exqui-round-exclamation-symbolic.svg">round-exclamation-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="exqui-sort-symbolic.svg">reorder-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="exqui-validation-symbolic.svg">checkbox-symbolic.svg</file>
 

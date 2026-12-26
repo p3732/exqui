@@ -97,6 +97,12 @@
   margin-bottom: 0;
 }
 
+/* padding as in entries */
+.exqui-font-button {
+  padding-left: 9px;
+  padding-right: 9px;
+}
+
 /* for narrow spin button */
 .exqui-compact-spin > text {
   min-width: 0;

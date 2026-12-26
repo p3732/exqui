@@ -55,13 +55,10 @@ class FormatMixin:
 
     def _on_font_family(self, button, _pspec):
         grid = self.grid()
-        desc = button.get_font_desc()
-        if self._updating_ui or grid is None or desc is None:
+        family = button.props.family
+        if self._updating_ui or grid is None or not family:
             return
-        family = desc.get_family()
         default = self._base_font(grid).get_family()
-        if not family:
-            return
         grid.apply_style("Font", font=None if family == default else family)
         grid.grab_focus()
 

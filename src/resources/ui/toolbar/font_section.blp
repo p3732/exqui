@@ -10,17 +10,9 @@ template $ExquiFontSection: Box {
       "linked",
     ]
 
-    FontDialogButton font_button {
+    $ExquiFontButton font_button {
       focus-on-click: false;
-      tooltip-text: _("Font");
-      level: family;
-      use-font: true;
-
-      dialog: FontDialog {
-        title: _("Select Font");
-      };
-
-      notify::font-desc => $on_font_desc();
+      notify::family => $on_font_family();
     }
 
     SpinButton font_size {
