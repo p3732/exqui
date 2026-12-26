@@ -3,7 +3,7 @@
 
 """Cell type (number format) menu button; its popover lists the types with an example each."""
 
-from gi.repository import GObject, Gtk
+from gi.repository import GObject, Gtk, Pango
 
 from ...core.text.formatting import CELL_TYPE_SAMPLES, cell_type_format, format_value
 
@@ -31,7 +31,18 @@ class CellTypeButton(Gtk.MenuButton):
     __gsignals__ = {"chosen": (GObject.SignalFlags.RUN_FIRST, None, (str,))}
 
     popover: Gtk.Popover = Gtk.Template.Child()
-    type_label: Gtk.Label = Gtk.Template.Child()
+    type_stack: Gtk.Stack = Gtk.Template.Child()
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        titles = {row.kind: row.title for row in self.rows()}
+        titles["custom"] = _("Custom")  # the menu entry has an ellipsis
+        for kind, title in titles.items():
+            # shortened with "…" when the window is very narrow (long translations)
+            label = Gtk.Label(
+                label=title, xalign=0, width_chars=4, ellipsize=Pango.EllipsizeMode.END
+            )
+            self.type_stack.add_named(label, kind)
 
     def rows(self) -> list[CellTypeRow]:
         out = []
@@ -61,12 +72,14 @@ class CellTypeButton(Gtk.MenuButton):
 
     def show_type(self, kind: str | None) -> None:
         """Check and label the current type ("Custom" for formats of no type)."""
-        title = None
         for row in self.rows():
             row.current = row.kind == kind
-            if row.current:
-                title = row.title
-        self.type_label.set_label(title or _("Custom"))
+        self.type_stack.set_visible_child_name(kind or "custom")
+        # else screen readers read the labels of all types
+        self.update_property([Gtk.AccessibleProperty.LABEL], [self.shown_type()])
+
+    def shown_type(self) -> str:
+        return self.type_stack.get_visible_child().get_label()
 
     def choose(self, kind: str) -> None:
         self.popover.popdown()
