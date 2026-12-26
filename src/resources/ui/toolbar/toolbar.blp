@@ -50,19 +50,12 @@ template $ExquiToolbar: Box {
     child: Box {
       spacing: 3; // around the sections' separators
 
-      $ExquiToolbarSection edit_group {
-        section: "edit";
-        title: _("Text Style");
+      $ExquiToolbarSection text_group {
+        section: "text";
+        title: _("Text");
         separator: false;
 
         content: $ExquiTextSection text {};
-      }
-
-      $ExquiToolbarSection alignment_group {
-        section: "alignment";
-        title: _("Alignment");
-
-        content: $ExquiAlignmentSection alignment {};
       }
 
       $ExquiToolbarSection numbers_group {
@@ -134,15 +127,9 @@ template $ExquiToolbar: Box {
         ]
 
         $ExquiSectionMenuEntry {
-          section: "edit";
-          title: _("Text Style");
-          collapsed: bind edit_group.collapsed;
-        }
-
-        $ExquiSectionMenuEntry {
-          section: "alignment";
-          title: _("Alignment");
-          collapsed: bind alignment_group.collapsed;
+          section: "text";
+          title: _("Text");
+          collapsed: bind text_group.collapsed;
         }
 
         $ExquiSectionMenuEntry {

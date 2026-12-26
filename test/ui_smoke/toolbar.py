@@ -20,18 +20,18 @@ def layout(ctx):
     """Section order and contents; more/fewer decimal places."""
     win, grid, sheet = ctx.win, ctx.grid, ctx.sheet
     order = []
-    child = win.toolbar.alignment_group.get_parent().get_first_child()
+    child = win.toolbar.text_group.get_parent().get_first_child()
     while child is not None:
         order.append(child)
         child = child.get_next_sibling()
     tb = win.toolbar
     check(
-        order.index(tb.alignment_group) + 1 == order.index(tb.numbers_group)
+        order.index(tb.text_group) + 1 == order.index(tb.numbers_group)
         and order.index(tb.numbers_group) + 1 == order.index(tb.borders_group)
         and order.index(tb.borders_group) + 1 == order.index(tb.data_group)
         and order.index(tb.data_group) + 1 == order.index(tb.insert_group)
         and order.index(tb.insert_group) + 1 == order.index(tb.font_group),
-        "toolbar order: alignment, numbers, cells, data refinement, charts and images, font and colors",
+        "toolbar order: text, numbers, cells, data refinement, charts and images, font and colors",
     )
     font_actions = [b for b in find_buttons_in(tb.font)]
     check(
@@ -116,7 +116,7 @@ def focus(ctx):
         win.get_focus() is grid,
         f"collapsing toolbar sections keeps grid focus ({type(win.get_focus()).__name__})",
     )
-    win.activate_action("win.collapse-edit-buttons", None)
+    win.activate_action("win.collapse-text-buttons", None)
     undo_buttons = [
         b
         for b in find_buttons(win.toolbar, [])
@@ -125,10 +125,10 @@ def focus(ctx):
     check(
         len(undo_buttons) == 2
         and all(b.get_mapped() for b in undo_buttons)
-        and win.toolbar.edit_group.props.collapsed,
-        "undo/redo stay visible with the text style section collapsed",
+        and win.toolbar.text_group.props.collapsed,
+        "undo/redo stay visible with the text section collapsed",
     )
-    win.activate_action("win.collapse-edit-buttons", None)
+    win.activate_action("win.collapse-text-buttons", None)
 
 
 def collapsible_sections(ctx):
@@ -144,7 +144,7 @@ def collapsible_sections(ctx):
         separator = group.get_first_child()
         check(
             isinstance(separator, Gtk.Separator)
-            and separator.get_visible() == (group is not tb.edit_group)
+            and separator.get_visible() == (group is not tb.text_group)
             and separator.get_next_sibling() is group.summary
             and group.get_last_child() is group.content,
             f"{group.props.section} section: separator (not in the first), then its buttons",
@@ -214,15 +214,15 @@ def collapsible_sections(ctx):
         return out
 
     check(
-        tb.edit_group.content.is_ancestor(tb.edit_group.popover)
-        and tb.edit_group.summary.get_visible()
-        and overview(tb.edit_group) == ["format-text-bold-symbolic", "pan-down-symbolic"],
-        f"collapsed basic editing shows the active text style ({overview(tb.edit_group)})",
+        tb.text_group.content.is_ancestor(tb.text_group.popover)
+        and tb.text_group.summary.get_visible()
+        and overview(tb.text_group) == ["format-text-bold-symbolic", "pan-down-symbolic"],
+        f"collapsed text section shows the active text style ({overview(tb.text_group)})",
     )
     check(
-        tb.alignment.valign_box.get_parent() is tb.alignment
-        and not tb.alignment.valign_button.get_visible(),
-        "collapsed alignment shows the vertical alignment buttons inline",
+        tb.text.valign_box.get_parent() is tb.text.alignment
+        and not tb.text.valign_button.get_visible(),
+        "collapsed text section shows the vertical alignment buttons inline",
     )
     check_eq(
         overview(tb.data_group),
@@ -235,7 +235,7 @@ def collapsible_sections(ctx):
     )
     check(
         all(g.get_first_child().get_mapped() for g in tb.sections()[1:])
-        and not tb.edit_group.get_first_child().get_mapped(),
+        and not tb.text_group.get_first_child().get_mapped(),
         "collapsed sections keep their separator, the first has none",
     )
     size = f"{tb.font.font_size.get_value():g}"
@@ -259,13 +259,13 @@ def collapsible_sections(ctx):
     grid.select_range(Range.parse("A1"))
     win.activate_action("win.bold", None)  # overview follows the cell
     check_eq(
-        overview(tb.edit_group),
+        overview(tb.text_group),
         ["format-text-bold-symbolic", "pan-down-symbolic"],
         "overview follows the active cell",
     )
     undo(win)
     # the overview button shows the buttons in a popover; they work there
-    group = tb.edit_group
+    group = tb.text_group
     group.summary.popup()
     yield
     bold = next(b for b in find_buttons_in(group.content) if b.get_action_name() == "win.bold")
@@ -275,29 +275,27 @@ def collapsible_sections(ctx):
         "overview button opens the section's buttons in a popover",
     )
     wrap = next(
-        b for b in find_buttons_in(tb.alignment_group.content) if b.get_action_name() == "win.wrap"
+        b for b in find_buttons_in(tb.text_group.content) if b.get_action_name() == "win.wrap"
     )
     check(
         wrap.has_css_class("flat")
-        and tb.alignment.valign_button.has_css_class("flat")
+        and tb.text.valign_button.has_css_class("flat")
         and not bold.has_css_class("flat"),
         "buttons flat in the toolbar are flat in the popover too, linked ones stay raised",
     )
-    yield from shot(group.popover, "28c-section-popover")
-    tb.alignment_group.summary.popup()
     for _frame in range(20):  # button transitions
         yield
-    yield from shot(tb.alignment_group.popover, "28d-section-popover-flat")
+    yield from shot(tb.text_group.popover, "28d-section-popover-flat")
     win.activate_action("win.wrap", None)  # toggled: as in the toolbar
     for _frame in range(20):
         yield
-    yield from shot(tb.alignment_group.popover, "28e-section-popover-toggled")
+    yield from shot(tb.text_group.popover, "28e-section-popover-toggled")
     undo(win)
     ctx.app.activate_action("about", None)
     yield
     dialog = win.get_visible_dialog()
     check(
-        dialog is not None and not tb.alignment_group.popover.get_visible(),
+        dialog is not None and not tb.text_group.popover.get_visible(),
         "a dialog closes the section's popover",
     )
     if dialog is not None:
@@ -324,7 +322,7 @@ def collapsible_sections(ctx):
     for section in sections:
         win.activate_action(f"win.collapse-{section}-buttons", None)
     check(
-        wrap.has_css_class("flat") and tb.alignment.valign_button.has_css_class("flat"),
+        wrap.has_css_class("flat") and tb.text.valign_button.has_css_class("flat"),
         "flat buttons stay flat when expanded again",
     )
     check(
@@ -332,9 +330,9 @@ def collapsible_sections(ctx):
         "all sections expanded again",
     )
     check(
-        tb.alignment.valign_box.is_ancestor(tb.alignment.valign_popover)
-        and tb.alignment.valign_button.get_visible(),
-        "expanded alignment puts the vertical alignment buttons back in their popover",
+        tb.text.valign_box.is_ancestor(tb.text.valign_popover)
+        and tb.text.valign_button.get_visible(),
+        "expanded text section puts the vertical alignment buttons back in their popover",
     )
 
 
