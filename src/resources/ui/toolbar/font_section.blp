@@ -28,6 +28,7 @@ template $ExquiFontSection: Box {
       numeric: true;
       digits: 0;
       width-chars: 3;
+      max-width-chars: 3;
 
       adjustment: Adjustment {
         lower: 4;
@@ -38,6 +39,10 @@ template $ExquiFontSection: Box {
       };
 
       value-changed => $on_font_size();
+
+      styles [
+        "exqui-compact-spin",
+      ]
     }
   }
 
