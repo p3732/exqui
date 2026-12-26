@@ -58,6 +58,17 @@ template $ExquiToolbar: Box {
         content: $ExquiTextSection text {};
       }
 
+      $ExquiToolbarSection font_group {
+        section: "font";
+        title: _("Font and Colors");
+
+        content: $ExquiFontSection font {
+          font-family-changed => $on_font_family();
+          font-size-changed => $on_font_size();
+          color-changed => $on_color();
+        };
+      }
+
       $ExquiToolbarSection numbers_group {
         section: "number";
         title: _("Numbers");
@@ -84,17 +95,6 @@ template $ExquiToolbar: Box {
         title: _("Insert");
 
         content: $ExquiInsertSection insert {};
-      }
-
-      $ExquiToolbarSection font_group {
-        section: "font";
-        title: _("Font and Colors");
-
-        content: $ExquiFontSection font {
-          font-family-changed => $on_font_family();
-          font-size-changed => $on_font_size();
-          color-changed => $on_color();
-        };
       }
     };
   }
@@ -133,6 +133,12 @@ template $ExquiToolbar: Box {
         }
 
         $ExquiSectionMenuEntry {
+          section: "font";
+          title: _("Font and Colors");
+          collapsed: bind font_group.collapsed;
+        }
+
+        $ExquiSectionMenuEntry {
           section: "number";
           title: _("Numbers");
           collapsed: bind numbers_group.collapsed;
@@ -154,12 +160,6 @@ template $ExquiToolbar: Box {
           section: "insert";
           title: _("Insert");
           collapsed: bind insert_group.collapsed;
-        }
-
-        $ExquiSectionMenuEntry {
-          section: "font";
-          title: _("Font and Colors");
-          collapsed: bind font_group.collapsed;
         }
       };
     };

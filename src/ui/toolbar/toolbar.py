@@ -29,26 +29,26 @@ class Toolbar(Gtk.Box):
 
     # sections, each can be collapsed
     text_group: ToolbarSection = Gtk.Template.Child()
+    font_group: ToolbarSection = Gtk.Template.Child()
     numbers_group: ToolbarSection = Gtk.Template.Child()
     borders_group: ToolbarSection = Gtk.Template.Child()
     data_group: ToolbarSection = Gtk.Template.Child()
     insert_group: ToolbarSection = Gtk.Template.Child()
-    font_group: ToolbarSection = Gtk.Template.Child()
     # section contents
     text: TextSection = Gtk.Template.Child()
-    cells: CellsSection = Gtk.Template.Child()
     font: FontSection = Gtk.Template.Child()
+    cells: CellsSection = Gtk.Template.Child()
     hide_note_button = Gtk.Template.Child()
     menu_entries: Gtk.ListBox = Gtk.Template.Child()  # SectionMenuEntry each
 
     def sections(self) -> list[ToolbarSection]:
         return [
             self.text_group,
+            self.font_group,
             self.numbers_group,
             self.borders_group,
             self.data_group,
             self.insert_group,
-            self.font_group,
         ]
 
     def close_popovers(self) -> None:
