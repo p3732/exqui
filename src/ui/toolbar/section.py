@@ -22,6 +22,7 @@ class ToolbarSection(Gtk.Box):
 
     section = GObject.Property(type=str)  # as in win.collapse-<section>-buttons
     title = GObject.Property(type=str)
+    separator = GObject.Property(type=bool, default=True)
 
     def __init__(self, **kwargs):
         self._content: Gtk.Widget | None = None

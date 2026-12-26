@@ -132,7 +132,7 @@ def focus(ctx):
 
 
 def collapsible_sections(ctx):
-    """Separator before each section; collapsed: overview button with the buttons in a popover."""
+    """Separator between sections; collapsed: overview button with the buttons in a popover."""
     win, grid, sheet = ctx.win, ctx.grid, ctx.sheet
     from exqui.core.editing.commands import SetCells
 
@@ -144,9 +144,10 @@ def collapsible_sections(ctx):
         separator = group.get_first_child()
         check(
             isinstance(separator, Gtk.Separator)
+            and separator.get_visible() == (group is not tb.edit_group)
             and separator.get_next_sibling() is group.summary
             and group.get_last_child() is group.content,
-            f"{group.props.section} section: separator, then its buttons",
+            f"{group.props.section} section: separator (not in the first), then its buttons",
         )
     yield
     yield from shot(tb, "28a-expanded-toolbar")
@@ -233,8 +234,9 @@ def collapsible_sections(ctx):
         "every collapsed section ends with 'more'",
     )
     check(
-        all(g.get_first_child().get_mapped() for g in tb.sections()),
-        "collapsed sections keep their separator",
+        all(g.get_first_child().get_mapped() for g in tb.sections()[1:])
+        and not tb.edit_group.get_first_child().get_mapped(),
+        "collapsed sections keep their separator, the first has none",
     )
     size = f"{tb.font.font_size.get_value():g}"
     check_eq(
