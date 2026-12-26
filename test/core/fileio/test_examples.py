@@ -6,12 +6,15 @@
 import pytest
 from exqui.core.base.address import Range, parse_cell
 from exqui.core.base.values import CellError
+from exqui.core.features import external
 from exqui.core.fileio import csv_io, native, xlsx_io
 from exqui.core.model.hyperlink import Hyperlink
 from exqui.core.text.localization import NumberLocale
 from helpers import EXAMPLES, open_csv, open_native, open_xlsx
 
 FILES = sorted(p.name for p in EXAMPLES.glob("*.xlsx"))
+# xlsx and ods get external links as values
+EXPORTABLE = [name for name in FILES if name != "network-link.xlsx"]
 
 
 def load(name):
@@ -28,6 +31,7 @@ def test_all_examples_present():
         "budget.xlsx",
         "conditional.xlsx",
         "formulas.xlsx",
+        "network-link.xlsx",
         "notes.xlsx",
         "pictures.xlsx",
         "pivots.xlsx",
@@ -172,7 +176,7 @@ def test_pivots():
     )
 
 
-@pytest.mark.parametrize("name", FILES)
+@pytest.mark.parametrize("name", EXPORTABLE)
 def test_xlsx_and_native_round_trips(name, tmp_path):
     wb, _report = load(name)
     out = tmp_path / name
@@ -193,6 +197,18 @@ def test_xlsx_and_native_round_trips(name, tmp_path):
             assert [(d.image, d.alt_text, d.anchor.behavior) for d in a.drawings] == [
                 (d.image, d.alt_text, d.anchor.behavior) for d in b.drawings
             ]
+
+
+def test_network_link(tmp_path):
+    wb, report = load("network-link.xlsx")
+    assert not report
+    assert value(wb.workbook, "Order", "B2") == 4.5  # as last read
+    native.save(wb.workbook, str(tmp_path / "link.exqui"))
+    for workbook in (wb.workbook, open_native(str(tmp_path / "link.exqui")).workbook):
+        assert workbook.sheets[0].raw(1, 1) == "=[Prices.xlsx]Prices!B2"
+        (book,) = external.links(workbook).values()
+        assert book.path == r"\\fileserver.example\share\Prices.xlsx"
+        assert external.windows_server(book.path) == "fileserver.example"
 
 
 def test_pictures():

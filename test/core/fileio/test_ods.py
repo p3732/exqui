@@ -278,7 +278,11 @@ def _merged_literals(code: str) -> str:
     return code.replace('0 "€"', '0" €"')
 
 
-@pytest.mark.parametrize("name", sorted(p.name for p in EXAMPLES.glob("*.xlsx")))
+@pytest.mark.parametrize(
+    "name",
+    # external links are written as values
+    sorted(p.name for p in EXAMPLES.glob("*.xlsx") if p.name != "network-link.xlsx"),
+)
 def test_examples_roundtrip(name):
     wb, xlsx_report = xlsx_io.load(str(EXAMPLES / name))
     Document(wb)
