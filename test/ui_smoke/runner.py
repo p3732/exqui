@@ -111,6 +111,7 @@ STEPS = [
     window.printer_freed,
     window.other_dialogs_freed,
     toolbar.focus,
+    toolbar.redo_button,
     toolbar.collapsible_sections,
     toolbar.collapsed_at_start,
     grid.fill_counts_up,

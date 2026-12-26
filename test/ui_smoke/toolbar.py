@@ -12,8 +12,10 @@ from .util import (
     direct_children,
     find_buttons,
     find_buttons_in,
+    frames,
     shot,
     undo,
+    until,
 )
 
 
@@ -103,7 +105,6 @@ def layout(ctx):
 
 
 def focus(ctx):
-    """Buttons and collapsing sections keep the focus in the grid; undo/redo always shown."""
     win, grid = ctx.win, ctx.grid
     grid.grab_focus()
     yield
@@ -112,7 +113,7 @@ def focus(ctx):
         b.get_tooltip_text()
         for b in toolbar_buttons
         if b.get_focus_on_click()
-        and isinstance(b.get_parent(), Gtk.Box)
+        and isinstance(b.get_parent(), (Gtk.Box, Gtk.Revealer))
         and not isinstance(b.get_ancestor(Gtk.SpinButton), Gtk.SpinButton)
     ]
     check(not grabby, f"toolbar buttons do not take focus on click ({grabby})")
@@ -129,18 +130,52 @@ def focus(ctx):
         f"collapsing toolbar sections keeps grid focus ({type(win.get_focus()).__name__})",
     )
     win.activate_action("win.collapse-text-buttons", None)
-    undo_buttons = [
-        b
-        for b in find_buttons(win.toolbar, [])
-        if isinstance(b, Gtk.Button) and b.get_action_name() in ("win.undo", "win.redo")
-    ]
     check(
-        len(undo_buttons) == 2
-        and all(b.get_mapped() for b in undo_buttons)
+        _button(win, "win.undo").get_mapped()
+        and _button(win, "win.redo").get_mapped()
         and win.toolbar.text_group.props.collapsed,
         "undo/redo stay visible with the text section collapsed",
     )
     win.activate_action("win.collapse-text-buttons", None)
+
+
+def _button(win, action):
+    return next(
+        b
+        for b in find_buttons(win.toolbar, [])
+        if isinstance(b, Gtk.Button) and b.get_action_name() == action
+    )
+
+
+def redo_button(ctx):
+    win, sheet = ctx.win, ctx.sheet
+    from exqui.core.editing.commands import SetCells
+
+    redo = _button(win, "win.redo")
+    revealer = redo.get_parent()
+    yield from frames(2)
+    check(redo.get_mapped() and not redo.get_sensitive(), "wide: shown with nothing to redo")
+    yield from shot(win.toolbar, "04c-toolbar-redo")
+    win.set_default_size(360, 294)
+    yield from until(lambda: not redo.get_mapped(), 20)
+    yield from frames(2)
+    check(
+        not redo.get_mapped() and revealer.get_width() == 0, "narrow: hidden with nothing to redo"
+    )
+    win.document.execute(SetCells(sheet, {(0, 6): ("x", sheet.style(0, 6))}))
+    undo(win)
+    yield from until(redo.get_mapped, 20)
+    yield from frames(2)
+    check(redo.get_mapped() and redo.get_sensitive(), "narrow: shown after undo")
+    min_w = win.get_content().measure(Gtk.Orientation.HORIZONTAL, -1)[0]
+    check(min_w <= 360, f"narrow: fits with the redo button (minimum {min_w})")
+    yield from shot(win, "04d-narrow-redo")
+    redo.emit("clicked")
+    yield from until(lambda: not redo.get_mapped(), 20)
+    check(sheet.raw(0, 6) == "x" and not redo.get_mapped(), "narrow: redoes, then hides")
+    win.set_default_size(1100, 720)
+    yield from until(redo.get_mapped, 20)
+    check(redo.get_mapped() and not redo.get_sensitive(), "wide again: shown")
 
 
 def collapsible_sections(ctx):

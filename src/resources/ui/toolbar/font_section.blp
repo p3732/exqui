@@ -38,31 +38,33 @@ template $ExquiFontSection: Box {
     }
   }
 
-  $ExquiColorButton bg_color {
-    role: "bg";
-    focus-on-click: false;
-    icon-name: "exqui-fill-color-symbolic";
-    tooltip-text: _("Background Color");
-    title: _("Background Color");
-    notify::rgba => $on_bg_color();
+  Box {
+    $ExquiColorButton bg_color {
+      role: "bg";
+      focus-on-click: false;
+      icon-name: "exqui-fill-color-symbolic";
+      tooltip-text: _("Background Color");
+      title: _("Background Color");
+      notify::rgba => $on_bg_color();
 
-    styles [
-      "flat",
-      "image-button",
-    ]
-  }
+      styles [
+        "flat",
+        "image-button",
+      ]
+    }
 
-  $ExquiColorButton fg_color {
-    role: "fg";
-    focus-on-click: false;
-    icon-name: "exqui-text-color-symbolic";
-    tooltip-text: _("Font Color");
-    title: _("Font Color");
-    notify::rgba => $on_fg_color();
+    $ExquiColorButton fg_color {
+      role: "fg";
+      focus-on-click: false;
+      icon-name: "exqui-text-color-symbolic";
+      tooltip-text: _("Font Color");
+      title: _("Font Color");
+      notify::rgba => $on_fg_color();
 
-    styles [
-      "flat",
-      "image-button",
-    ]
+      styles [
+        "flat",
+        "image-button",
+      ]
+    }
   }
 }
