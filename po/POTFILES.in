@@ -90,6 +90,7 @@ src/ui/dialog/conditional_dialog.py
 src/ui/dialog/crop_dialog.py
 src/ui/dialog/custom_format_dialog.py
 src/ui/dialog/dialogs.py
+src/ui/dialog/editable_range_row.py
 src/ui/dialog/link_dialog.py
 src/ui/dialog/note_dialog.py
 src/ui/dialog/pivot_dialog.py

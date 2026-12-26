@@ -2,11 +2,20 @@
 // SPDX-FileCopyrightText: 2026 The Exqui Contributors
 using Gtk 4.0;
 using Adw 1;
-// protect dialog: an editable range (title), its cells and whether it asks first (subtitle)
-template $ExquiEditableRangeRow: Adw.ActionRow {
-  title: bind template.item as <$ExquiListEntry>.title;
-  subtitle: bind template.item as <$ExquiListEntry>.subtitle;
+// item: name or "" as title, cells as subtitle
+template $ExquiEditableRangeRow: Adw.EntryRow {
+  title: bind $shown_title(template.text, template.item as <$ExquiListEntry>.title) as <string>;
+  text: bind template.item as <$ExquiListEntry>.subtitle;
   use-markup: false; // range names
+  show-apply-button: true;
+  changed => $on_changed();
+
+  [suffix]
+  Image {
+    visible: bind template.has-password;
+    icon-name: "exqui-lock-symbolic";
+    tooltip-text: _("Asks before the first change");
+  }
 
   [suffix]
   Button {
