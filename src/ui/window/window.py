@@ -63,6 +63,7 @@ from ..grid.view import GridView
 from ..pages.chart_sheet import ChartSheetView
 from ..pages.sheet_view import SheetView
 from ..paint import images
+from ..toolbar.section_menu_entry import SectionMenuEntry  # noqa: F401  (used in window.blp)
 from ..toolbar.text_section import TEXT_STYLES
 from ..toolbar.toolbar import Toolbar
 from ..util.feedback import present_alert
@@ -256,6 +257,8 @@ class ExquiWindow(
     file_changed_banner = Gtk.Template.Child()
     links_changed_banner = Gtk.Template.Child()
     formula_bar = Gtk.Template.Child()
+    main_menu_button: Gtk.MenuButton = Gtk.Template.Child()
+    section_entries: Gtk.ListBox = Gtk.Template.Child()
     tab_overview = Gtk.Template.Child()
     sheet_switcher = Gtk.Template.Child()
     zoom_button = Gtk.Template.Child()
@@ -908,6 +911,7 @@ class ExquiWindow(
         action.connect("notify::state", lambda *_: self._on_hide_note_changed())
         self.add_action(action)
         # collapsed sections show one overview button
+        entries = {entry.props.section: entry for entry in self.section_entries}
         for section in tb.sections():
             key = f"collapse-{section.props.section}-buttons"
             if settings is not None and settings.props.settings_schema.has_key(key):
@@ -920,6 +924,12 @@ class ExquiWindow(
             )
             self.add_action(action)
             section.props.collapsed = action.get_state().get_boolean()
+            section.bind_property(
+                "collapsed",
+                entries[section.props.section],
+                "collapsed",
+                GObject.BindingFlags.SYNC_CREATE,
+            )
             connect_weak(section.summary, "notify::active", self._on_section_menu)
 
     # tooltips of the last-used border button

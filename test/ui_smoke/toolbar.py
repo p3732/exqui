@@ -104,7 +104,9 @@ def layout(ctx):
         f"conditional formatting, validation, scenarios in the rules section, chart and image section ({rules_actions}, {insert_actions})",
     )
     main = next(
-        b.get_menu_model() for b in _menu_buttons(win) if b.get_tooltip_text() == _("Main Menu")
+        b.get_popover().get_menu_model()
+        for b in _menu_buttons(win)
+        if b.get_tooltip_text() == _("Main Menu")
     )
     main_actions = [
         section.get_item_attribute_value(i, "action", None).get_string()
@@ -183,7 +185,6 @@ def menu_focus(ctx):
         win.activate_action(f"win.collapse-{group.props.section}-buttons", None)
     yield from frames(3)
     buttons = {group.props.section: group.summary for group in tb.sections()}
-    buttons["sections"] = tb.menu_entries.get_ancestor(Gtk.MenuButton)
     wrong = []
     for name, button, cell in [
         *((name, button, "B2") for name, button in buttons.items()),
@@ -346,13 +347,19 @@ def collapsible_sections(ctx):
     undo(win, 3)
     check(not button.missing_icon.get_visible(), "font button: no icon for an installed font")
     check(len(set(widths)) == 1, f"font button: fixed width ({widths} for {families[-1]!r})")
-    entries = list(tb.menu_entries)
+    entries = list(win.section_entries)
     check_eq(
-        [entry.props.section for entry in entries], sections, "toolbar menu: an entry per section"
+        [entry.props.section for entry in entries],
+        sections,
+        "main menu: an entry per toolbar section",
     )
-    menu_button = tb.menu_entries.get_ancestor(Gtk.MenuButton)
+    menu_button = win.main_menu_button
     menu_button.popup()
-    yield
+    yield from frames(3)
+    yield from shot(menu_button.get_popover(), "28q-main-menu")
+    menu_button.get_popover().set_property("visible-submenu", _("_Toolbar Sections"))
+    yield from frames(3)
+    check(all(entry.get_mapped() for entry in entries), "toolbar sections submenu shown")
     icons = {
         True: "exqui-section-collapsed-symbolic",
         False: "exqui-section-expanded-symbolic",
@@ -382,9 +389,9 @@ def collapsible_sections(ctx):
     )
     win.activate_action("win.collapse-data-buttons", None)  # both states
     yield
-    tops = [entry.compute_bounds(tb.menu_entries)[1].get_y() for entry in entries]
+    tops = [entry.compute_bounds(win.section_entries)[1].get_y() for entry in entries]
     check(tops[1] - tops[0] < 50, f"toolbar menu: compact rows ({tops[1] - tops[0]})")
-    yield from shot(tb.menu_entries, "28g-toolbar-menu")
+    yield from shot(menu_button.get_popover(), "28g-toolbar-menu")
     win.activate_action("win.collapse-data-buttons", None)
     menu_button.popdown()
     yield
