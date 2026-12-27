@@ -72,6 +72,7 @@ ui_blueprint_groups = {
         'toolbar',
     ],
     'widgets': [
+        'border_line_check',
         'font_button',
     ],
 }

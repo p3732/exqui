@@ -10,22 +10,27 @@ menu borders_menu {
   }
 
   section {
-    label: _("Line Style");
-    // its row shows the selected style (CellsSection.show_border_line)
+    item {
+      custom: "border_line_row";
+    }
+
+    // hidden by CellsSection, opened by the row above
     submenu {
       label: _("Line Style");
 
-      item {
-        custom: "border_lines";
+      section {
+        item {
+          custom: "border_lines";
+        }
       }
-    }
-  }
 
-  section {
-    label: _("Color");
+      section {
+        label: _("Color");
 
-    item {
-      custom: "border_color_row";
+        item {
+          custom: "border_color_row";
+        }
+      }
     }
   }
 }
@@ -236,56 +241,78 @@ template $ExquiCellsSection: Box {
           }
         }
 
+        [border_line_row]
+        Button {
+          focus-on-click: false;
+          clicked => $on_border_line_row();
+
+          child: Box {
+            spacing: 12;
+
+            Label {
+              label: _("Line Style");
+              hexpand: true;
+              xalign: 0;
+            }
+
+            $ExquiBorderSample border_sample {
+              rgba: bind border_color.rgba;
+            }
+
+            Image {
+              icon-name: "go-next-symbolic";
+              accessible-role: presentation;
+
+              styles [
+                "dim-label",
+              ]
+            }
+          };
+
+          styles [
+            "flat",
+            "exqui-menu-text",
+          ]
+        }
+
         [border_lines]
-        Box border_lines {
+        Box {
           orientation: vertical;
 
-          CheckButton {
-            focus-on-click: false;
-            label: _("T_hin");
-            use-underline: true;
-            action-name: "win.border-line";
-            action-target: "'thin'";
+          $ExquiBorderLineCheck {
+            title: _("T_hin");
+            line: "thin";
+            rgba: bind border_color.rgba;
           }
 
-          CheckButton {
-            focus-on-click: false;
-            label: _("_Medium");
-            use-underline: true;
-            action-name: "win.border-line";
-            action-target: "'medium'";
+          $ExquiBorderLineCheck {
+            title: _("_Medium");
+            line: "medium";
+            rgba: bind border_color.rgba;
           }
 
-          CheckButton {
-            focus-on-click: false;
-            label: _("Thic_k");
-            use-underline: true;
-            action-name: "win.border-line";
-            action-target: "'thick'";
+          $ExquiBorderLineCheck {
+            title: _("Thic_k");
+            line: "thick";
+            rgba: bind border_color.rgba;
           }
 
-          CheckButton {
-            focus-on-click: false;
-            label: _("_Dashed");
-            use-underline: true;
-            action-name: "win.border-line";
-            action-target: "'dashed'";
+          $ExquiBorderLineCheck {
+            title: _("_Dashed");
+            line: "dashed";
+            rgba: bind border_color.rgba;
           }
 
-          CheckButton {
-            focus-on-click: false;
-            label: _("Dott_ed");
-            use-underline: true;
-            action-name: "win.border-line";
-            action-target: "'dotted'";
+          $ExquiBorderLineCheck {
+            title: _("Dott_ed");
+            line: "dotted";
+            rgba: bind border_color.rgba;
           }
 
-          CheckButton {
-            focus-on-click: false;
-            label: _("Do_uble");
-            use-underline: true;
-            action-name: "win.border-line";
-            action-target: "'double'";
+          $ExquiBorderLineCheck {
+            title: _("Do_uble");
+            line: "double";
+            rgba: bind border_color.rgba;
           }
         }
 
