@@ -2,22 +2,20 @@
 // SPDX-FileCopyrightText: 2026 The Exqui Contributors
 using Gtk 4.0;
 
-template $ExquiNumbersSection: Box {
-  spacing: 6;
+template $ExquiNumbersSection: $ExquiMenuSection {
+  $ExquiSectionButton {
+    icon: "exqui-decimals-fewer-symbolic";
+    title: _("Show Fewer Digits");
+    action-name: "win.fewer-decimals";
+    in-menu: bind template.collapsed;
+    keep-open: true;
+  }
 
-  Box {
-    Button {
-      focus-on-click: false;
-      icon-name: "exqui-decimals-fewer-symbolic";
-      tooltip-text: _("Show Fewer Digits");
-      action-name: "win.fewer-decimals";
-    }
-
-    Button {
-      focus-on-click: false;
-      icon-name: "exqui-decimals-more-symbolic";
-      tooltip-text: _("Show More Digits");
-      action-name: "win.more-decimals";
-    }
+  $ExquiSectionButton {
+    icon: "exqui-decimals-more-symbolic";
+    title: _("Show More Digits");
+    action-name: "win.more-decimals";
+    in-menu: bind template.collapsed;
+    keep-open: true;
   }
 }
