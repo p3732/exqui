@@ -10,14 +10,15 @@ from ..widgets.color_blob import ColorBlob
 
 @Gtk.Template(resource_path="/io/github/p3732/exqui/ui/section.ui")
 class ToolbarSection(Gtk.Box):
-    """Collapsible `content`, shown in a popover while collapsed."""
+    """A popover shows the content while collapsed. The content can bring its `own_popover` instead
+    and is then hidden itself."""
 
     __gtype_name__ = "ExquiToolbarSection"
 
     MORE = "pan-down-symbolic"
 
     summary = Gtk.Template.Child()
-    popover = Gtk.Template.Child()
+    content_popover: Gtk.Popover = Gtk.Template.Child()
     overview = Gtk.Template.Child()
 
     section = GObject.Property(type=str)  # as in win.collapse-<section>-buttons
@@ -28,6 +29,10 @@ class ToolbarSection(Gtk.Box):
         self._content: Gtk.Widget | None = None
         self._collapsed = False
         super().__init__(**kwargs)
+
+    @property
+    def popover(self) -> Gtk.Popover:
+        return self.summary.get_popover()
 
     @GObject.Property(type=Gtk.Widget)
     def content(self) -> Gtk.Widget | None:
@@ -54,11 +59,13 @@ class ToolbarSection(Gtk.Box):
             self._place_content()
 
     def _release_content(self) -> None:
+        self.popover.popdown()
         if self._content.get_parent() is self:
             self.remove(self._content)
         else:
-            self.popover.popdown()
-            self.popover.set_child(None)
+            self.content_popover.set_child(None)
+        if self.popover is not self.content_popover:
+            self.summary.set_popover(self.content_popover)
 
     def _place_content(self) -> None:
         if self._content is None:
@@ -66,10 +73,15 @@ class ToolbarSection(Gtk.Box):
         # optional: adjust for the popover
         if (show_collapsed := getattr(self._content, "show_collapsed", None)) is not None:
             show_collapsed(self._collapsed)
-        if self._collapsed:
+        own_popover = getattr(self._content, "own_popover", None)
+        self._content.set_visible(not self._collapsed or own_popover is None)
+        if self._collapsed and own_popover is not None:
+            self.summary.set_popover(own_popover)
+            self.append(self._content)
+        elif self._collapsed:
             for name in getattr(self._content, "POPOVER_STYLES", ()):
-                self.popover.add_css_class(name)
-            self.popover.set_child(self._content)
+                self.content_popover.add_css_class(name)
+            self.content_popover.set_child(self._content)
         else:
             self.append(self._content)
 
