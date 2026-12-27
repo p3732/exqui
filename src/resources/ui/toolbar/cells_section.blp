@@ -32,10 +32,14 @@ menu borders_menu {
         }
       }
     }
+
+    item {
+      custom: "cell_entries";
+    }
   }
 }
 
-template $ExquiCellsSection: Box {
+template $ExquiCellsSection: $ExquiMenuSection {
   spacing: 6;
 
   Box {
@@ -241,6 +245,16 @@ template $ExquiCellsSection: Box {
           }
         }
 
+        // holds cell_buttons while the section is collapsed
+
+        [cell_entries]
+        Box cell_entries {
+          visible: bind template.collapsed;
+          orientation: vertical;
+
+          Separator {}
+        }
+
         [border_line_row]
         Button {
           focus-on-click: false;
@@ -371,47 +385,53 @@ template $ExquiCellsSection: Box {
     }
   }
 
-  ToggleButton {
-    focus-on-click: false;
-    icon-name: "exqui-freeze-panes-symbolic";
-    tooltip-text: _("Freeze Rows and Columns Above and Left of the Active Cell");
-    action-name: "win.freeze";
+  Box cell_buttons {
+    orientation: bind template.orientation;
 
-    styles [
-      "flat",
-    ]
-  }
-
-  ToggleButton {
-    focus-on-click: false;
-    icon-name: "exqui-merge-cells-symbolic";
-    tooltip-text: _("Merge Cells");
-    action-name: "win.merge";
-
-    styles [
-      "flat",
-    ]
-  }
-
-  Box {
-    styles [
-      "linked",
-    ]
-
-    // also protects the sheet if needed
-    ToggleButton {
-      focus-on-click: false;
-      icon-name: "exqui-lock-symbolic";
-      tooltip-text: _("Protect Cells");
-      action-name: "win.lock-cells";
+    $ExquiSectionButton {
+      accessible-role: toggle_button;
+      icon: "exqui-freeze-panes-symbolic";
+      title: _("Freeze Panes");
+      description: _("Freeze Rows and Columns Above and Left of the Active Cell");
+      action-name: "win.freeze";
+      in-menu: bind template.collapsed;
     }
 
-    // active while the sheet is protected
-    ToggleButton {
-      focus-on-click: false;
-      icon-name: "exqui-protect-sheet-symbolic";
-      tooltip-text: _("Sheet Protection");
-      action-name: "win.protect-sheet";
+    $ExquiSectionButton {
+      accessible-role: toggle_button;
+      icon: "exqui-merge-cells-symbolic";
+      title: _("Merge Cells");
+      action-name: "win.merge";
+      in-menu: bind template.collapsed;
+    }
+
+    Separator {
+      visible: bind template.collapsed;
+    }
+
+    Box {
+      orientation: bind template.orientation;
+
+      styles [
+        "linked",
+      ]
+
+      // also protects the sheet if needed
+      $ExquiSectionButton {
+        accessible-role: toggle_button;
+        icon: "exqui-lock-symbolic";
+        title: _("Protect Cells");
+        action-name: "win.lock-cells";
+        in-menu: bind template.collapsed;
+      }
+
+      $ExquiSectionButton {
+        accessible-role: toggle_button;
+        icon: "exqui-protect-sheet-symbolic";
+        title: _("Sheet Protection");
+        action-name: "win.protect-sheet";
+        in-menu: bind template.collapsed;
+      }
     }
   }
 }

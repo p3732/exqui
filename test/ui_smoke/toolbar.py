@@ -4,7 +4,7 @@
 """Smoke steps: formatting toolbar layout, focus, collapsible sections."""
 
 from exqui.core.base.address import Range
-from gi.repository import Gtk
+from gi.repository import GLib, Gtk
 
 from .util import (
     check,
@@ -512,6 +512,73 @@ def numbers_menu(ctx):
     ctx.grid.select_range(Range.parse("B2"))
     yield from _section_menu(win, win.toolbar.numbers_group)
     check_eq(sheet.style(1, 1).number_format, "0.0000", "numbers menu: 1.5 with three more digits")
+
+
+def cells_menu(ctx):
+    win, grid, sheet = ctx.win, ctx.grid, ctx.sheet
+    _expand_sections(win)
+    group, cells = win.toolbar.borders_group, win.toolbar.cells
+    entries = find_buttons_in(cells.cell_buttons)
+    grid.select_range(Range.parse("B2:C3"))
+    yield from shot(cells, "28k-border-icons")
+    win.activate_action("win.collapse-border-buttons", None)
+    yield from frames(3)
+    adjustment = group.get_ancestor(Gtk.ScrolledWindow).get_hadjustment()
+    adjustment.set_value(group.compute_bounds(group.get_parent())[1].get_x())
+    yield from frames(3)
+    check(not cells.get_mapped() and group.summary.get_mapped(), "collapsed: overview button only")
+    group.summary.popup()
+    yield from frames(20)
+    row = cells.border_sample.get_ancestor(Gtk.Button)
+    tops = [b.compute_bounds(group.popover)[1].get_y() for b in (row, *entries)]
+    check(
+        group.popover is cells.borders_popover
+        and all(b.get_mapped() for b in (row, *entries))
+        and [b - a for a, b in zip(tops, tops[1:])] == [45, 32, 45, 32],
+        f"cells menu: borders, line style, then the other entries ({tops})",
+    )
+    yield from shot(group.popover, "28j-border-menu")
+    row.emit("clicked")
+    yield from frames(3)
+    check(
+        cells.border_color.get_mapped() and not entries[0].get_mapped(),
+        "cells menu: line style submenu",
+    )
+    win.activate_action("win.border-line", GLib.Variant.new_string("thin"))
+    yield from frames(3)
+    win.activate_action("win.borders", GLib.Variant.new_string("all"))
+    check(
+        sheet.style(1, 1).border_top == "thin" and group.popover.get_visible(),
+        "cells menu: stays open after applying borders",
+    )
+    merge = next(b for b in entries if b.get_action_name() == "win.merge")
+    merge.emit("clicked")
+    yield
+    check(
+        sheet.merges == [Range.parse("B2:C3")]
+        and merge.get_active()
+        and not group.popover.get_visible(),
+        "cells menu: merge entry merges, is pressed and closes the menu",
+    )
+    undo(win, 2)
+    ctx.app.activate_action("about", None)
+    yield
+    if (dialog := win.get_visible_dialog()) is not None:
+        dialog.close()
+    yield
+    win.activate_action("win.collapse-border-buttons", None)
+    yield from frames(20)
+    check(
+        cells.borders_button.get_popover() is cells.borders_popover
+        and all(b.get_mapped() for b in entries)
+        and not cells.cell_entries.get_visible(),
+        "expanded again: borders button has its menu back, without the entries",
+    )
+    yield from shot(cells, "28l-border-icons-again")
+    cells.borders_button.popup()
+    yield from frames(3)
+    check(cells.borders_popover.get_visible() and row.get_mapped(), "expanded: borders menu opens")
+    cells.borders_popover.popdown()
 
 
 def data_menu(ctx):

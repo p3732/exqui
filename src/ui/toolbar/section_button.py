@@ -12,6 +12,7 @@ class SectionButton(Gtk.ToggleButton):
 
     icon = GObject.Property(type=str)
     title = GObject.Property(type=str)
+    description = GObject.Property(type=str)
     shortcut = GObject.Property(type=str)  # accelerator, only shown
     in_menu = GObject.Property(type=bool, default=False)
     keep_open = GObject.Property(type=bool, default=False)  # the menu, for repeated clicks
@@ -24,9 +25,17 @@ class SectionButton(Gtk.ToggleButton):
         return Gtk.accelerator_get_label(key, modifiers)
 
     @Gtk.Template.Callback()
-    def tooltip(self, _button, title: str, shortcut: str | None, in_menu: bool) -> str | None:
+    def tooltip(
+        self,
+        _button,
+        title: str,
+        description: str | None,
+        shortcut: str | None,
+        in_menu: bool,
+    ) -> str | None:
         if in_menu:
-            return None
+            return description or None
+        title = description or title
         return f"{title} ({self.shortcut_text(self, shortcut)})" if shortcut else title
 
     @Gtk.Template.Callback()

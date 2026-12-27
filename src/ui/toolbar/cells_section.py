@@ -6,10 +6,12 @@
 from gi.repository import Gtk
 
 from ..widgets import border_sample, color_blob, color_button  # noqa: F401  (register types)
+from .menu_section import MenuSection
+from .section_button import SectionButton  # noqa: F401  (used in cells_section.blp)
 
 
 @Gtk.Template(resource_path="/io/github/p3732/exqui/ui/cells_section.ui")
-class CellsSection(Gtk.Box):
+class CellsSection(MenuSection):
     __gtype_name__ = "ExquiCellsSection"
 
     last_border_button = Gtk.Template.Child()
@@ -18,6 +20,8 @@ class CellsSection(Gtk.Box):
     border_sample = Gtk.Template.Child()
     border_color = Gtk.Template.Child()
     border_blob = Gtk.Template.Child()
+    cell_buttons: Gtk.Box = Gtk.Template.Child()
+    cell_entries: Gtk.Box = Gtk.Template.Child()
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -26,6 +30,22 @@ class CellsSection(Gtk.Box):
         if self._submenu_item is not None:
             self._submenu_item.set_visible(False)
         self.show_border_line("thin")  # as win.border-line
+
+    @property
+    def own_popover(self) -> Gtk.PopoverMenu:
+        """The borders menu, for ToolbarSection."""
+        return self.borders_popover
+
+    def show_collapsed(self, collapsed: bool) -> None:
+        super().show_collapsed(collapsed)
+        parent = self.cell_entries if collapsed else self
+        if self.cell_buttons.get_parent() is not parent:
+            self.cell_buttons.get_parent().remove(self.cell_buttons)
+            parent.append(self.cell_buttons)
+        self.cell_buttons.set_spacing(0 if collapsed else self.get_spacing())
+        popover = None if collapsed else self.borders_popover
+        if self.borders_button.get_popover() is not popover:
+            self.borders_button.set_popover(popover)
 
     def overview(self, frozen: bool, merged: bool, locked: bool) -> list[tuple[str, object]]:
         icons = {
