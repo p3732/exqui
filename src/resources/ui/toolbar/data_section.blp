@@ -2,60 +2,71 @@
 // SPDX-FileCopyrightText: 2026 The Exqui Contributors
 using Gtk 4.0;
 
-template $ExquiDataSection: Box {
+template $ExquiDataSection: $ExquiMenuSection {
   spacing: 6;
 
   Box {
-    Button {
-      focus-on-click: false;
-      icon-name: "exqui-table-symbolic";
-      tooltip-text: _("Create Table (Ctrl+T)");
+    orientation: bind template.orientation;
+
+    $ExquiSectionButton {
+      icon: "exqui-table-symbolic";
+      title: _("Create Table");
+      shortcut: "<Control>t";
       action-name: "win.create-table";
+      in-menu: bind template.collapsed;
     }
 
-    ToggleButton {
-      focus-on-click: false;
-      icon-name: "exqui-filter-symbolic";
-      tooltip-text: _("Filter (Ctrl+Shift+L)");
+    $ExquiSectionButton {
+      accessible-role: toggle_button;
+      icon: "exqui-filter-symbolic";
+      title: _("Filter");
+      shortcut: "<Control><Shift>l";
       action-name: "win.filter";
+      in-menu: bind template.collapsed;
     }
   }
 
+  Separator {
+    visible: bind template.collapsed;
+  }
+
   Box {
+    orientation: bind template.orientation;
+
     styles [
       "linked",
     ]
 
-    Button {
-      focus-on-click: false;
-      icon-name: "view-sort-descending-symbolic";
-      tooltip-text: _("Sort A–Z");
+    $ExquiSectionButton {
+      icon: "view-sort-descending-symbolic";
+      title: _("Sort A–Z");
       action-name: "win.sort-ascending";
+      in-menu: bind template.collapsed;
     }
 
-    Button {
-      focus-on-click: false;
-      icon-name: "view-sort-ascending-symbolic";
-      tooltip-text: _("Sort Z–A");
+    $ExquiSectionButton {
+      icon: "view-sort-ascending-symbolic";
+      title: _("Sort Z–A");
       action-name: "win.sort-descending";
+      in-menu: bind template.collapsed;
     }
 
-    Button {
-      focus-on-click: false;
-      icon-name: "exqui-sort-symbolic";
-      tooltip-text: _("Custom Sort");
+    $ExquiSectionButton {
+      icon: "exqui-sort-symbolic";
+      title: _("Custom Sort");
       action-name: "win.sort-dialog";
+      in-menu: bind template.collapsed;
     }
   }
 
-  Button {
-    focus-on-click: false;
-    icon-name: "exqui-validation-symbolic";
-    tooltip-text: _("Data Validation");
-    action-name: "win.validation";
+  Separator {
+    visible: bind template.collapsed;
+  }
 
-    styles [
-      "flat",
-    ]
+  $ExquiSectionButton {
+    icon: "exqui-validation-symbolic";
+    title: _("Data Validation");
+    action-name: "win.validation";
+    in-menu: bind template.collapsed;
   }
 }
