@@ -47,14 +47,6 @@ class CellsSection(MenuSection):
         if self.borders_button.get_popover() is not popover:
             self.borders_button.set_popover(popover)
 
-    def overview(self, frozen: bool, merged: bool, locked: bool) -> list[tuple[str, object]]:
-        icons = {
-            "exqui-freeze-panes-symbolic": frozen,
-            "exqui-merge-cells-symbolic": merged,
-            "exqui-lock-symbolic": locked,
-        }
-        return [("icon", name) for name, on in icons.items() if on]
-
     def show_border_line(self, line: str) -> None:
         """Also leaves the submenu with the line styles."""
         self.border_sample.props.line = line

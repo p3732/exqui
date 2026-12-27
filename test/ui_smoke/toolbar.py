@@ -314,6 +314,13 @@ def collapsible_sections(ctx):
         ["exqui-table-symbolic", "pan-down-symbolic"],
         "nothing to show: first icon, then 'more'",
     )
+    win.activate_action("win.freeze", None)
+    check_eq(
+        overview(tb.borders_group),
+        ["exqui-borders-symbolic", "pan-down-symbolic"],
+        "collapsed cells section: always the borders icon, also with frozen panes",
+    )
+    undo(win)
     check(
         all(overview(g)[-1] == "pan-down-symbolic" for g in tb.sections()),
         "every collapsed section ends with 'more'",

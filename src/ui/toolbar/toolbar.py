@@ -62,20 +62,14 @@ class Toolbar(Gtk.Box):
         style: Style,
         base_font: Pango.FontDescription,
         *,
-        frozen: bool,
-        merged: bool,
         filtered: bool,
-        locked: bool,
     ) -> None:
         """Show the active cell's settings, also in collapsed sections."""
         self.text.show_valign(style.valign)
         self.font.show_style(style, base_font)
         self.text_group.show_overview(self.text.overview(style), "")
         self.numbers_group.show_overview([], "exqui-decimals-more-symbolic")
-        self.borders_group.show_overview(
-            self.cells.overview(frozen, merged, locked),
-            self.cells.last_border_button.get_icon_name(),
-        )
+        self.borders_group.show_overview([], "exqui-borders-symbolic")
         self.data_group.show_overview(
             [("icon", "exqui-filter-symbolic")] if filtered else [], "exqui-table-symbolic"
         )
