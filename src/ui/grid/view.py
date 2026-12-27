@@ -1236,9 +1236,9 @@ class GridView(
                     "message",
                     ngettext(
                         "{count} pasted value does not meet the data validation – "
-                        "Circle Invalid Data in the main menu marks it",
+                        "Circle Invalid Data in the toolbar marks it",
                         "{count} pasted values do not meet the data validation – "
-                        "Circle Invalid Data in the main menu marks them",
+                        "Circle Invalid Data in the toolbar marks them",
                         invalid,
                     ).format(count=invalid),
                 )
