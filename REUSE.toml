@@ -45,6 +45,7 @@ path = [
     "src/resources/icons/scalable/actions/draggable-symbolic.svg",
     "src/resources/icons/scalable/actions/eraser-symbolic.svg",
     "src/resources/icons/scalable/actions/eye-closed-symbolic.svg",
+    "src/resources/icons/scalable/actions/font-symbolic.svg",
     "src/resources/icons/scalable/actions/image-symbolic.svg",
     "src/resources/icons/scalable/actions/money-symbolic.svg",
     "src/resources/icons/scalable/actions/padlock-closed-symbolic.svg",

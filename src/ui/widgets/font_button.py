@@ -13,6 +13,7 @@ class FontButton(Gtk.Button):
     __gtype_name__ = "ExquiFontButton"
 
     family = GObject.Property(type=str, default="")
+    in_menu = GObject.Property(type=bool, default=False)
 
     dialog: Gtk.FontDialog = Gtk.Template.Child()
     missing_icon: Gtk.Image = Gtk.Template.Child()
@@ -25,6 +26,10 @@ class FontButton(Gtk.Button):
     @Gtk.Template.Callback()
     def is_missing(self, _button, family: str | None) -> bool:
         return bool(family) and self._installed(family) is None
+
+    @Gtk.Template.Callback()
+    def spacing(self, _button, in_menu: bool) -> int:
+        return 9 if in_menu else 6
 
     @Gtk.Template.Callback()
     def tooltip(self, _button, family: str | None) -> str:

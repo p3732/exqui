@@ -2,17 +2,34 @@
 // SPDX-FileCopyrightText: 2026 The Exqui Contributors
 using Gtk 4.0;
 
-template $ExquiFontSection: Box {
+template $ExquiFontSection: $ExquiMenuSection {
   spacing: 6;
+  // as section titles in GTK's menus
+  Label {
+    visible: bind template.collapsed;
+    label: _("Font");
+    xalign: 0;
 
-  Box {
+    styles [
+      "separator",
+      "title",
+    ]
+  }
+
+  Box font_row {
     styles [
       "linked",
     ]
 
     $ExquiFontButton font_button {
       focus-on-click: false;
+      hexpand: bind template.collapsed;
+      in-menu: bind template.collapsed;
       notify::family => $on_font_family();
+
+      styles [
+        "exqui-menu-text",
+      ]
     }
 
     SpinButton font_size {
@@ -38,18 +55,48 @@ template $ExquiFontSection: Box {
     }
   }
 
+  // only in the menu, then holds the font size
+  Box size_row {
+    visible: bind template.collapsed;
+    spacing: 9;
+
+    Image {
+      icon-name: "exqui-font-size-symbolic";
+      accessible-role: presentation;
+    }
+
+    Label {
+      label: _("Size");
+      xalign: 0;
+      hexpand: true;
+    }
+
+    styles [
+      "exqui-menu-row",
+    ]
+  }
+
+  Separator {
+    visible: bind template.collapsed;
+  }
+
   Box {
+    orientation: bind template.orientation;
+
     $ExquiColorButton bg_color {
       role: "bg";
       focus-on-click: false;
       icon-name: "exqui-fill-color-symbolic";
-      tooltip-text: _("Background Color");
+      tooltip-text: bind $color_tooltip(bg_color.title, template.collapsed) as <string>;
       title: _("Background Color");
+      in-menu: bind template.collapsed;
       notify::rgba => $on_bg_color();
 
       styles [
         "flat",
         "image-button",
+        "color",
+        "exqui-menu-text",
       ]
     }
 
@@ -57,13 +104,16 @@ template $ExquiFontSection: Box {
       role: "fg";
       focus-on-click: false;
       icon-name: "exqui-text-color-symbolic";
-      tooltip-text: _("Font Color");
+      tooltip-text: bind $color_tooltip(fg_color.title, template.collapsed) as <string>;
       title: _("Font Color");
+      in-menu: bind template.collapsed;
       notify::rgba => $on_fg_color();
 
       styles [
         "flat",
         "image-button",
+        "color",
+        "exqui-menu-text",
       ]
     }
   }
