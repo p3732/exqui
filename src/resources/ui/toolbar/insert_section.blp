@@ -3,47 +3,29 @@
 using Gtk 4.0;
 
 template $ExquiInsertSection: Box {
-  Button {
-    focus-on-click: false;
-    icon-name: "exqui-chart-symbolic";
-    tooltip-text: _("Insert Chart");
+  $ExquiSectionButton {
+    icon: "exqui-chart-symbolic";
+    title: _("Insert Chart");
     action-name: "win.insert-chart";
-
-    styles [
-      "flat",
-    ]
   }
 
-  Button {
-    focus-on-click: false;
-    icon-name: "exqui-image-symbolic";
-    tooltip-text: _("Insert Image");
+  $ExquiSectionButton {
+    icon: "exqui-image-symbolic";
+    title: _("Insert Image");
     action-name: "win.insert-image";
-
-    styles [
-      "flat",
-    ]
   }
 
-  Button {
-    focus-on-click: false;
-    icon-name: "exqui-chain-link-symbolic";
-    tooltip-text: _("Add Link (Ctrl+K)");
+  $ExquiSectionButton {
+    icon: "exqui-chain-link-symbolic";
+    title: _("Add Link");
+    shortcut: "<Control>k";
     action-name: "win.edit-link";
-
-    styles [
-      "flat",
-    ]
   }
 
-  Button {
-    focus-on-click: false;
-    icon-name: "exqui-comment-symbolic";
-    tooltip-text: _("Add Note (Shift+F2)");
+  $ExquiSectionButton {
+    icon: "exqui-comment-symbolic";
+    title: _("Add Note");
+    shortcut: "<Shift>F2";
     action-name: "win.edit-note";
-
-    styles [
-      "flat",
-    ]
   }
 }

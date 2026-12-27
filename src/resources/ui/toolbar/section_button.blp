@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The Exqui Contributors
+using Gtk 4.0;
+
+template $ExquiSectionButton: Button {
+  focus-on-click: false;
+  tooltip-text: bind $tooltip(template.title, template.shortcut, template.in-menu) as <string>;
+  clicked => $on_clicked();
+
+  styles [
+    "flat",
+    "image-button",
+    "exqui-menu-text",
+  ]
+
+  child: Box {
+    homogeneous: bind template.in-menu inverted; // centers the icon
+    spacing: 9;
+
+    Image {
+      icon-name: bind template.icon;
+      accessible-role: presentation;
+    }
+
+    Label {
+      label: bind template.title;
+      visible: bind template.in-menu;
+      xalign: 0;
+      hexpand: true;
+    }
+
+    Label {
+      label: bind $shortcut_text(template.shortcut) as <string>;
+      visible: bind template.in-menu;
+      margin-start: 12;
+
+      styles [
+        "dim-label",
+      ]
+    }
+  };
+}
