@@ -352,6 +352,26 @@ def borders(ctx):
         "exqui-border-diagonal-cross-symbolic",
         "the diagonal border becomes the repeated one",
     )
+    for rng, preset in (("H21:I22", "vertical"), ("K21:L22", "horizontal")):
+        grid.select_range(Range.parse(rng))
+        win.activate_action("win.borders", GLib.Variant.new_string(preset))
+        r, c = grid.selection.active
+        styles = [sheet.style(r + i, c + j) for i in (0, 1) for j in (0, 1)]
+        lines = {(s.border_left, s.border_right, s.border_top, s.border_bottom) for s in styles}
+        check_eq(
+            lines,
+            {
+                ("medium",) * 2 + (None,) * 2
+                if preset == "vertical"
+                else (None,) * 2 + ("medium",) * 2
+            },
+            f"{preset} borders: between and around the cells",
+        )
+        check_eq(
+            win.toolbar.cells.last_border_button.get_icon_name(),
+            f"exqui-border-{preset}-symbolic",
+            f"{preset} borders become the repeated ones",
+        )
     grid.select_range(Range.parse("H20"))
     yield
     yield from shot(win, "15-borders")
@@ -386,7 +406,7 @@ def borders(ctx):
         if b.get_action_name()
     }
     presets = [target for action, target in by_target if action == "win.borders"]
-    check_eq(len(presets), 13, "borders popover has 13 border buttons")
+    check_eq(len(presets), 15, "borders popover has 15 border buttons")
     check_eq(
         {by_target[("win.borders", preset)].get_height() for preset in presets},
         {32},
@@ -402,9 +422,10 @@ def borders(ctx):
     check(
         preset_row("all") == ["all", "outside", "inside", "inside-vertical", "inside-horizontal"]
         and preset_row("none") == ["none", "top", "bottom", "left", "right"]
-        and preset_row("diagonal-up") == ["diagonal-down", "diagonal-up", "diagonal-cross"],
+        and preset_row("diagonal-up")
+        == ["diagonal-down", "diagonal-up", "diagonal-cross", "vertical", "horizontal"],
         f"border rows: all/outside/inside/between columns/between rows, then none and sides, "
-        f"then diagonals ({preset_row('all')}, {preset_row('none')}, {preset_row('diagonal-up')})",
+        f"then diagonals and all vertical/horizontal lines ({preset_row('all')}, {preset_row('none')}, {preset_row('diagonal-up')})",
     )
     check(
         isinstance(borders_button.get_popover(), Gtk.PopoverMenu)

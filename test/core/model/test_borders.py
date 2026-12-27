@@ -48,6 +48,21 @@ def test_presets():
     assert horizontal[(1, 1)] == {"border_bottom": "thin"} and horizontal[(2, 1)] == {
         "border_top": "thin"
     }
+    # with the outer edges: the same for every cell
+    for preset, sides in (("vertical", ("left", "right")), ("horizontal", ("top", "bottom"))):
+        changes = sheet_ops.preset_changes(rng, preset, "thin")
+        assert set(changes) == set(rng.cells())
+        assert all(attrs == {f"border_{s}": "thin" for s in sides} for attrs in changes.values())
+
+
+def test_vertical_preset_toggles():
+    wb, sheet = make({"A1": "x"})
+    rng = R("B2:C3")
+    wb.execute(sheet_ops.apply_borders(sheet, rng, "vertical", "thin"))
+    style = sheet.style(1, 1)
+    assert (style.border_left, style.border_right, style.border_top) == ("thin", "thin", None)
+    wb.execute(sheet_ops.apply_borders(sheet, rng, "vertical", "thin"))
+    assert sheet.style(1, 1) == sheet.style(2, 2) == DEFAULT_STYLE
 
 
 def test_native_roundtrip(tmp_path):

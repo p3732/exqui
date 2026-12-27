@@ -93,6 +93,7 @@
     <file preprocess="xml-stripblanks">exqui-border-diagonal-cross-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-border-diagonal-down-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-border-diagonal-up-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-border-horizontal-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-border-inside-horizontal-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-border-inside-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-border-inside-vertical-symbolic.svg</file>
@@ -101,6 +102,7 @@
     <file preprocess="xml-stripblanks">exqui-border-outside-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-border-right-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-border-top-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-border-vertical-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-borders-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-chart-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-comment-no-symbolic.svg</file>

@@ -926,6 +926,8 @@ class ExquiWindow(
         "inside": _("Inside Borders"),
         "inside-vertical": _("Vertical Inside Borders"),
         "inside-horizontal": _("Horizontal Inside Borders"),
+        "vertical": _("Vertical Borders"),
+        "horizontal": _("Horizontal Borders"),
         "top": _("Top Border"),
         "bottom": _("Bottom Border"),
         "left": _("Left Border"),

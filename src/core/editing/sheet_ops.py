@@ -183,13 +183,8 @@ def set_cell_protection(sheet: Sheet, rng: Ranges, locked: bool) -> Command | No
 def preset_changes(
     rng: Range, preset: str, spec: str | None
 ) -> dict[tuple[int, int], dict[str, str | bool | None]]:
-    """{(row, col): {style field: value}} applying a border preset to rng.
-
-    Presets: all, outside, inside, inside-vertical, inside-horizontal, top,
-    bottom, left, right, diagonal-down, diagonal-up, diagonal-cross (both, in
-    each cell), none (clears sides and diagonals). A diagonal preset also sets
-    the line of an existing diagonal.
-    """
+    """Returns {(row, col): {style field: value}}. A diagonal preset also sets the line of an
+    existing diagonal."""
     diagonals = {
         "diagonal-down": ("diagonal_down",),
         "diagonal-up": ("diagonal_up",),
@@ -218,6 +213,8 @@ def preset_changes(
                 and not edges[side]
                 or (preset == "inside-vertical" and side in ("left", "right") and not edges[side])
                 or (preset == "inside-horizontal" and side in ("top", "bottom") and not edges[side])
+                or (preset == "vertical" and side in ("left", "right"))
+                or (preset == "horizontal" and side in ("top", "bottom"))
                 or preset == side
                 and edges[side]
             ):
