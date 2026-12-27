@@ -9,7 +9,7 @@ import ast
 from fnmatch import fnmatch
 
 import pytest
-from helpers import SRC
+from helpers import SRC, syntax_tree
 
 CORE = SRC / "core"
 
@@ -53,7 +53,7 @@ def _layer(module: str) -> int:
 def _imports(module: str) -> set[str]:
     """core/ modules imported outside `if TYPE_CHECKING:`."""
     path = FILES[module]
-    tree = ast.parse(path.read_text(encoding="utf-8"))
+    tree = syntax_tree(path)
     typing_only = {
         id(n)
         for node in tree.body
