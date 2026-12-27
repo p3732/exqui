@@ -80,15 +80,16 @@
   color: var(--accent-color);
 }
 
-/* toolbar: fade buttons scrolled off at the sides (from Nautilus' path bar) */
+/* This fade is from Nautilus' path bar. The border is a shadow because a real one would
+   not be drawn on top of the gradient. */
 .exqui-toolbar > scrolledwindow undershoot.left {
   background: linear-gradient(to right, var(--headerbar-shade-color) 6px, transparent 24px);
-  border-left: solid 1px var(--border-color);
+  box-shadow: inset 1px 0 var(--border-color);
 }
 
 .exqui-toolbar > scrolledwindow undershoot.right {
   background: linear-gradient(to left, var(--headerbar-shade-color) 6px, transparent 24px);
-  border-right: solid 1px var(--border-color);
+  box-shadow: inset -1px 0 var(--border-color);
 }
 
 /* toolbar: horizontal scrollbar sits flush with the bottom edge */

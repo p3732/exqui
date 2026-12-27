@@ -232,6 +232,11 @@ def redo_button(ctx):
     min_w = win.get_content().measure(Gtk.Orientation.HORIZONTAL, -1)[0]
     check(min_w <= 360, f"narrow: fits with the redo button (minimum {min_w})")
     yield from shot(win, "04d-narrow-redo")
+    adjustment = win.toolbar.text_group.get_ancestor(Gtk.ScrolledWindow).get_hadjustment()
+    adjustment.set_value(60)
+    yield from frames(20)
+    yield from shot(win, "04e-narrow-scrolled")  # border and shadow at both sides
+    adjustment.set_value(0)
     redo.emit("clicked")
     yield from until(lambda: not redo.get_mapped(), 20)
     check(sheet.raw(0, 6) == "x" and not redo.get_mapped(), "narrow: redoes, then hides")
