@@ -176,6 +176,12 @@ popover.menu.exqui-button-menu button.flat:checked {
   background-color: color-mix(in srgb, currentColor 19%, transparent);
 }
 
+/* make icon buttons as high as menu items */
+popover.menu.exqui-button-menu button.flat.image-button {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
 /* rows holding a control, e.g. a spin button at the end */
 popover.menu.exqui-button-menu .exqui-menu-row {
   padding: 0 0 0 12px;
