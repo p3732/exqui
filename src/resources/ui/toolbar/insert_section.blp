@@ -7,12 +7,14 @@ template $ExquiInsertSection: Box {
     icon: "exqui-chart-symbolic";
     title: _("Insert Chart");
     action-name: "win.insert-chart";
+    in-menu: bind template.collapsed;
   }
 
   $ExquiSectionButton {
     icon: "exqui-image-symbolic";
     title: _("Insert Image");
     action-name: "win.insert-image";
+    in-menu: bind template.collapsed;
   }
 
   $ExquiSectionButton {
@@ -20,6 +22,7 @@ template $ExquiInsertSection: Box {
     title: _("Add Link");
     shortcut: "<Control>k";
     action-name: "win.edit-link";
+    in-menu: bind template.collapsed;
   }
 
   $ExquiSectionButton {
@@ -27,5 +30,6 @@ template $ExquiInsertSection: Box {
     title: _("Add Note");
     shortcut: "<Shift>F2";
     action-name: "win.edit-note";
+    in-menu: bind template.collapsed;
   }
 }

@@ -174,6 +174,11 @@ popover.menu.exqui-button-menu button.flat:active {
   background-color: color-mix(in srgb, currentColor 19%, transparent);
 }
 
+/* as in GTK's menus */
+popover.menu.exqui-button-menu > contents > box {
+  padding: 6px;
+}
+
 /* selection indicator: count framed like a grid selection; fill handle: a square
    background in the box's bottom-right corner, its padding overlapping the label border */
 .exqui-selection-frame {
