@@ -158,7 +158,7 @@ popover.menu.exqui-flat-buttons box.horizontal-buttons > button.model:active {
   background-color: color-mix(in srgb, currentColor 19%, transparent);
 }
 
-/* menus of buttons (borders, collapsed toolbar sections): flat like the context menu's */
+/* also flat when checked, as these menus show a checkmark instead */
 popover.menu.exqui-button-menu button.flat {
   margin: 0;
   background: none;
@@ -171,8 +171,7 @@ popover.menu.exqui-button-menu button.flat:hover {
   background-color: color-mix(in srgb, currentColor 10%, transparent);
 }
 
-popover.menu.exqui-button-menu button.flat:active,
-popover.menu.exqui-button-menu button.flat:checked {
+popover.menu.exqui-button-menu button.flat:active {
   background-color: color-mix(in srgb, currentColor 19%, transparent);
 }
 
