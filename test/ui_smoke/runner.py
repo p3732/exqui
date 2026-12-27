@@ -6,8 +6,11 @@
 Environment variables:
 - EXQUI_SMOKE_ONLY=data.tables,toolbar picks steps (`area.step`) or areas
 - EXQUI_SMOKE_SHUFFLE=<seed> shuffles them
-- EXQUI_SMOKE_SHARD=<i>/<n> runs every n-th of them, starting with the i-th (from 0); set by
+- EXQUI_SMOKE_SHARD=<i>/<n> runs only the i-th (from 0) of n parts; set by
   build-aux/run-ui-smoke.sh for EXQUI_SMOKE_JOBS parallel processes
+- EXQUI_SMOKE_TIMES=<file> step times of earlier runs ("<seconds> <area.step>" lines), to make
+  these parts take equally long; must be the same for all parts of a run
+- EXQUI_SMOKE_TIMES_OUT=<file> gets the step times of this run
 - EXQUI_SMOKE_LANG sets the locale (default de_DE.UTF-8; via build-aux/run-ui-smoke.sh)
 - EXQUI_SMOKE_STEP_MS=<ms> fixed pause per step instead of waiting for the next painted
   frame (tells timing problems from real failures)
@@ -126,6 +129,30 @@ def step_name(step):
     return f"{step.__module__.rsplit('.', 1)[-1]}.{step.__name__}"
 
 
+def earlier_times():
+    """{step name: seconds} from EXQUI_SMOKE_TIMES; empty without such a file."""
+    try:
+        with open(os.environ.get("EXQUI_SMOKE_TIMES", ""), encoding="utf-8") as file:
+            return {name: float(seconds) for seconds, name in map(str.split, file)}
+    except OSError, ValueError:
+        return {}
+
+
+def split_steps(chosen, count, times):
+    """`count` lists with all `chosen` steps, taking about equally long: longest step first,
+    each to the list with the least to do. Steps not in `times` count as average ones, so
+    without any times every list gets every count-th step."""
+    average = sum(times.values()) / len(times) if times else 1
+    seconds = {step: times.get(step_name(step), average) for step in chosen}
+    parts = [[] for _part in range(count)]
+    totals = [0] * count
+    for step in sorted(chosen, key=seconds.get, reverse=True):
+        shortest = totals.index(min(totals))
+        parts[shortest].append(step)
+        totals[shortest] += seconds[step]
+    return [sorted(part, key=chosen.index) for part in parts]
+
+
 def selected_steps():
     """STEPS narrowed by EXQUI_SMOKE_ONLY, shuffled by EXQUI_SMOKE_SHUFFLE, of the shard
     EXQUI_SMOKE_SHARD."""
@@ -147,7 +174,8 @@ def selected_steps():
     shard = os.environ.get("EXQUI_SMOKE_SHARD")
     if shard:
         index, count = map(int, shard.split("/"))
-        chosen = chosen[index::count]
+        # shuffled steps also get other steps in their process: no fixed split by times
+        chosen = split_steps(chosen, count, {} if seed else earlier_times())[index]
     return chosen
 
 
@@ -189,6 +217,14 @@ def print_times(times, slowest=10):
     print(f"\n{len(times)} steps in {total:.1f} s; slowest:")
     for seconds, n, name in sorted(times, reverse=True)[:slowest]:
         print(f"{seconds:6.2f} s {n:5d} frames  {name}")
+
+
+def save_times(times):
+    """Write EXQUI_SMOKE_TIMES_OUT."""
+    path = os.environ.get("EXQUI_SMOKE_TIMES_OUT")
+    if path:
+        with open(path, "w", encoding="utf-8") as file:
+            file.writelines(f"{seconds:.2f} {name}\n" for seconds, _, name in times)
 
 
 def on_activate(app, outdir, times):
@@ -237,5 +273,6 @@ def run(outdir):
     app.connect("activate", on_activate, outdir, times)
     app.run([sys.argv[0]])
     print_times(times)
+    save_times(times)
     print(f"\n{len(util.failures)} failure(s)")
     return 1 if util.failures else 0

@@ -12,7 +12,8 @@
 # override with EXQUI_SMOKE_LANG.
 #
 # The steps run split across EXQUI_SMOKE_JOBS processes (default: one per CPU,
-# up to 8), each with its own display; their outputs follow one another.
+# up to 10), each with its own display; their outputs follow one another.
+# BUILD_DIR/smoke-times keeps the step times, to split the steps evenly next time.
 
 set -euo pipefail
 
@@ -36,8 +37,9 @@ meson install -C "$build_dir" --destdir "$destdir" --quiet >/dev/null
 export GSETTINGS_SCHEMA_DIR="$destdir$(dirname "$pkgdatadir")/glib-2.0/schemas"
 glib-compile-schemas "$GSETTINGS_SCHEMA_DIR"
 
-jobs=${EXQUI_SMOKE_JOBS:-$(( $(nproc) < 8 ? $(nproc) : 8 ))}
+jobs=${EXQUI_SMOKE_JOBS:-$(( $(nproc) < 10 ? $(nproc) : 10 ))}
 logs="$build_dir/smoke-logs"
+times="$build_dir/smoke-times"
 rm -rf "$logs"
 mkdir -p "$logs"
 
@@ -72,6 +74,7 @@ for ((i = 0; i < jobs; i++)); do
     LANG=${EXQUI_SMOKE_LANG:-de_DE.UTF-8} LC_ALL= \
         GDK_BACKEND=broadway BROADWAY_DISPLAY=":$((base + i))" \
         EXQUI_SMOKE_SHARD="$i/$jobs" TMPDIR="$logs/tmp-$i" \
+        EXQUI_SMOKE_TIMES="$times" EXQUI_SMOKE_TIMES_OUT="$logs/times-$i" \
         XDG_CONFIG_HOME="$logs/config-$i" \
         python3 "$source_root/test/ui_smoke" "$destdir$pkgdatadir" "$build_dir/screenshots" \
         >"$logs/$i.log" 2>&1 &
@@ -86,4 +89,12 @@ for ((i = 0; i < jobs; i++)); do
     fi
     cat "$logs/$i.log"
 done
+
+# only now: all processes must have read the same times. Keeps those of steps not run
+touch "$times"
+cat "$times" "$logs"/times-* 2>/dev/null \
+    | awk 'NF == 2 && $1 ~ /^[0-9.]+$/ { seconds[$2] = $1 } END { for (name in seconds) print seconds[name], name }' \
+        >"$times.new"
+mv "$times.new" "$times"
+
 exit "$status"
