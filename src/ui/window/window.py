@@ -1359,9 +1359,8 @@ class ExquiWindow(
 
     @Gtk.Template.Callback()
     def on_setup_menu(self, _view, page):
-        if page is not None:
-            self._menu_page = page
-            self._update_hide_actions()
+        self._menu_page = page  # None: closed, the sheet menu is for the selected page
+        self._update_hide_actions()
 
     def _update_hide_actions(self):
         sheet = self._menu_sheet()

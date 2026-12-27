@@ -13,6 +13,7 @@ from .util import (
     click,
     context_labels,
     context_menu_parts,
+    direct_children,
     frames,
     key,
     shot,
@@ -237,6 +238,12 @@ def merged_cells(ctx):
     yield from frames(2)
 
 
+def _descendants(widget):
+    yield widget
+    for child in direct_children(widget):
+        yield from _descendants(child)
+
+
 def hidden(ctx):
     """Rows, columns and sheets."""
     win, wb = ctx.win, ctx.wb
@@ -304,28 +311,81 @@ def hidden(ctx):
     check(not sheet.rows.hidden and not sheet.cols.hidden, "undo hiding")
     # sheets
     first = wb.sheets[0]
+    switcher = win.sheet_switcher
+
+    def sheet_menu_actions():
+        menu = switcher.menu_button.get_menu_model()
+        links = [menu.get_item_link(i, Gio.MENU_LINK_SECTION) for i in range(menu.get_n_items())]
+        return [
+            [
+                section.get_item_attribute_value(i, "action", None).get_string()
+                for i in range(section.get_n_items())
+            ]
+            for section in links
+        ]
+
+    tab_actions = [
+        ["win.rename-sheet", "win.hide-sheet", "win.unhide-sheet", "win.delete-sheet"],
+        ["win.sheet-protection"],
+    ]
+    check_eq(sheet_menu_actions(), [*tab_actions, []], "sheet menu: the tabs' context menu")
+    check(
+        switcher.menu_button.get_visible()
+        and win.tab_overview.get_secondary_menu() is switcher.menu_button.get_menu_model(),
+        "sheet menu without hidden sheets, also in the tab overview",
+    )
+    switcher.menu_button.popup()
+    yield from frames(2)
+    yield from shot(switcher.menu_button.get_popover(), "16a-sheet-menu")
+    switcher.menu_button.popdown()
+    # the menu's tab is no longer selected when choosing an entry
+    second = wb.sheets[1]
+    win.tab_view.set_selected_page(win._pages[second])
+    yield from frames(2)
+    tab = next(w for w in _descendants(switcher.tab_bar) if w.get_css_name() == "tab")
+    tab.activate_action("menu.popup", None)  # for the selected tab
+    yield from frames(3)
+    win.tab_view.set_selected_page(win._pages[first])
+    yield
+    check(win._menu_page is win._pages[second], "tab context menu open for its tab")
+    entry = next(
+        w
+        for w in _descendants(switcher.tab_bar)
+        if w.get_css_name() == "modelbutton"
+        and w.get_mapped()
+        and w.props.text == _("_Hide").replace("_", "")
+    )
+    entry.emit("clicked")
+    yield from frames(5)
+    check(second.hidden and not first.hidden, "tab context menu acts on its tab's sheet")
+    check(win._menu_page is None, "closing the tab context menu resets its sheet")
+    undo(win)
+    yield
+    win.on_setup_menu(win.tab_view, win._pages[first])
+    win.on_setup_menu(win.tab_view, None)
+    check(
+        win._menu_sheet() is win.current_sheet(),
+        "sheet menu is for the selected sheet after a tab's context menu was closed",
+    )
     win.tab_view.set_selected_page(win._pages[first])
     win._menu_page = win._pages[first]
     win.activate_action("win.hide-sheet", None)
     yield
     check(first.hidden and first not in win._pages and win.grid().sheet is not first, "hide sheet")
     check(
-        win.sheet_switcher.hidden_sheets_section.get_n_items() == 1
-        and win.sheet_switcher.hidden_sheets_button.get_visible(),
-        "hidden sheets button lists the hidden sheet",
+        sheet_menu_actions() == [*tab_actions, ["win.show-sheet"]],
+        "sheet menu lists the hidden sheet",
     )
     check_eq(
-        win.sheet_switcher.hidden_sheets_button.get_direction(),
+        switcher.menu_button.get_direction(),
         Gtk.ArrowType.UP,
-        "hidden sheets menu opens upwards (tab bar at the bottom)",
+        "sheet menu opens upwards (tab bar at the bottom)",
     )
-    win.sheet_switcher.hidden_sheets_button.popup()
+    switcher.menu_button.popup()
     yield from frames(2)
-    yield from shot(win.sheet_switcher.hidden_sheets_button.get_popover(), "16b-hidden-sheets-menu")
-    yield from shot(
-        win.sheet_switcher.hidden_sheets_button.get_parent().get_parent(), "16c-tab-bar-end"
-    )
-    win.sheet_switcher.hidden_sheets_button.popdown()
+    yield from shot(switcher.menu_button.get_popover(), "16b-sheet-menu-hidden")
+    yield from shot(switcher.menu_button.get_parent().get_parent(), "16c-tab-bar-end")
+    switcher.menu_button.popdown()
     win._menu_page = win._pages[wb.sheets[1]]
     win.activate_action("win.hide-sheet", None)
     check(not wb.sheets[1].hidden, "the last visible sheet cannot be hidden")
@@ -353,8 +413,8 @@ def hidden(ctx):
     win.activate_action("win.unhide-sheet", None)
     yield
     check(
-        not win.sheet_switcher.hidden_sheets_button.get_visible(),
-        "hidden sheets button disappears again",
+        sheet_menu_actions() == [*tab_actions, []],
+        "sheet menu lists no hidden sheets again",
     )
     win.tab_view.set_selected_page(win._pages[wb.sheets[1]])
     yield from frames(2)

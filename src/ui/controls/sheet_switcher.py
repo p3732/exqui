@@ -1,9 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 The Exqui Contributors
 
-"""Bottom-bar sheet switcher: tab bar with hidden sheets menu and "Add Sheet", or in narrow
-windows (visible child "narrow") the selected sheet's name and the tab overview button."""
-
 import logging
 from collections.abc import Iterator
 
@@ -20,8 +17,8 @@ class SheetSwitcher(Gtk.Stack):
     __gtype_name__ = "ExquiSheetSwitcher"
 
     tab_bar: Adw.TabBar = Gtk.Template.Child()
-    hidden_sheets_button: Gtk.MenuButton = Gtk.Template.Child()
-    hidden_sheets_menu: Gio.Menu = Gtk.Template.Child()
+    menu_button: Gtk.MenuButton = Gtk.Template.Child()
+    sheet_menu: Gio.Menu = Gtk.Template.Child()
     hidden_sheets_section: Gio.Menu = Gtk.Template.Child()
     sheet_label: Gtk.Label = Gtk.Template.Child()
     tab_button: Adw.TabButton = Gtk.Template.Child()
@@ -43,22 +40,23 @@ class SheetSwitcher(Gtk.Stack):
         return self.get_ancestor(Adw.TabOverview)
 
     def setup(self, view: Adw.TabView, overview: Adw.TabOverview) -> None:
-        """Show `view`'s sheets; `overview` gets the hidden sheets menu."""
+        """Also adds the sheet menu to `overview`, the tab bar of narrow windows."""
         assert overview is self.overview
         self.view = view  # bound to the tab bar, tab button and sheet name
+        tab_menu = view.get_menu_model()
+        for i in range(tab_menu.get_n_items()):
+            section = tab_menu.get_item_link(i, Gio.MENU_LINK_SECTION)
+            self.sheet_menu.insert_section(i, None, section)
+        overview.set_secondary_menu(self.sheet_menu)
         self._install_tab_texts(view, overview)
 
     def set_hidden_sheets(self, names: list[str]) -> None:
-        """Menu entries showing these sheets; button and overview menu only if any."""
         self.hidden_sheets_section.remove_all()
         for name in names:
             label = name.replace("_", "__")  # no mnemonics from the name
             item = Gio.MenuItem.new(label, None)
             item.set_action_and_target_value("win.show-sheet", GLib.Variant.new_string(name))
             self.hidden_sheets_section.append_item(item)
-        self.hidden_sheets_button.set_visible(bool(names))
-        if self.overview is not None:  # replaces the tab bar in narrow windows
-            self.overview.set_secondary_menu(self.hidden_sheets_menu if names else None)
 
     # ------------------------------------------------------------------
     # HACK: sheet wording in Adw.TabOverview and Adw.TabButton.
