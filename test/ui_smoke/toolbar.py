@@ -72,7 +72,7 @@ def layout(ctx):
     data_actions = [b.get_action_name() for b in find_buttons_in(tb.data_group.content)]
     insert_actions = [b.get_action_name() for b in find_buttons_in(tb.insert_group.content)]
     check(
-        "win.validation" in data_actions
+        data_actions[-2:] == ["win.conditional", "win.validation"]
         and insert_actions
         == [
             "win.insert-chart",
@@ -80,7 +80,7 @@ def layout(ctx):
             "win.edit-link",
             "win.edit-note",
         ],
-        f"validation in data refinement, chart and image section ({data_actions}, {insert_actions})",
+        f"conditional formatting, validation in data refinement, chart and image section ({data_actions}, {insert_actions})",
     )
     linked = tb.cells.get_first_child()
     parts = [linked.get_first_child(), linked.get_last_child()]
@@ -652,6 +652,27 @@ def cells_menu(ctx):
 
 def data_menu(ctx):
     yield from _section_menu(ctx.win, ctx.win.toolbar.data_group)
+
+
+def conditional_button(ctx):
+    from exqui.ui.dialog.conditional_dialog import ConditionalDialog
+
+    win, grid = ctx.win, ctx.grid
+    _expand_sections(win)
+    grid.select_range(Range.parse("B2:C3"))
+    yield
+    button = next(
+        b
+        for b in find_buttons_in(win.toolbar.data_group.content)
+        if b.get_action_name() == "win.conditional"
+    )
+    button.emit("clicked")
+    yield
+    dialog = win.get_visible_dialog()
+    check(isinstance(dialog, ConditionalDialog), f"conditional formatting button opens {dialog}")
+    if dialog is not None:
+        dialog.close()
+    yield
 
 
 def table_button(ctx):

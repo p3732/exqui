@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 The Exqui Contributors
 
-"""Tables, filters, sorting, validation."""
-
 from gi.repository import GObject, Gtk
 
 from .menu_section import MenuSection
