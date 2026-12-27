@@ -57,9 +57,9 @@ def paste_extras(ctx):
         sheet.value(1, 31) == 50
         and ngettext(
             "{count} pasted value does not meet the data validation – "
-            "Circle Invalid Data in the main menu marks it",
+            "Circle Invalid Data in the toolbar marks it",
             "{count} pasted values do not meet the data validation – "
-            "Circle Invalid Data in the main menu marks them",
+            "Circle Invalid Data in the toolbar marks them",
             1,
         ).format(count=1)
         in messages,

@@ -25,6 +25,13 @@ def _expand_sections(win):
             win.activate_action(f"win.collapse-{group.props.section}-buttons", None)
 
 
+def _menu_buttons(widget):
+    for child in direct_children(widget):
+        if isinstance(child, Gtk.MenuButton):
+            yield child
+        yield from _menu_buttons(child)
+
+
 def layout(ctx):
     """Section order and contents; more/fewer decimal places."""
     win, grid, sheet = ctx.win, ctx.grid, ctx.sheet
@@ -94,6 +101,19 @@ def layout(ctx):
             "win.edit-note",
         ],
         f"conditional formatting, validation, scenarios in the rules section, chart and image section ({rules_actions}, {insert_actions})",
+    )
+    main = next(
+        b.get_menu_model() for b in _menu_buttons(win) if b.get_tooltip_text() == _("Main Menu")
+    )
+    main_actions = [
+        section.get_item_attribute_value(i, "action", None).get_string()
+        for section in (main.get_item_link(k, "section") for k in range(main.get_n_items()))
+        for i in range(section.get_n_items())
+        if section.get_item_attribute_value(i, "action", None) is not None
+    ]
+    check(
+        "win.pivot-table" in main_actions and not set(rules_actions) & set(main_actions),
+        f"rules only in the toolbar, not in the main menu ({main_actions})",
     )
     linked = tb.cells.get_first_child()
     parts = [linked.get_first_child(), linked.get_last_child()]
