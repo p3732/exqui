@@ -300,8 +300,8 @@ def collapsible_sections(ctx):
         tb.text_group.content.is_ancestor(tb.text_group.popover)
         and tb.text_group.summary.get_visible()
         and overview(tb.text_group)
-        == ["format-text-bold-symbolic", "format-justify-left-symbolic", "pan-down-symbolic"],
-        f"collapsed text section shows the active text style ({overview(tb.text_group)})",
+        == ["exqui-text-plain-symbolic", "format-justify-left-symbolic", "pan-down-symbolic"],
+        f"collapsed text section: plain icon without a text style ({overview(tb.text_group)})",
     )
     check(
         tb.text.valign_box.get_parent() is tb.text.valign_row
