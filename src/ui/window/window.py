@@ -184,6 +184,8 @@ GUARDED = {
     "clear-filters": (Operation.FILTER, None),
     "reapply-filters": (Operation.FILTER, None),
     "lock-cells": (Operation.CELL_PROTECTION, None),
+    "lock-all-cells": (Operation.CELL_PROTECTION, None),
+    "unlock-cells": (Operation.CELL_PROTECTION, None),
     "add-sheet": (SheetOperation.ADD, None),
     "rename-sheet": (SheetOperation.RENAME, None),
     "delete-sheet": (SheetOperation.DELETE, None),
@@ -615,6 +617,9 @@ class ExquiWindow(
             lambda *_: self._toggle_lock(),
             state=GLib.Variant.new_boolean(False),
         )
+        # the whole selection, regardless of the active cell
+        add("lock-all-cells", lambda *_: self._set_lock(True))
+        add("unlock-cells", lambda *_: self._set_lock(False))
         # stateless variant
         add("sheet-protection", lambda *_: self._sheet_protection_dialog())
         add(
@@ -847,14 +852,18 @@ class ExquiWindow(
         present_alert(dialog, self, {"save": lambda: grid.set_drawing_alt_text(dialog.text)})
 
     def _toggle_lock(self):
+        """Lock or unlock the selection, depending on the active cell."""
+        grid = self.grid()
+        if grid is not None:
+            self._set_lock(not protection_checks.is_locked(grid.sheet, *grid.selection.active))
+
+    def _set_lock(self, locked: bool) -> None:
         """Lock (protecting the sheet) or unlock the selection."""
         grid = self.grid()
-        if grid is None:
-            return
-        locked = protection_checks.is_locked(grid.sheet, *grid.selection.active)
-        grid.execute_command(
-            sheet_ops.set_cell_protection(grid.sheet, grid.selection.ranges, locked=not locked)
-        )
+        if grid is not None:
+            grid.execute_command(
+                sheet_ops.set_cell_protection(grid.sheet, grid.selection.ranges, locked=locked)
+            )
 
     def _set_zoom(self, percent: int) -> None:
         """Zoom all sheets; updates the zoom button."""

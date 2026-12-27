@@ -2,10 +2,12 @@
 # SPDX-FileCopyrightText: 2026 The Exqui Contributors
 
 import base64
+import itertools
 import zipfile
 
 import pytest
 from exqui.core.base.address import MAX_COLS, MAX_ROWS, Range
+from exqui.core.editing import sheet_ops
 from exqui.core.editing.commands import (
     SetCells,
     SetSheetProtection,
@@ -330,6 +332,10 @@ def test_line_locks_precede_like_xlsx():
     assert protection_checks.is_locked(sheet, 0, 0)
     assert not protection_checks.locked_cells_in(sheet, R("B1:B2"))
     assert protection_checks.locked_cells_in(sheet, R("B1:B3"))
+    assert not protection_checks.any_locked(sheet, R("B1:B2"))
+    assert protection_checks.any_locked(sheet, R("B1:B3"))
+    assert protection_checks.any_unlocked(sheet, R("A1:B1"))
+    assert not protection_checks.any_unlocked(sheet, R("A3:C3"))
     assert protection_checks.locked_cells_in(sheet, Range.of(0, 1, MAX_ROWS - 1, 2))  # B:C
     wb.execute(SetCells(sheet, {(2, 1): ("", UNLOCKED)}))  # its own flag wins
     assert not protection_checks.locked_cells_in(sheet, R("B1:B9"))
@@ -338,6 +344,22 @@ def test_line_locks_precede_like_xlsx():
     assert protection_checks.cells_only(sheet) and protection_checks.locked_cells_in(sheet, R("D9"))
     assert not protection_checks.locked_cells_in(sheet, R("E4:Z99"))  # below locked row 3
     assert Range.of(0, 3, MAX_ROWS - 1, 3) in protection_checks.locked_ranges(sheet)
+
+
+def test_any_locked_and_unlocked_match_each_cell():
+    wb, sheet = make({"A1": "1"})
+    assert protection_checks.any_unlocked(sheet, R("A1")) and not protection_checks.any_locked(
+        sheet, R("A1")
+    )
+    wb.execute(sheet_ops.set_cell_protection(sheet, R("B2:C3"), locked=True))
+    row = Range(4, 0, 4, MAX_COLS - 1)
+    wb.execute(sheet_ops.set_cell_protection(sheet, row, locked=True))
+    wb.execute(sheet_ops.set_cell_protection(sheet, R("C5"), locked=False))
+    for top, left, rows, cols in itertools.product(range(6), range(5), (1, 2, 3), (1, 2, 3)):
+        rng = Range(top, left, top + rows - 1, left + cols - 1)
+        cells = {protection_checks.is_locked(sheet, *rc) for rc in rng.cells()}
+        found = protection_checks.any_locked(sheet, rng), protection_checks.any_unlocked(sheet, rng)
+        assert found == (True in cells, False in cells), rng
 
 
 def test_protecting_unlocks_columns_undoably():

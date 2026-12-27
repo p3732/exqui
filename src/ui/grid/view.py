@@ -143,6 +143,7 @@ class GridView(
     drawing_menu: Gio.Menu = Gtk.Template.Child()
     chart_menu: Gio.Menu = Gtk.Template.Child()
     sort_menu: Gio.Menu = Gtk.Template.Child()
+    protection_section: Gio.Menu = Gtk.Template.Child()
     table_section: Gio.Menu = Gtk.Template.Child()
     lines_section: Gio.Menu = Gtk.Template.Child()
 
@@ -584,6 +585,12 @@ class GridView(
         sheet = self.sheet
         frozen, merged = self.frozen_and_merged()
         table = tables.table_at(sheet, *self.selection.active)
+        locked = any(protection_checks.any_locked(sheet, part) for part in self.selection.ranges)
+        self.protection_section.remove_all()
+        if locked:
+            self.protection_section.append(_("_Unprotect Cells"), "win.unlock-cells")
+            if any(protection_checks.any_unlocked(sheet, part) for part in self.selection.ranges):
+                self.protection_section.append(_("_Protect Cells"), "win.lock-all-cells")
         self.table_section.remove_all()
         rng = self.selection.range
         if table is not None:
@@ -636,7 +643,8 @@ class GridView(
         more.append(_("Define _Name…"), "win.names")
         more.append(_("Insert _Picture…"), "win.insert-image")
         more.append(_("Insert C_hart…"), "win.insert-chart")
-        more.append(_("_Protect Cell"), "win.lock-cells")
+        if not locked:
+            more.append(_("_Protect Cells"), "win.lock-all-cells")
         section.append_submenu(_("_More"), more)
         # hide / show the selection's rows/columns: those of the header the menu opened on,
         # else of whole selected lines
