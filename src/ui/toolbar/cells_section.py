@@ -3,7 +3,7 @@
 
 """Borders, frozen panes, merging, protection."""
 
-from gi.repository import Gtk
+from gi.repository import GObject, Gtk
 
 from ..widgets import border_sample, color_blob, color_button  # noqa: F401  (register types)
 from .menu_section import MenuSection
@@ -13,6 +13,10 @@ from .section_button import SectionButton  # noqa: F401  (used in cells_section.
 @Gtk.Template(resource_path="/io/github/p3732/exqui/ui/cells_section.ui")
 class CellsSection(MenuSection):
     __gtype_name__ = "ExquiCellsSection"
+
+    # of the selected cells
+    has_locked = GObject.Property(type=bool, default=False)
+    has_unlocked = GObject.Property(type=bool, default=True)
 
     last_border_button = Gtk.Template.Child()
     borders_button = Gtk.Template.Child()
@@ -46,6 +50,10 @@ class CellsSection(MenuSection):
         popover = None if collapsed else self.borders_popover
         if self.borders_button.get_popover() is not popover:
             self.borders_button.set_popover(popover)
+        if collapsed and not self.borders_popover.is_sensitive():
+            # HACK: GTK keeps the insensitive state inherited from borders_button
+            self.borders_popover.set_sensitive(False)
+            self.borders_popover.set_sensitive(True)
 
     def show_border_line(self, line: str) -> None:
         """Also leaves the submenu with the line styles."""

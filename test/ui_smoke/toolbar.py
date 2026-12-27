@@ -96,10 +96,11 @@ def layout(ctx):
         == [
             "win.freeze",
             "win.merge",
+            "win.unlock-cells",
             "win.lock-cells",
             "win.protect-sheet",
         ],
-        f"cells section: last used + borders menu (linked), freeze, merge, lock, protect ({following})",
+        f"cells section: last used + borders menu (linked), freeze, merge, unlock, lock, protect ({following})",
     )
     yield
 
@@ -577,8 +578,8 @@ def cells_menu(ctx):
     win, grid, sheet = ctx.win, ctx.grid, ctx.sheet
     _expand_sections(win)
     group, cells = win.toolbar.borders_group, win.toolbar.cells
-    entries = find_buttons_in(cells.cell_buttons)
     grid.select_range(Range.parse("B2:C3"))
+    entries = [b for b in find_buttons_in(cells.cell_buttons) if b.get_visible()]
     yield from shot(cells, "28k-border-icons")
     win.activate_action("win.collapse-border-buttons", None)
     yield from frames(3)

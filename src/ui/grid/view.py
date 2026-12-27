@@ -585,12 +585,12 @@ class GridView(
         sheet = self.sheet
         frozen, merged = self.frozen_and_merged()
         table = tables.table_at(sheet, *self.selection.active)
-        locked = any(protection_checks.any_locked(sheet, part) for part in self.selection.ranges)
+        locked, unlocked = self.locked_and_unlocked()
         self.protection_section.remove_all()
         if locked:
             self.protection_section.append(_("_Unprotect Cells"), "win.unlock-cells")
-            if any(protection_checks.any_unlocked(sheet, part) for part in self.selection.ranges):
-                self.protection_section.append(_("_Protect Cells"), "win.lock-all-cells")
+            if unlocked:
+                self.protection_section.append(_("_Protect Cells"), "win.lock-cells")
         self.table_section.remove_all()
         rng = self.selection.range
         if table is not None:
@@ -644,7 +644,7 @@ class GridView(
         more.append(_("Insert _Picture…"), "win.insert-image")
         more.append(_("Insert C_hart…"), "win.insert-chart")
         if not locked:
-            more.append(_("_Protect Cells"), "win.lock-all-cells")
+            more.append(_("_Protect Cells"), "win.lock-cells")
         section.append_submenu(_("_More"), more)
         # hide / show the selection's rows/columns: those of the header the menu opened on,
         # else of whole selected lines
@@ -1383,6 +1383,13 @@ class GridView(
         sheet = self.sheet
         frozen = bool(sheet.freeze_rows or sheet.freeze_cols)
         return frozen, bool(sheet.merges and sheet.merges_in(self.selection.range))
+
+    def locked_and_unlocked(self) -> tuple[bool, bool]:
+        parts = self.selection.ranges
+        return (
+            any(protection_checks.any_locked(self.sheet, part) for part in parts),
+            any(protection_checks.any_unlocked(self.sheet, part) for part in parts),
+        )
 
     def selection_stats(self) -> navigation.SelectionStats | None:
         return navigation.selection_stats(self.sheet, self.selection.ranges, self.locale)

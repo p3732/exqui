@@ -435,9 +435,18 @@ template $ExquiCellsSection: $ExquiMenuSection {
         "linked",
       ]
 
+      // same conditions as in the grid's context menu
+      $ExquiSectionButton {
+        visible: bind template.has-locked;
+        icon: "exqui-unlock-symbolic";
+        title: _("Unprotect Cells");
+        action-name: "win.unlock-cells";
+        in-menu: bind template.collapsed;
+      }
+
       // also protects the sheet if needed
       $ExquiSectionButton {
-        accessible-role: toggle_button;
+        visible: bind template.has-unlocked;
         icon: "exqui-lock-symbolic";
         title: _("Protect Cells");
         action-name: "win.lock-cells";
