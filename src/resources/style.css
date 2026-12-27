@@ -176,6 +176,12 @@ popover.menu.exqui-button-menu button.flat:checked {
   background-color: color-mix(in srgb, currentColor 19%, transparent);
 }
 
+/* align section titles with entries */
+popover.menu.exqui-button-menu label.title {
+  padding-left: 12px;
+  padding-right: 12px;
+}
+
 /* radio buttons look like menu items */
 popover.menu.exqui-button-menu checkbutton {
   border-radius: 6px;
