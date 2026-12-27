@@ -52,10 +52,12 @@ class TextSection(Gtk.Box):
         self.valign_button.set_tooltip_text(_("Vertical Alignment: {label}").format(label=label))
 
     def overview(self, style: Style) -> list[tuple[str, object]]:
-        """One icon each for text style and alignment."""
-        text_style = next((attr for attr in TEXT_STYLES if getattr(style, attr)), "bold")
+        text_style = next((attr for attr in TEXT_STYLES if getattr(style, attr)), None)
+        text_icon = (
+            f"format-text-{text_style}-symbolic" if text_style else "exqui-text-plain-symbolic"
+        )
         align_icon = self.ALIGN_ICONS.get(style.align, self.ALIGN_ICONS["left"])
-        return [("icon", f"format-text-{text_style}-symbolic"), ("icon", align_icon)]
+        return [("icon", text_icon), ("icon", align_icon)]
 
     @Gtk.Template.Callback()
     def on_valign_chosen(self, *_args):
