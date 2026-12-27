@@ -5,6 +5,7 @@
 
 import pytest
 from exqui.core.base.values import CALC, DIV0, NA, NUM, VALUE
+from exqui.core.evaluation.functions import arrays
 from helpers import make, val
 
 AT = 7  # results in column H
@@ -42,12 +43,17 @@ GRID = {"A1": "1", "B1": "2", "C1": "3", "A2": "4", "B2": "5", "C2": "6", "D1": 
     ("=UNIQUE({1;1},,TRUE)", CALC),  # nothing occurs once
     ('=TEXTSPLIT("abc","")', VALUE),
     ('=TEXTSPLIT("abc",)', VALUE),  # no delimiter at all
-    ("=VSTACK(SEQUENCE(1000000),SEQUENCE(48577))", NUM),  # more rows than the sheet
     ("=COLUMNS(HSTACK(SEQUENCE(1,16384),1))", 16385),  # more columns than the sheet
     ("=ROWS(HSTACK(SEQUENCE(20000),1))", 20000),  # taller than the column limit
 ])  # fmt: skip
 def test_errors(formula, expected):
     assert ev(formula, **GRID) == expected
+
+
+def test_vstack_row_limit(monkeypatch):
+    monkeypatch.setattr(arrays, "MAX_ROWS", 100)  # a million rows take seconds
+    assert ev("=ROWS(VSTACK(SEQUENCE(90),SEQUENCE(10)))") == 100
+    assert ev("=VSTACK(SEQUENCE(90),SEQUENCE(11))") == NUM
 
 
 def test_filter_columns():
