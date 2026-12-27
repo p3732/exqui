@@ -517,17 +517,23 @@ def font_menu(ctx):
         and font.bg_color.get_tooltip_text() == _("Background Color"),
         "expanded font section: font and size linked, colors with tooltips",
     )
+    lefts = [
+        w.compute_bounds(font)[1].get_x()
+        for w in (font.bg_color, font.fg_color, font.font_button, font.font_size)
+    ]
+    check(lefts == sorted(lefts), f"expanded font section: colors before the font ({lefts})")
     yield from shot(font, "28k-font-icons")
     win.activate_action("win.collapse-font-buttons", None)
     yield from frames(3)
     group.summary.popup()
     yield from frames(20)
     tops = [
-        w.compute_bounds(font)[1].get_y() for w in (font.font_button, font.font_size, *entries[1:])
+        w.compute_bounds(font)[1].get_y()
+        for w in (font.bg_color, font.fg_color, font.font_button, font.font_size)
     ]
     check(
         tops == sorted(tops) and group.popover.has_css_class("menu"),
-        f"font menu: font, size, background, font color ({tops})",
+        f"font menu: background, font color, font, size ({tops})",
     )
     check_eq(
         [e.get_height() for e in entries], [32] * 3, "font menu: entries as high as menu items"

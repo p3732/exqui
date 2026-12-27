@@ -4,6 +4,49 @@ using Gtk 4.0;
 
 template $ExquiFontSection: $ExquiMenuSection {
   spacing: 6;
+
+  Box {
+    orientation: bind template.orientation;
+
+    $ExquiColorButton bg_color {
+      role: "bg";
+      focus-on-click: false;
+      icon-name: "exqui-fill-color-symbolic";
+      tooltip-text: bind $color_tooltip(bg_color.title, template.collapsed) as <string>;
+      title: _("Background Color");
+      in-menu: bind template.collapsed;
+      notify::rgba => $on_bg_color();
+
+      styles [
+        "flat",
+        "image-button",
+        "color",
+        "exqui-menu-text",
+      ]
+    }
+
+    $ExquiColorButton fg_color {
+      role: "fg";
+      focus-on-click: false;
+      icon-name: "exqui-text-color-symbolic";
+      tooltip-text: bind $color_tooltip(fg_color.title, template.collapsed) as <string>;
+      title: _("Font Color");
+      in-menu: bind template.collapsed;
+      notify::rgba => $on_fg_color();
+
+      styles [
+        "flat",
+        "image-button",
+        "color",
+        "exqui-menu-text",
+      ]
+    }
+  }
+
+  Separator {
+    visible: bind template.collapsed;
+  }
+
   // as section titles in GTK's menus
   Label {
     visible: bind template.collapsed;
@@ -74,47 +117,5 @@ template $ExquiFontSection: $ExquiMenuSection {
     styles [
       "exqui-menu-row",
     ]
-  }
-
-  Separator {
-    visible: bind template.collapsed;
-  }
-
-  Box {
-    orientation: bind template.orientation;
-
-    $ExquiColorButton bg_color {
-      role: "bg";
-      focus-on-click: false;
-      icon-name: "exqui-fill-color-symbolic";
-      tooltip-text: bind $color_tooltip(bg_color.title, template.collapsed) as <string>;
-      title: _("Background Color");
-      in-menu: bind template.collapsed;
-      notify::rgba => $on_bg_color();
-
-      styles [
-        "flat",
-        "image-button",
-        "color",
-        "exqui-menu-text",
-      ]
-    }
-
-    $ExquiColorButton fg_color {
-      role: "fg";
-      focus-on-click: false;
-      icon-name: "exqui-text-color-symbolic";
-      tooltip-text: bind $color_tooltip(fg_color.title, template.collapsed) as <string>;
-      title: _("Font Color");
-      in-menu: bind template.collapsed;
-      notify::rgba => $on_fg_color();
-
-      styles [
-        "flat",
-        "image-button",
-        "color",
-        "exqui-menu-text",
-      ]
-    }
   }
 }
