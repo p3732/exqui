@@ -11,6 +11,7 @@ template $ExquiWindow: Adw.ApplicationWindow {
   height-request: 294;
   close-request => $on_close_request();
   notify::visible-dialog => $on_visible_dialog();
+  notify::focus-widget => $on_focus_widget();
   // narrow windows: compact header bar
   Adw.Breakpoint {
     condition ("max-width: 600sp")

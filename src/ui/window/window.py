@@ -265,6 +265,8 @@ class ExquiWindow(
     export_dialog = Gtk.Template.Child()
 
     def __init__(self, **kwargs):
+        self._last_focus_ref = None
+        self._menu_by_mouse = False  # a toolbar menu is open, see on_focus_widget
         super().__init__(**kwargs)
         # shown grid's signals only (target follows the selected tab); the groups hold
         # handlers in C, invisible to the GC, so they must not keep the window alive
@@ -1277,6 +1279,29 @@ class ExquiWindow(
         # pages inserted while syncing may be selected before they are known
         self._grid_signals.set_target(self.grid())
         self._update_hidden_sheets()
+
+    @Gtk.Template.Callback()
+    def on_focus_widget(self, *_):
+        """Toolbar menus opened by mouse return the focus to the grid (GTK: to their button),
+        else the grid's shortcuts would not work. Dialogs opened from them too."""
+        focus, last = self.get_focus(), self._last_focus_ref and self._last_focus_ref()
+        if focus is None:
+            return
+        self._last_focus_ref = focus.weak_ref()
+        if focus.get_ancestor(Adw.Dialog) is not None:
+            return
+        popover = focus.get_ancestor(Gtk.Popover)
+        button = focus.get_ancestor(Gtk.MenuButton)
+        if button is None or not button.is_ancestor(self.toolbar):
+            self._menu_by_mouse = False
+        elif popover is not None:
+            if last is None or last.get_ancestor(Gtk.MenuButton) is not button:
+                self._menu_by_mouse = True
+        elif self._menu_by_mouse:
+            self._menu_by_mouse = False
+            grid = self.grid()
+            if grid is not None and not grid.editing:
+                grid.grab_focus()
 
     @Gtk.Template.Callback()
     def on_visible_dialog(self, *_):
