@@ -84,7 +84,7 @@ def layout(ctx):
     rules_actions = [b.get_action_name() for b in find_buttons_in(tb.rules_group.content)]
     insert_actions = [b.get_action_name() for b in find_buttons_in(tb.insert_group.content)]
     check(
-        rules_actions == ["win.validation", "win.conditional"]
+        rules_actions == ["win.validation", "win.conditional", "win.scenarios"]
         and insert_actions
         == [
             "win.insert-chart",
@@ -92,7 +92,7 @@ def layout(ctx):
             "win.edit-link",
             "win.edit-note",
         ],
-        f"conditional formatting, validation in the rules section, chart and image section ({rules_actions}, {insert_actions})",
+        f"conditional formatting, validation, scenarios in the rules section, chart and image section ({rules_actions}, {insert_actions})",
     )
     linked = tb.cells.get_first_child()
     parts = [linked.get_first_child(), linked.get_last_child()]
