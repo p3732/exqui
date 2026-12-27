@@ -42,9 +42,10 @@ def layout(ctx):
             tb.numbers_group,
             tb.borders_group,
             tb.data_group,
+            tb.rules_group,
             tb.insert_group,
         ],
-        "toolbar order: text, font and colors, numbers, cells, data refinement, insert",
+        "toolbar order: text, font and colors, numbers, cells, data refinement, rules, insert",
     )
     font_actions = [b for b in find_buttons_in(tb.font)]
     check(
@@ -80,10 +81,10 @@ def layout(ctx):
         "fewer/more digits only for numbers, fewer only with decimals",
     )
     grid.select_range(Range.parse("B2"))
-    data_actions = [b.get_action_name() for b in find_buttons_in(tb.data_group.content)]
+    rules_actions = [b.get_action_name() for b in find_buttons_in(tb.rules_group.content)]
     insert_actions = [b.get_action_name() for b in find_buttons_in(tb.insert_group.content)]
     check(
-        data_actions[-2:] == ["win.conditional", "win.validation"]
+        rules_actions == ["win.validation", "win.conditional"]
         and insert_actions
         == [
             "win.insert-chart",
@@ -91,7 +92,7 @@ def layout(ctx):
             "win.edit-link",
             "win.edit-note",
         ],
-        f"conditional formatting, validation in data refinement, chart and image section ({data_actions}, {insert_actions})",
+        f"conditional formatting, validation in the rules section, chart and image section ({rules_actions}, {insert_actions})",
     )
     linked = tb.cells.get_first_child()
     parts = [linked.get_first_child(), linked.get_last_child()]
@@ -380,6 +381,11 @@ def collapsible_sections(ctx):
         overview(tb.data_group),
         ["exqui-table-symbolic", "pan-down-symbolic"],
         "nothing to show: first icon, then 'more'",
+    )
+    check_eq(
+        overview(tb.rules_group),
+        ["exqui-validation-symbolic", "pan-down-symbolic"],
+        "collapsed rules section: the validation icon",
     )
     win.activate_action("win.freeze", None)
     check_eq(
@@ -683,7 +689,7 @@ def conditional_button(ctx):
     yield
     button = next(
         b
-        for b in find_buttons_in(win.toolbar.data_group.content)
+        for b in find_buttons_in(win.toolbar.rules_group.content)
         if b.get_action_name() == "win.conditional"
     )
     button.emit("clicked")
@@ -737,6 +743,10 @@ def table_button(ctx):
     win.activate_action("win.collapse-data-buttons", None)
     undo(win, 1)
     yield from expect(*create, "after undoing the table")
+
+
+def rules_menu(ctx):
+    yield from _section_menu(ctx.win, ctx.win.toolbar.rules_group)
 
 
 def insert_menu(ctx):
@@ -868,15 +878,15 @@ def collapsed_at_start(ctx):
     settings = app_settings()
     if settings is None:
         return
-    for section in ("font", "data", "insert"):
+    for section in ("font", "data", "rules", "insert"):
         settings.reset(f"collapse-{section}-buttons")
     win = ctx.app.new_window()
     win.present()
     yield
     check_eq(
         [g.props.section for g in win.toolbar.sections() if g.props.collapsed],
-        ["font", "data", "insert"],
-        "font, data and insert sections collapsed by default",
+        ["font", "data", "rules", "insert"],
+        "font, data, rules and insert sections collapsed by default",
     )
     size = win.toolbar.font_group.overview.get_first_child().get_next_sibling()
     win.set_default_size(360, 294)  # overflowing: sections get their minimum width

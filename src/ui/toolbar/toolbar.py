@@ -11,6 +11,7 @@ from .data_section import DataSection
 from .font_section import FontSection
 from .insert_section import InsertSection  # noqa: F401  (used in toolbar.blp)
 from .numbers_section import NumbersSection  # noqa: F401  (used in toolbar.blp)
+from .rules_section import RulesSection  # noqa: F401  (used in toolbar.blp)
 from .section import ToolbarSection
 from .section_menu_entry import SectionMenuEntry  # noqa: F401  (used in toolbar.blp)
 from .text_section import TextSection
@@ -35,6 +36,7 @@ class Toolbar(Gtk.Box):
     numbers_group: ToolbarSection = Gtk.Template.Child()
     borders_group: ToolbarSection = Gtk.Template.Child()
     data_group: ToolbarSection = Gtk.Template.Child()
+    rules_group: ToolbarSection = Gtk.Template.Child()
     insert_group: ToolbarSection = Gtk.Template.Child()
     # section contents
     text: TextSection = Gtk.Template.Child()
@@ -51,6 +53,7 @@ class Toolbar(Gtk.Box):
             self.numbers_group,
             self.borders_group,
             self.data_group,
+            self.rules_group,
             self.insert_group,
         ]
 
@@ -76,6 +79,7 @@ class Toolbar(Gtk.Box):
         self.data_group.show_overview(
             [("icon", "exqui-filter-symbolic")] if filtered else [], "exqui-table-symbolic"
         )
+        self.rules_group.show_overview([], "exqui-validation-symbolic")
         self.insert_group.show_overview([], "exqui-chart-symbolic")
         self.font_group.show_overview(self.font.overview(), "")
 

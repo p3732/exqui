@@ -65,6 +65,7 @@ ui_blueprint_groups = {
         'font_section',
         'insert_section',
         'numbers_section',
+        'rules_section',
         'section',
         'section_button',
         'section_menu_entry',
