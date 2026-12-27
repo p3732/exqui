@@ -66,7 +66,7 @@ from ..paint import images
 from ..toolbar.text_section import TEXT_STYLES
 from ..toolbar.toolbar import Toolbar
 from ..util.feedback import present_alert
-from ..util.lifetime import dispose_later, weak_callback
+from ..util.lifetime import connect_weak, dispose_later, weak_callback
 from .file_watch import FileWatchMixin
 from .files import FilesMixin
 from .format import FormatMixin
@@ -916,6 +916,7 @@ class ExquiWindow(
             )
             self.add_action(action)
             section.props.collapsed = action.get_state().get_boolean()
+            connect_weak(section.summary, "notify::active", self._on_section_menu)
 
     # tooltips of the last-used border button
     _BORDER_LABELS = {
@@ -1303,6 +1304,12 @@ class ExquiWindow(
             grid = self.grid()
             if grid is not None and not grid.editing:
                 grid.grab_focus()
+
+    def _on_section_menu(self, button, _pspec):
+        """Menus with only disabled entries do not get the focus, see on_focus_widget."""
+        focus = self.get_focus()
+        if button.get_active() and (focus is None or not focus.is_ancestor(button)):
+            self._menu_by_mouse = True
 
     @Gtk.Template.Callback()
     def on_visible_dialog(self, *_):
