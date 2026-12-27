@@ -192,6 +192,7 @@ popover.menu.exqui-button-menu button.flat:active {
 
 /* text buttons inside menus look like the menu items around them */
 popover.menu button.exqui-menu-text {
+  padding: 0 12px;
   font-weight: normal;
 }
 
