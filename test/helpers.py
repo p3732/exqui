@@ -3,6 +3,8 @@
 
 """Shared helpers and paths for the pytest suites."""
 
+import ast
+import functools
 import pathlib
 
 from exqui.core.base.address import Range, parse_cell
@@ -20,6 +22,12 @@ EXAMPLES = TESTS / "examples"  # written by examples/generate.py
 XLSX_EXAMPLES = sorted(
     name for names in outputs().values() for name in names if name.endswith(".xlsx")
 )
+
+
+@functools.cache
+def syntax_tree(path: pathlib.Path) -> ast.Module:
+    """Parsed source file, shared by the tests checking the code (do not change it)."""
+    return ast.parse(path.read_text(encoding="utf-8"))
 
 
 def put(doc: Document, sheet, cells: dict[str, str]):

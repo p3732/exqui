@@ -7,7 +7,7 @@ testable without a display, usable without the UI."""
 import ast
 
 import pytest
-from helpers import SRC
+from helpers import SRC, syntax_tree
 
 ALLOWED = {"GLib", "GObject", "Gio"}
 
@@ -32,5 +32,5 @@ def _gi_modules(tree: ast.AST) -> set[str]:
 
 @pytest.mark.parametrize("path", FILES, ids=lambda p: str(p.relative_to(SRC)))
 def test_only_display_free_gi_modules(path):
-    used = _gi_modules(ast.parse(path.read_text(encoding="utf-8")))
+    used = _gi_modules(syntax_tree(path))
     assert used <= ALLOWED, f"{sorted(used - ALLOWED)} needs the UI layer"
