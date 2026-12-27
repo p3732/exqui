@@ -387,6 +387,11 @@ def borders(ctx):
     }
     presets = [target for action, target in by_target if action == "win.borders"]
     check_eq(len(presets), 13, "borders popover has 13 border buttons")
+    check_eq(
+        {by_target[("win.borders", preset)].get_height() for preset in presets},
+        {32},
+        "border buttons as high as menu items",
+    )
 
     def preset_row(preset):
         return [
