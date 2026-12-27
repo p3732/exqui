@@ -199,7 +199,6 @@ template $ExquiCellsSection: $ExquiMenuSection {
             }
           }
 
-          // empty slots keep the columns aligned
           Box {
             homogeneous: true;
 
@@ -239,9 +238,29 @@ template $ExquiCellsSection: $ExquiMenuSection {
               ]
             }
 
-            Box {}
+            Button {
+              focus-on-click: false;
+              icon-name: "exqui-border-vertical-symbolic";
+              tooltip-text: _("Vertical Borders");
+              action-name: "win.borders";
+              action-target: "'vertical'";
 
-            Box {}
+              styles [
+                "flat",
+              ]
+            }
+
+            Button {
+              focus-on-click: false;
+              icon-name: "exqui-border-horizontal-symbolic";
+              tooltip-text: _("Horizontal Borders");
+              action-name: "win.borders";
+              action-target: "'horizontal'";
+
+              styles [
+                "flat",
+              ]
+            }
           }
         }
 
