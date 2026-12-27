@@ -1298,8 +1298,8 @@ class ExquiWindow(
 
     @Gtk.Template.Callback()
     def on_focus_widget(self, *_):
-        """Closed toolbar menus, and dialogs opened from them, return the focus to the grid (GTK:
-        to the menu's button), else the grid's shortcuts would not work."""
+        """The grid gets the focus when a toolbar menu, the main menu or a dialog opened from them
+        closes. GTK would focus the menu's button, where the grid's shortcuts do not work."""
         focus, last = self.get_focus(), self._last_focus_ref and self._last_focus_ref()
         if focus is None:
             return
@@ -1317,7 +1317,9 @@ class ExquiWindow(
     def _focused_menu_button(self) -> Gtk.MenuButton | None:
         focus = self.get_focus()
         button = focus.get_ancestor(Gtk.MenuButton) if focus is not None else None
-        if button is None or not button.is_ancestor(self.toolbar):
+        if button is None or not (
+            button is self.main_menu_button or button.is_ancestor(self.toolbar)
+        ):
             return None
         return button if focus.get_ancestor(Gtk.Popover) is None else None
 
