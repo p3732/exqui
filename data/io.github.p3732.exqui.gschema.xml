@@ -18,7 +18,7 @@
       <description>A collapsed section shows a single button with an overview of its settings.</description>
     </key>
     <key name="collapse-insert-buttons" type="b">
-      <default>false</default>
+      <default>true</default>
       <summary>Collapse the Insert section of the toolbar</summary>
       <description>A collapsed section shows a single button with an overview of its settings.</description>
     </key>
