@@ -139,6 +139,52 @@ def focus(ctx):
     win.activate_action("win.collapse-text-buttons", None)
 
 
+def menu_focus(ctx):
+    win, grid, tb = ctx.win, ctx.grid, ctx.win.toolbar
+    _expand_sections(win)
+    for group in tb.sections():
+        win.activate_action(f"win.collapse-{group.props.section}-buttons", None)
+    yield from frames(3)
+    buttons = {group.props.section: group.summary for group in tb.sections()}
+    buttons["sections"] = tb.menu_entries.get_ancestor(Gtk.MenuButton)
+    wrong = []
+    for name, button in buttons.items():
+        grid.grab_focus()
+        button.popup()
+        yield from frames(3)
+        in_menu = win.get_focus().is_ancestor(button.get_popover())
+        button.popdown()
+        yield from frames(3)
+        if not in_menu or win.get_focus() is not grid:
+            wrong.append(name)
+    check(not wrong, f"closed toolbar menus return the focus to the grid ({wrong})")
+    tb.insert_group.summary.popup()
+    yield from frames(3)
+    find_buttons_in(tb.insert_group.content)[-1].emit("clicked")
+    yield from frames(3)
+    dialog = win.get_visible_dialog()
+    check(
+        dialog is not None and win.get_focus().is_ancestor(dialog),
+        "a dialog opened from a toolbar menu has the focus",
+    )
+    dialog.close()
+    yield from frames(3)
+    check(win.get_focus() is grid, "closing the dialog returns the focus to the grid")
+    button = tb.insert_group.summary
+    button.grab_focus()
+    yield
+    focus = win.get_focus()
+    button.popup()
+    yield from frames(3)
+    button.popdown()
+    yield from frames(3)
+    check(
+        win.get_focus() is focus and focus.is_ancestor(button),
+        "toolbar menu opened from its focused button: the focus stays there",
+    )
+    _expand_sections(win)
+
+
 def _button(win, action):
     return next(
         b

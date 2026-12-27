@@ -111,6 +111,7 @@ STEPS = [
     window.printer_freed,
     window.other_dialogs_freed,
     toolbar.focus,
+    toolbar.menu_focus,
     toolbar.redo_button,
     toolbar.collapsible_sections,
     toolbar.font_menu,
