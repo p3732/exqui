@@ -619,6 +619,15 @@ def cells_menu(ctx):
         and not group.popover.get_visible(),
         "cells menu: merge entry merges, is pressed and closes the menu",
     )
+    group.summary.popup()
+    yield from frames(20)
+    check_eq(
+        [b.get_action_name() for b in entries if _has_checkmark(b)],
+        ["win.merge"],
+        "cells menu: checkmark on the enabled entry only",
+    )
+    yield from shot(group.popover, "28j-border-menu-merged")
+    group.popover.popdown()
     undo(win, 2)
     ctx.app.activate_action("about", None)
     yield
@@ -646,6 +655,14 @@ def data_menu(ctx):
 
 def insert_menu(ctx):
     yield from _section_menu(ctx.win, ctx.win.toolbar.insert_group)
+
+
+def _has_checkmark(button):
+    image = button.check_image
+    right = button.get_child().get_width()
+    bounds = image.compute_bounds(button.get_child())[1]
+    at_end = bounds.get_x() + bounds.get_width() == right
+    return image.get_mapped() and image.get_opacity() == 1 and at_end
 
 
 def _section_menu(win, group):
@@ -727,12 +744,32 @@ def _section_menu(win, group):
         )
         group.summary.popup()
         yield from frames(20)
+        check_eq(
+            [b.get_action_name() for b in buttons if _has_checkmark(b)],
+            ["win.filter"],
+            f"{section} menu: checkmark on the enabled entry only",
+        )
+        ends = []
+        for button in buttons[:2]:
+            label = button.check_image.get_prev_sibling()
+            bounds = label.compute_bounds(group.content)[1]
+            ends.append(bounds.get_x() + bounds.get_width())
+        check(ends[0] == ends[1], f"{section} menu: shortcuts aligned ({ends})")
         yield from shot(group.popover, f"28j-{section}-menu-filter")
         toggle.emit("clicked")
         yield
         check(not toggle.get_active(), f"{section} menu: the filter entry is released again")
     win.activate_action(f"win.collapse-{section}-buttons", None)
     yield from frames(20)
+    if toggle is not None:
+        win.activate_action("win.filter", None)
+        yield
+        check(
+            toggle.get_active() and not toggle.check_image.get_visible(),
+            f"{section} expanded: pressed button without a checkmark",
+        )
+        win.activate_action("win.filter", None)
+        yield
     check_eq(
         [b.get_tooltip_text() for b in buttons], tooltips, f"{section} expanded: tooltips back"
     )

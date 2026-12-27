@@ -32,12 +32,19 @@ template $ExquiSectionButton: ToggleButton {
 
     Label {
       label: bind $shortcut_text(template.shortcut) as <string>;
-      visible: bind template.in-menu;
+      visible: bind $show_shortcut(template.shortcut, template.in-menu) as <bool>;
       margin-start: 12;
 
       styles [
         "dim-label",
       ]
+    }
+
+    Image check_image {
+      icon-name: "object-select-symbolic";
+      visible: bind $show_check(template.active, template.in-menu, template.check-space) as <bool>;
+      opacity: bind $check_opacity(template.active) as <double>;
+      accessible-role: presentation; // the button has the state
     }
   };
 }
