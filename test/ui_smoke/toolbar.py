@@ -114,7 +114,7 @@ def layout(ctx):
     ]
     check(
         "win.names" in main_actions
-        and not {*rules_actions, *data_actions} & set(main_actions)
+        and not {*rules_actions, *data_actions, "win.protect-workbook"} & set(main_actions)
         and data_actions[:3] == ["win.create-table", "win.pivot-table", "win.filter"],
         f"tables and rules only in the toolbar, not in the main menu ({main_actions})",
     )

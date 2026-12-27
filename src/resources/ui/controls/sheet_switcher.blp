@@ -70,6 +70,13 @@ template $ExquiSheetSwitcher: Stack {
 
 // starts with the tabs' context menu, added in Python
 menu sheet_menu {
+  section {
+    item {
+      label: _("_Protect Workbook Structure");
+      action: "win.protect-workbook";
+    }
+  }
+
   // one entry per hidden sheet, filled in Python
   section hidden_sheets_section {
     label: _("Hidden Sheets");

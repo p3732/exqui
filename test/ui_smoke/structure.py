@@ -324,11 +324,17 @@ def hidden(ctx):
             for section in links
         ]
 
-    tab_actions = [
+    menu_actions = [
         ["win.rename-sheet", "win.hide-sheet", "win.unhide-sheet", "win.delete-sheet"],
         ["win.sheet-protection"],
+        ["win.protect-workbook"],
     ]
-    check_eq(sheet_menu_actions(), [*tab_actions, []], "sheet menu: the tabs' context menu")
+    check_eq(
+        sheet_menu_actions(),
+        [*menu_actions, []],
+        "sheet menu: the tabs' context menu and workbook protection",
+    )
+    check_eq(win.tab_view.get_menu_model().get_n_items(), 2, "tab context menu unchanged by it")
     check(
         switcher.menu_button.get_visible()
         and win.tab_overview.get_secondary_menu() is switcher.menu_button.get_menu_model(),
@@ -373,7 +379,7 @@ def hidden(ctx):
     yield
     check(first.hidden and first not in win._pages and win.grid().sheet is not first, "hide sheet")
     check(
-        sheet_menu_actions() == [*tab_actions, ["win.show-sheet"]],
+        sheet_menu_actions() == [*menu_actions, ["win.show-sheet"]],
         "sheet menu lists the hidden sheet",
     )
     check_eq(
@@ -413,7 +419,7 @@ def hidden(ctx):
     win.activate_action("win.unhide-sheet", None)
     yield
     check(
-        sheet_menu_actions() == [*tab_actions, []],
+        sheet_menu_actions() == [*menu_actions, []],
         "sheet menu lists no hidden sheets again",
     )
     win.tab_view.set_selected_page(win._pages[wb.sheets[1]])
