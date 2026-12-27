@@ -686,15 +686,15 @@ def collapsed_at_start(ctx):
     settings = app_settings()
     if settings is None:
         return
-    settings.reset("collapse-font-buttons")
-    settings.reset("collapse-insert-buttons")
+    for section in ("font", "data", "insert"):
+        settings.reset(f"collapse-{section}-buttons")
     win = ctx.app.new_window()
     win.present()
     yield
     check_eq(
         [g.props.section for g in win.toolbar.sections() if g.props.collapsed],
-        ["font", "insert"],
-        "font and insert sections collapsed by default",
+        ["font", "data", "insert"],
+        "font, data and insert sections collapsed by default",
     )
     size = win.toolbar.font_group.overview.get_first_child().get_next_sibling()
     win.set_default_size(360, 294)  # overflowing: sections get their minimum width

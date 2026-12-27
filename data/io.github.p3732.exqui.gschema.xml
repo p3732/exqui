@@ -8,7 +8,7 @@
       <description>A collapsed section shows a single button with an overview of its settings.</description>
     </key>
     <key name="collapse-data-buttons" type="b">
-      <default>false</default>
+      <default>true</default>
       <summary>Collapse the Data Refinement section of the toolbar</summary>
       <description>A collapsed section shows a single button with an overview of its settings.</description>
     </key>
