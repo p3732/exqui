@@ -452,6 +452,7 @@ def insert_menu(ctx):
 
 
 def _section_menu(win, group):
+    _expand_sections(win)
     section = group.props.section
     buttons = find_buttons_in(group.content)
 
@@ -542,14 +543,14 @@ def collapsed_at_start(ctx):
     if settings is None:
         return
     settings.reset("collapse-font-buttons")
-    settings.set_boolean("collapse-insert-buttons", True)
+    settings.reset("collapse-insert-buttons")
     win = ctx.app.new_window()
     win.present()
     yield
     check_eq(
         [g.props.section for g in win.toolbar.sections() if g.props.collapsed],
         ["font", "insert"],
-        "font section collapsed by default",
+        "font and insert sections collapsed by default",
     )
     size = win.toolbar.font_group.overview.get_first_child().get_next_sibling()
     win.set_default_size(360, 294)  # overflowing: sections get their minimum width
@@ -583,5 +584,4 @@ def collapsed_at_start(ctx):
     group.popover.popdown()
     yield
     check(not group.summary.get_active(), "closing the popover releases the overview button")
-    settings.set_boolean("collapse-insert-buttons", False)
     win.close()
