@@ -18,6 +18,14 @@ template $ExquiRulesSection: $ExquiMenuSection {
   }
 
   $ExquiSectionButton {
+    accessible-role: toggle_button;
+    icon: "exqui-circle-invalid-symbolic";
+    title: _("Circle Invalid Data");
+    action-name: "win.circle-invalid";
+    in-menu: bind template.collapsed;
+  }
+
+  $ExquiSectionButton {
     icon: "exqui-scenarios-symbolic";
     title: _("Scenarios");
     action-name: "win.scenarios";

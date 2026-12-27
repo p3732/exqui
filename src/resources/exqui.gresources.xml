@@ -108,6 +108,7 @@
     <file preprocess="xml-stripblanks">exqui-border-vertical-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-borders-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-chart-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-circle-invalid-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-comment-no-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-conditional-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-decimals-fewer-symbolic.svg</file>

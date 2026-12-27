@@ -84,7 +84,8 @@ def layout(ctx):
     rules_actions = [b.get_action_name() for b in find_buttons_in(tb.rules_group.content)]
     insert_actions = [b.get_action_name() for b in find_buttons_in(tb.insert_group.content)]
     check(
-        rules_actions == ["win.validation", "win.conditional", "win.scenarios"]
+        rules_actions
+        == ["win.validation", "win.conditional", "win.circle-invalid", "win.scenarios"]
         and insert_actions
         == [
             "win.insert-chart",
@@ -746,7 +747,28 @@ def table_button(ctx):
 
 
 def rules_menu(ctx):
-    yield from _section_menu(ctx.win, ctx.win.toolbar.rules_group)
+    win, group = ctx.win, ctx.win.toolbar.rules_group
+    yield from _section_menu(win, group)
+    button = next(
+        b for b in find_buttons_in(group.content) if b.get_action_name() == "win.circle-invalid"
+    )
+    win.activate_action("win.collapse-rules-buttons", None)
+    button.emit("clicked")
+    yield from frames(3)
+    group.summary.popup()
+    yield from frames(20)
+    check(
+        win.grid().circle_invalid and _has_checkmark(button),
+        "rules menu: Circle Invalid Data switched on, with a checkmark",
+    )
+    yield from shot(group.popover, "28p-rules-menu-circle")
+    button.emit("clicked")
+    yield
+    check(
+        not win.grid().circle_invalid and not button.get_active(),
+        "rules menu: Circle Invalid Data switched off again",
+    )
+    win.activate_action("win.collapse-rules-buttons", None)
 
 
 def insert_menu(ctx):
@@ -782,8 +804,8 @@ def _section_menu(win, group):
             for b in buttons
             if b.get_accessible_role() != Gtk.AccessibleRole.BUTTON
         ],
-        ["win.filter"] if section == "data" else [],
-        f"{section} section: only the filter is a toggle for screen readers",
+        {"data": ["win.filter"], "rules": ["win.circle-invalid"]}.get(section, []),
+        f"{section} section: only actions with a state are toggles for screen readers",
     )
     yield from shot(group.content, f"28k-{section}-icons")
     win.activate_action(f"win.collapse-{section}-buttons", None)
