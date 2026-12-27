@@ -15,7 +15,13 @@ template $ExquiFontButton: Button {
 
     [overlay]
     Box {
-      spacing: 6;
+      spacing: bind $spacing(template.in-menu) as <int>;
+
+      Image {
+        visible: bind template.in-menu;
+        icon-name: "exqui-font-symbolic";
+        accessible-role: presentation;
+      }
 
       Image missing_icon {
         visible: bind $is_missing(template.family) as <bool>;
@@ -29,6 +35,12 @@ template $ExquiFontButton: Button {
         hexpand: true;
         ellipsize: end;
         xalign: 0;
+      }
+
+      Image {
+        visible: bind template.in-menu;
+        icon-name: "document-edit-symbolic";
+        accessible-role: presentation;
       }
     }
   };

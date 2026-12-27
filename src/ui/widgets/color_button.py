@@ -21,11 +21,18 @@ class ColorButton(Gtk.Button):
     title = GObject.Property(type=str, default="")
     icon_name = GObject.Property(type=str, default="")
     role = GObject.Property(type=str, default="fg")
+    in_menu = GObject.Property(type=bool, default=False)
 
     def __init__(self, **kwargs):
-        self._blob = ColorBlob()
+        self.blob = ColorBlob()
+        label = Gtk.Label(xalign=0, visible=False)
         super().__init__(**kwargs)
-        self.set_child(self._blob)
+        self.bind_property("title", label, "label", GObject.BindingFlags.SYNC_CREATE)
+        self.bind_property("in-menu", label, "visible", GObject.BindingFlags.SYNC_CREATE)
+        box = Gtk.Box(spacing=5)  # text aligned with entries whose icon has no blob
+        box.append(self.blob)
+        box.append(label)
+        self.set_child(box)
         for prop in ("rgba", "icon-name", "role"):
             connect_weak(self, f"notify::{prop}", self._on_look_changed)
         self._update_blob()
@@ -34,7 +41,7 @@ class ColorButton(Gtk.Button):
         self._update_blob()
 
     def _update_blob(self) -> None:
-        self._blob.show_color(*self.content())
+        self.blob.show_color(*self.content())
 
     def content(self) -> tuple[str, Gdk.RGBA | None, str]:
         """Shown icon, color, role."""

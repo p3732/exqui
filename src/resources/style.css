@@ -176,6 +176,16 @@ popover.menu.exqui-button-menu button.flat:checked {
   background-color: color-mix(in srgb, currentColor 19%, transparent);
 }
 
+/* rows holding a control, e.g. a spin button at the end */
+popover.menu.exqui-button-menu .exqui-menu-row {
+  padding: 0 0 0 12px;
+}
+
+/* a color blob is wider than an icon */
+popover.menu.exqui-button-menu button.image-button.color {
+  padding-left: 8px;
+}
+
 /* align section titles with entries */
 popover.menu.exqui-button-menu label.title {
   padding-left: 12px;

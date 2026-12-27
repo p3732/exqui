@@ -443,6 +443,61 @@ def collapsible_sections(ctx):
     )
 
 
+def font_menu(ctx):
+    win, sheet = ctx.win, ctx.sheet
+    _expand_sections(win)
+    group, font = win.toolbar.font_group, win.toolbar.font
+    entries = [font.font_button, font.bg_color, font.fg_color]
+    yield
+    check(
+        font.font_size.get_prev_sibling() is font.font_button
+        and not font.size_row.get_mapped()
+        and font.bg_color.get_tooltip_text() == _("Background Color"),
+        "expanded font section: font and size linked, colors with tooltips",
+    )
+    yield from shot(font, "28k-font-icons")
+    win.activate_action("win.collapse-font-buttons", None)
+    yield from frames(3)
+    group.summary.popup()
+    yield from frames(20)
+    tops = [
+        w.compute_bounds(font)[1].get_y() for w in (font.font_button, font.font_size, *entries[1:])
+    ]
+    check(
+        tops == sorted(tops) and group.popover.has_css_class("menu"),
+        f"font menu: font, size, background, font color ({tops})",
+    )
+    check_eq(
+        [e.get_height() for e in entries], [32] * 3, "font menu: entries as high as menu items"
+    )
+    check(font.bg_color.get_tooltip_text() is None, "font menu: no tooltips repeating texts")
+    font.font_size.set_value(20)
+    check(
+        sheet.style(*ctx.grid.selection.active).font_size == 20 and group.popover.get_visible(),
+        "font menu: size applied, the menu stays open",
+    )
+    font.fg_color.set_state_flags(Gtk.StateFlags.PRELIGHT, False)
+    yield from frames(20)
+    yield from shot(group.popover, "28j-font-menu")
+    font.fg_color.unset_state_flags(Gtk.StateFlags.PRELIGHT)
+    colored = sheet.style(0, 0).with_(bg="#f6d32d", fg="#1c71d8", font="Not Installed Sans")
+    from exqui.core.editing.commands import SetCells
+
+    win.document.execute(SetCells(sheet, {(0, 0): (sheet.raw(0, 0), colored)}))
+    yield from frames(20)
+    yield from shot(group.popover, "28j-font-menu-colors")
+    group.popover.popdown()
+    undo(win, 2)
+    win.activate_action("win.collapse-font-buttons", None)
+    yield from frames(20)
+    check(
+        font.font_size.get_prev_sibling() is font.font_button
+        and not font.font_button.has_css_class("flat"),
+        "expanded again: font and size linked",
+    )
+    yield from shot(font, "28l-font-icons-again")
+
+
 def data_menu(ctx):
     yield from _section_menu(ctx.win, ctx.win.toolbar.data_group)
 
