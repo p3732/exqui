@@ -269,7 +269,6 @@ class ExquiWindow(
 
     def __init__(self, **kwargs):
         self._last_focus_ref = None
-        self._menu_by_mouse = False  # a toolbar menu is open, see on_focus_widget
         super().__init__(**kwargs)
         # shown grid's signals only (target follows the selected tab); the groups hold
         # handlers in C, invisible to the GC, so they must not keep the window alive
@@ -1289,32 +1288,44 @@ class ExquiWindow(
 
     @Gtk.Template.Callback()
     def on_focus_widget(self, *_):
-        """Toolbar menus opened by mouse return the focus to the grid (GTK: to their button),
-        else the grid's shortcuts would not work. Dialogs opened from them too."""
+        """Closed toolbar menus, and dialogs opened from them, return the focus to the grid (GTK:
+        to the menu's button), else the grid's shortcuts would not work."""
         focus, last = self.get_focus(), self._last_focus_ref and self._last_focus_ref()
         if focus is None:
             return
         self._last_focus_ref = focus.weak_ref()
-        if focus.get_ancestor(Adw.Dialog) is not None:
+        button = self._focused_menu_button()
+        if button is None or last is None:
             return
-        popover = focus.get_ancestor(Gtk.Popover)
-        button = focus.get_ancestor(Gtk.MenuButton)
+        from_menu = (
+            last.get_ancestor(Gtk.Popover) is not None
+            and last.get_ancestor(Gtk.MenuButton) is button
+        )
+        if from_menu or last.get_ancestor(Adw.Dialog) is not None:
+            self._focus_grid()
+
+    def _focused_menu_button(self) -> Gtk.MenuButton | None:
+        focus = self.get_focus()
+        button = focus.get_ancestor(Gtk.MenuButton) if focus is not None else None
         if button is None or not button.is_ancestor(self.toolbar):
-            self._menu_by_mouse = False
-        elif popover is not None:
-            if last is None or last.get_ancestor(Gtk.MenuButton) is not button:
-                self._menu_by_mouse = True
-        elif self._menu_by_mouse:
-            self._menu_by_mouse = False
-            grid = self.grid()
-            if grid is not None and not grid.editing:
-                grid.grab_focus()
+            return None
+        return button if focus.get_ancestor(Gtk.Popover) is None else None
+
+    def _focus_grid(self) -> None:
+        grid = self.grid()
+        if grid is not None and not grid.editing:
+            grid.grab_focus()
 
     def _on_section_menu(self, button, _pspec):
-        """Menus with only disabled entries do not get the focus, see on_focus_widget."""
-        focus = self.get_focus()
-        if button.get_active() and (focus is None or not focus.is_ancestor(button)):
-            self._menu_by_mouse = True
+        """Menus with only disabled entries never have the focus, see on_focus_widget."""
+        if not button.get_active():
+            GLib.idle_add(weak_callback(self._on_section_menu_closed), button.weak_ref())
+
+    def _on_section_menu_closed(self, button_ref) -> bool:
+        button = self._focused_menu_button()
+        if button is not None and button is button_ref():
+            self._focus_grid()
+        return GLib.SOURCE_REMOVE
 
     @Gtk.Template.Callback()
     def on_visible_dialog(self, *_):

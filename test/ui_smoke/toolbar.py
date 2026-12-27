@@ -211,18 +211,38 @@ def menu_focus(ctx):
     dialog.close()
     yield from frames(3)
     check(win.get_focus() is grid, "closing the dialog returns the focus to the grid")
-    button = tb.insert_group.summary
-    button.grab_focus()
-    yield
-    focus = win.get_focus()
-    button.popup()
+    _expand_sections(win)
     yield from frames(3)
-    button.popdown()
+    buttons["borders"], buttons["valign"] = tb.cells.borders_button, tb.text.valign_button
+    wrong = []
+    for name, button, cell in [
+        *((name, button, "B2") for name, button in buttons.items()),
+        ("number", buttons["number"], "A1"),
+    ]:
+        section = name in [group.props.section for group in tb.sections()]
+        if section:
+            win.activate_action(f"win.collapse-{name}-buttons", None)
+        grid.select_range(Range.parse(cell))
+        yield from frames(3)
+        button.grab_focus()
+        yield
+        focused = win.get_focus().is_ancestor(button)
+        button.popup()
+        yield from frames(3)
+        button.popdown()
+        yield from frames(3)
+        if not focused or win.get_focus() is not grid:
+            wrong.append((name, cell, focused, win.get_focus()))
+        if section:
+            win.activate_action(f"win.collapse-{name}-buttons", None)
+    check(not wrong, f"menus opened by keyboard return the focus to the grid too ({wrong})")
+    tb.cells.borders_button.grab_focus()
     yield from frames(3)
     check(
-        win.get_focus() is focus and focus.is_ancestor(button),
-        "toolbar menu opened from its focused button: the focus stays there",
+        win.get_focus().is_ancestor(tb.cells.borders_button),
+        "a toolbar menu button can have the focus without opening its menu",
     )
+    grid.grab_focus()
     _expand_sections(win)
 
 
