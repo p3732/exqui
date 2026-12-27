@@ -24,12 +24,22 @@ subdir('po')
 pytest = find_program('pytest', 'pytest-3', required: false)
 if pytest.found()
     tests_dir = meson.project_source_root() / 'test'
-    # ron slowest tests in parallel on their own
-    slow = [tests_dir / 'codebase', tests_dir / 'core' / 'evaluation']
+    # in parallel, split into parts that take about equally long
+    codebase = tests_dir / 'codebase'
+    evaluation = tests_dir / 'core' / 'evaluation'
+    fileio = tests_dir / 'core' / 'fileio'
     pytest_runs = {
-        'core-codebase': [slow[0]],
-        'core-evaluation': [slow[1]],
-        'core-other': [tests_dir, '--ignore', slow[0], '--ignore', slow[1]],
+        'core-codebase': [codebase],
+        'core-evaluation-fileio': [evaluation, fileio],
+        'core-other': [
+            tests_dir,
+            '--ignore',
+            codebase,
+            '--ignore',
+            evaluation,
+            '--ignore',
+            fileio,
+        ],
     }
     foreach name, args : pytest_runs
         test(
