@@ -20,7 +20,7 @@ def ev(formula, **cells):
     ("=MAP({1,2},1)", VALUE),  # no LAMBDA
     ("=MAP({1,2},LAMBDA(x,LAMBDA(y,y)))", CALC),  # function as element
     ("=MAKEARRAY(0,1,LAMBDA(r,c,r))", VALUE),
-    ("=ROWS(MAKEARRAY(1048577,1,LAMBDA(r,c,r)))", 1048577),  # only spilling fails
+    ("=COLUMNS(MAKEARRAY(1,16385,LAMBDA(r,c,c)))", 16385),  # only spilling fails
     ("=MAKEARRAY(2049,2049,LAMBDA(r,c,r))", NUM),  # over the array compute limit
 ])  # fmt: skip
 def test_lambda_functions(formula, expected):
