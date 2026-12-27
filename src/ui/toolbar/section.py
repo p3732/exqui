@@ -91,4 +91,5 @@ class ToolbarSection(Gtk.Box):
                 blob.set_colors(*value)
                 box.append(blob)
             else:
-                box.append(Gtk.Label(label=value))
+                # fixed width for up to 3 digits (font size)
+                box.append(Gtk.Label(label=value, width_chars=3, css_classes=["numeric"]))
