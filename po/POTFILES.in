@@ -77,6 +77,7 @@ src/resources/ui/toolbar/data_section.blp
 src/resources/ui/toolbar/font_section.blp
 src/resources/ui/toolbar/insert_section.blp
 src/resources/ui/toolbar/numbers_section.blp
+src/resources/ui/toolbar/rules_section.blp
 src/resources/ui/toolbar/section.blp
 src/resources/ui/toolbar/text_section.blp
 src/resources/ui/toolbar/toolbar.blp

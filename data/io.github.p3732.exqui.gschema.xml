@@ -27,6 +27,11 @@
       <summary>Collapse the Numbers section of the toolbar</summary>
       <description>A collapsed section shows a single button with an overview of its settings.</description>
     </key>
+    <key name="collapse-rules-buttons" type="b">
+      <default>true</default>
+      <summary>Collapse the Rules section of the toolbar</summary>
+      <description>A collapsed section shows a single button with an overview of its settings.</description>
+    </key>
     <key name="collapse-text-buttons" type="b">
       <default>false</default>
       <summary>Collapse the Text section of the toolbar</summary>

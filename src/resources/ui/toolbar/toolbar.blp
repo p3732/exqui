@@ -90,6 +90,13 @@ template $ExquiToolbar: Box {
         content: $ExquiDataSection data {};
       }
 
+      $ExquiToolbarSection rules_group {
+        section: "rules";
+        title: _("Rules");
+
+        content: $ExquiRulesSection rules {};
+      }
+
       $ExquiToolbarSection insert_group {
         section: "insert";
         title: _("Insert");
@@ -154,6 +161,12 @@ template $ExquiToolbar: Box {
           section: "data";
           title: _("Data Refinement");
           collapsed: bind data_group.collapsed;
+        }
+
+        $ExquiSectionMenuEntry {
+          section: "rules";
+          title: _("Rules");
+          collapsed: bind rules_group.collapsed;
         }
 
         $ExquiSectionMenuEntry {
