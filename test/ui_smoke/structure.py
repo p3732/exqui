@@ -4,7 +4,7 @@
 """Smoke steps: rows, sheets, frozen panes, merges, hidden lines and sheets."""
 
 from exqui.core.base.address import Range
-from gi.repository import Adw, Gdk, GLib, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from .util import (
     center,
@@ -284,6 +284,19 @@ def hidden(ctx):
     check_eq(
         labels, [_("_Show Hidden Columns"), _("_Hide Columns")], "hide/show entries for columns"
     )
+    menu = grid.grid_menu
+    sections = [menu.get_item_link(i, Gio.MENU_LINK_SECTION) for i in range(menu.get_n_items())]
+    after = sections[sections.index(grid.lines_section) + 1]
+    check_eq(
+        after.get_item_attribute_value(0, "label", None).get_string(),
+        _("_Delete Rows"),
+        "context menu: hide entries right above the delete entries",
+    )
+    grid.context_menu.set_pointing_to(grid.to_widget(100, 100))
+    grid.context_menu.popup()
+    yield from frames(2)
+    yield from shot(grid.context_menu, "16c-context-menu-columns")
+    grid.context_menu.popdown()
     grid.selection.select_rows(0, 5)
     win.activate_action("win.show-rows", None)
     check_eq(sheet.rows.hidden, set(), "show hidden rows")
