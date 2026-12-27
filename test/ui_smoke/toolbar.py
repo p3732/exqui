@@ -88,6 +88,7 @@ def layout(ctx):
         "fewer/more digits only for numbers, fewer only with decimals",
     )
     grid.select_range(Range.parse("B2"))
+    data_actions = [b.get_action_name() for b in find_buttons_in(tb.data_group.content)]
     rules_actions = [b.get_action_name() for b in find_buttons_in(tb.rules_group.content)]
     insert_actions = [b.get_action_name() for b in find_buttons_in(tb.insert_group.content)]
     check(
@@ -112,8 +113,10 @@ def layout(ctx):
         if section.get_item_attribute_value(i, "action", None) is not None
     ]
     check(
-        "win.pivot-table" in main_actions and not set(rules_actions) & set(main_actions),
-        f"rules only in the toolbar, not in the main menu ({main_actions})",
+        "win.names" in main_actions
+        and not {*rules_actions, *data_actions} & set(main_actions)
+        and data_actions[:3] == ["win.create-table", "win.pivot-table", "win.filter"],
+        f"tables and rules only in the toolbar, not in the main menu ({main_actions})",
     )
     linked = tb.cells.get_first_child()
     parts = [linked.get_first_child(), linked.get_last_child()]
@@ -888,7 +891,7 @@ def _section_menu(win, group):
             f"{section} menu: checkmark on the enabled entry only",
         )
         ends = []
-        for button in buttons[:2]:
+        for button in (b for b in buttons if b.props.shortcut):
             label = button.check_image.get_prev_sibling()
             bounds = label.compute_bounds(group.content)[1]
             ends.append(bounds.get_x() + bounds.get_width())
