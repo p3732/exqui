@@ -37,6 +37,7 @@ SPDX-License-Identifier = "CC0-1.0"
 # Symbolic icons taken from the GNOME Icon Development Kit (CC0 per their SVG metadata)
 [[annotations]]
 path = [
+    "src/resources/icons/scalable/actions/branch-fork-symbolic.svg",
     "src/resources/icons/scalable/actions/calendar-symbolic.svg",
     "src/resources/icons/scalable/actions/chain-link-symbolic.svg",
     "src/resources/icons/scalable/actions/checkbox-symbolic.svg",

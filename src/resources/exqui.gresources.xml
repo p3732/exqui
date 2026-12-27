@@ -86,6 +86,7 @@
     <file preprocess="xml-stripblanks" alias="exqui-unlock-symbolic.svg">padlock-open-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="exqui-money-symbolic.svg">money-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="exqui-round-exclamation-symbolic.svg">round-exclamation-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="exqui-scenarios-symbolic.svg">branch-fork-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="exqui-sort-symbolic.svg">reorder-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="exqui-validation-symbolic.svg">checkbox-symbolic.svg</file>
 
