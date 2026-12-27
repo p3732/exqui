@@ -193,6 +193,8 @@ GUARDED = {
     "unhide-sheet": (SheetOperation.HIDE, None),
 }
 
+DECIMAL_STEPS = {"more-decimals": 1, "fewer-decimals": -1}
+
 # need a single range: refused while several are selected
 SINGLE_RANGE = frozenset(
     (
@@ -462,8 +464,8 @@ class ExquiWindow(
         # enabled while the header bar hides the print button
         add("print-from-menu", lambda *_: self.print_sheet()).set_enabled(False)
         add("clear-style", on_grid(lambda g: g.clear_style()))
-        add("more-decimals", lambda *_: self._change_decimals(1))
-        add("fewer-decimals", lambda *_: self._change_decimals(-1))
+        for name, delta in DECIMAL_STEPS.items():
+            add(name, lambda *_, delta=delta: self._change_decimals(delta))
         add(
             "freeze",
             on_grid(lambda g: g.toggle_freeze()),
@@ -667,7 +669,10 @@ class ExquiWindow(
         sheet = grid.sheet if grid is not None else None
         protected = sheet is not None and sheet.protection is not None
         for name in GUARDED:
-            self.lookup_action(name).set_enabled(self._blocked_reason(name) is None)
+            enabled = self._blocked_reason(name) is None
+            if enabled and name in DECIMAL_STEPS:
+                enabled = self._decimals_format(DECIMAL_STEPS[name]) is not None
+            self.lookup_action(name).set_enabled(enabled)
         self._update_hide_actions()
         self.lookup_action("protect-sheet").set_state(GLib.Variant.new_boolean(protected))
         self.lookup_action("protect-sheet").set_enabled(sheet is not None)

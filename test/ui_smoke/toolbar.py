@@ -69,6 +69,17 @@ def layout(ctx):
     )
     undo(win, 3)
     check_eq(sheet.style(1, 1).number_format, before, "decimal changes undone")
+    enabled = {}
+    for rng in ("B2", "A1", "D2", "AN60"):
+        grid.select_range(Range.parse(rng))
+        yield
+        enabled[rng] = [b.is_sensitive() for b in find_buttons_in(tb.numbers_group.content)]
+    check_eq(
+        enabled,
+        {"B2": [True, True], "A1": [False, False], "D2": [False, True], "AN60": [False, False]},
+        "fewer/more digits only for numbers, fewer only with decimals",
+    )
+    grid.select_range(Range.parse("B2"))
     data_actions = [b.get_action_name() for b in find_buttons_in(tb.data_group.content)]
     insert_actions = [b.get_action_name() for b in find_buttons_in(tb.insert_group.content)]
     check(
@@ -149,11 +160,15 @@ def menu_focus(ctx):
     buttons = {group.props.section: group.summary for group in tb.sections()}
     buttons["sections"] = tb.menu_entries.get_ancestor(Gtk.MenuButton)
     wrong = []
-    for name, button in buttons.items():
+    for name, button, cell in [
+        *((name, button, "B2") for name, button in buttons.items()),
+        ("number", buttons["number"], "A1"),  # text: all entries disabled
+    ]:
+        grid.select_range(Range.parse(cell))
         grid.grab_focus()
         button.popup()
         yield from frames(3)
-        in_menu = win.get_focus().is_ancestor(button.get_popover())
+        in_menu = win.get_focus().is_ancestor(button.get_popover()) == (cell == "B2")
         button.popdown()
         yield from frames(3)
         if not in_menu or win.get_focus() is not grid:
