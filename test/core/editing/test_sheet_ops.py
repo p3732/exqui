@@ -226,3 +226,45 @@ def test_step_values():
     wb.execute(sheet_ops.step_values(sheet, Range.parse("A1:A8"), -1))
     assert [val(sheet, f"A{i}") for i in (1, 4, 5, 6, 7)] == [5, 0.05, -0.5, 46095, 0.5]
     assert sheet_ops.step_values(sheet, Range.parse("A3"), 1) is None  # text only
+
+
+@pytest.mark.parametrize(
+    ("rng", "active", "more", "fewer"),
+    [
+        ("A1", "A1", "0.000", "0.0"),
+        ("A2", "A2", "0.0", None),
+        ("A3", "A3", None, None),
+        ("A4", "A4", None, None),
+        ("A5", "A5", None, None),
+        ("A6", "A6", None, None),
+        ("A7", "A7", "0.0%", None),
+        ("A8", "A8", "0.000", "0.0"),
+        ("A9", "A9", None, None),
+        ("A1:A3", "A3", "0.000", "0.0"),  # text active: from the first number
+        ("A1:A2", "A2", "0.0", "0"),  # fewer: 7 has none, 1.25 has
+        ("A3:A6", "A3", None, None),
+        ("C1:C3", "C1", None, None),
+        ("C5", "C5", None, None),
+        ("A8:C8", "C8", "0.000", "0.0"),  # empty active cell: from the first number
+        ("C6", "C6", None, None),
+    ],
+)
+def test_decimals_format(rng, active, more, fewer):
+    wb, sheet = make(
+        {"A1": "1.25", "A2": "7", "A3": "x", "A5": "TRUE", "A6": "=1/0", "A7": "0.05", "A8": "3"}
+    )
+    formats = {
+        "A4": ("45000", "yyyy-mm-dd"), "A7": ("0.05", "0%"), "A8": ("3", "0.00"),
+        "A9": ("5", "@"), "C5": ("", "0.00"), "C6": ("", "yyyy-mm-dd"),
+    }  # fmt: skip
+    cells = {
+        (Range.parse(a).top, Range.parse(a).left): (text, DEFAULT_STYLE.with_(number_format=fmt))
+        for a, (text, fmt) in formats.items()
+    }
+    wb.execute(SetCells(sheet, cells))
+    where = Range.parse(active)
+    found = [
+        sheet_ops.decimals_format(sheet, Range.parse(rng), (where.top, where.left), delta)
+        for delta in (1, -1)
+    ]
+    assert found == [more, fewer]

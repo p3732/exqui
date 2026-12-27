@@ -22,7 +22,7 @@ from ..model.hyperlink import Hyperlink
 from ..model.notes import Note
 from ..model.protection import LOCK_CELLS
 from ..model.sheet import DEFAULT_STYLE, Content, Sheet
-from ..text.formatting import is_date_format
+from ..text.formatting import GENERAL, TEXT, change_decimals, is_date_format
 from ..text.localization import CANONICAL, NumberLocale
 from ..text.userinput import is_formula_text, literal_raw, to_raw
 from . import sorting
@@ -104,6 +104,43 @@ def restyle(sheet: Sheet, rng: Ranges, label: str = "Format", **changes) -> Comm
     for part in as_ranges(rng):
         cells.update(dict.fromkeys(style_range(sheet, part).cells(), changes))
     return _restyle_cells(sheet, cells, label)
+
+
+def decimals_format(sheet: Sheet, rng: Ranges, active: tuple[int, int], delta: int) -> str | None:
+    """Returns the format that shows `delta` more decimals, based on the active cell or else on
+    the first number. Returns None if this would not change any shown number."""
+    eligible: dict[str, bool] = {}  # per format, the check is slow
+
+    def is_decimal(cell) -> bool:
+        if not is_number(cell.value):
+            return False
+        fmt = cell.style.number_format
+        if fmt not in eligible:
+            eligible[fmt] = fmt.strip() != TEXT and not is_date_format(fmt)
+        return eligible[fmt]
+
+    def numbers() -> Iterator:
+        return (
+            cell
+            for part in as_ranges(rng)
+            for _r, _c, cell in sheet.iter_range(part)
+            if is_decimal(cell)
+        )
+
+    def is_general(fmt: str) -> bool:
+        return fmt.strip().lower() == GENERAL.lower()
+
+    start = sheet.cell(*active)
+    if start is None or not is_decimal(start):
+        start = next(numbers(), None)
+    if start is None:
+        return None
+    changed = change_decimals(start.style.number_format, delta, start.value)
+    for cell in numbers():
+        fmt = cell.style.number_format
+        if (cell.value % 1 != 0 or changed != "0") if is_general(fmt) else fmt != changed:
+            return changed
+    return None
 
 
 def own_protection(sheet: Sheet, protect, label: str) -> list[Command]:

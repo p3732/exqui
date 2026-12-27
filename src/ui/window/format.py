@@ -8,7 +8,8 @@ from typing import Protocol
 
 from gi.repository import Gtk, Pango
 
-from ...core.text.formatting import cell_type_format, change_decimals
+from ...core.editing import sheet_ops
+from ...core.text.formatting import cell_type_format
 from ..dialog.custom_format_dialog import CustomFormatDialog
 from ..grid.view import GridView
 from ..util import color_conversion
@@ -79,16 +80,16 @@ class FormatMixin:
         grid.grab_focus()
 
     def _change_decimals(self, delta: int) -> None:
-        """Add (delta > 0) or remove decimals of the active cell's format, apply to the
-        selection; General starts from the displayed value."""
+        changed = self._decimals_format(delta)
+        if changed is not None:
+            self.grid().apply_style("Number Format", number_format=changed)
+
+    def _decimals_format(self, delta: int) -> str | None:
         grid = self.grid()
         if grid is None:
-            return
-        r, c = grid.selection.active
-        current = grid.sheet.style(r, c).number_format
-        changed = change_decimals(current, delta, grid.sheet.value(r, c))
-        if changed != current:
-            grid.apply_style("Number Format", number_format=changed)
+            return None
+        selection = grid.selection
+        return sheet_ops.decimals_format(grid.sheet, selection.ranges, selection.active, delta)
 
     def _on_cell_type(self, kind: str) -> None:
         """Apply a cell type; "custom" opens a format dialog."""
