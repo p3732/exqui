@@ -66,10 +66,21 @@ template $ExquiDataSection: $ExquiMenuSection {
     visible: bind template.collapsed;
   }
 
-  $ExquiSectionButton {
-    icon: "exqui-validation-symbolic";
-    title: _("Data Validation");
-    action-name: "win.validation";
-    in-menu: bind template.collapsed;
+  Box {
+    orientation: bind template.orientation;
+
+    $ExquiSectionButton {
+      icon: "exqui-conditional-symbolic";
+      title: _("Conditional Formatting");
+      action-name: "win.conditional";
+      in-menu: bind template.collapsed;
+    }
+
+    $ExquiSectionButton {
+      icon: "exqui-validation-symbolic";
+      title: _("Data Validation");
+      action-name: "win.validation";
+      in-menu: bind template.collapsed;
+    }
   }
 }

@@ -118,6 +118,7 @@ STEPS = [
     toolbar.numbers_menu,
     toolbar.cells_menu,
     toolbar.data_menu,
+    toolbar.conditional_button,
     toolbar.table_button,
     toolbar.insert_menu,
     toolbar.collapsed_at_start,
