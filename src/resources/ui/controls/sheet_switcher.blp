@@ -18,13 +18,12 @@ template $ExquiSheetSwitcher: Stack {
 
       end-action-widget: Box {
         spacing: 6;
-        // only shown while sheets are hidden
-        MenuButton hidden_sheets_button {
-          visible: false;
+
+        MenuButton menu_button {
           focus-on-click: false;
-          icon-name: "exqui-eye-closed";
-          tooltip-text: _("Hidden Sheets");
-          menu-model: hidden_sheets_menu;
+          icon-name: "view-more-symbolic";
+          tooltip-text: _("Sheet Menu");
+          menu-model: sheet_menu;
           // the tab bar is at the bottom of the window
           direction: up;
 
@@ -69,7 +68,8 @@ template $ExquiSheetSwitcher: Stack {
   }
 }
 
-menu hidden_sheets_menu {
+// starts with the tabs' context menu, added in Python
+menu sheet_menu {
   // one entry per hidden sheet, filled in Python
   section hidden_sheets_section {
     label: _("Hidden Sheets");
