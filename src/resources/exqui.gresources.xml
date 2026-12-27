@@ -123,6 +123,7 @@
     <file preprocess="xml-stripblanks">exqui-insert-rows-below-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-merge-cells-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-numbers-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-pivot-table-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-protect-sheet-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-range-filled-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-range-symbolic.svg</file>
