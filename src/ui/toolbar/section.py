@@ -67,6 +67,8 @@ class ToolbarSection(Gtk.Box):
         if (show_collapsed := getattr(self._content, "show_collapsed", None)) is not None:
             show_collapsed(self._collapsed)
         if self._collapsed:
+            for name in getattr(self._content, "POPOVER_STYLES", ()):
+                self.popover.add_css_class(name)
             self.popover.set_child(self._content)
         else:
             self.append(self._content)

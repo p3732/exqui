@@ -443,6 +443,64 @@ def collapsible_sections(ctx):
     )
 
 
+def insert_menu(ctx):
+    win = ctx.win
+    group = win.toolbar.insert_group
+    buttons = find_buttons_in(group.content)
+
+    def texts(button):
+        labels = (w for w in direct_children(button.get_child()) if isinstance(w, Gtk.Label))
+        return [w.get_label() for w in labels if w.get_mapped() and w.get_label()]
+
+    yield
+    tooltips = [b.get_tooltip_text() for b in buttons]
+    check(
+        all(tooltips) and not any(texts(b) for b in buttons),
+        "expanded insert section: icons with tooltips",
+    )
+    yield from shot(group.content, "28k-insert-icons")
+    win.activate_action("win.collapse-insert-buttons", None)
+    yield from frames(3)
+    adjustment = group.get_ancestor(Gtk.ScrolledWindow).get_hadjustment()
+    adjustment.set_value(adjustment.get_upper())
+    yield from frames(3)
+    group.summary.popup()
+    yield from until(buttons[0].get_mapped, 20)
+    check_eq(
+        [f"{t[0]} ({t[1]})" if len(t) > 1 else t[0] for t in map(texts, buttons)],
+        tooltips,
+        "insert menu: the tooltips as texts",
+    )
+    check(
+        group.popover.has_css_class("menu") and not any(b.get_tooltip_text() for b in buttons),
+        "insert menu: looks like a menu, no tooltips",
+    )
+    yield from frames(20)  # button transitions
+    tops = [b.compute_bounds(group.content)[1].get_y() for b in buttons]
+    check_eq(
+        [b - a for a, b in zip(tops, tops[1:])],
+        [32] * 3,
+        "insert menu: entries as high as menu items",
+    )
+    buttons[2].set_state_flags(Gtk.StateFlags.PRELIGHT, False)
+    yield from frames(20)
+    yield from shot(group.popover, "28j-insert-menu")
+    buttons[2].unset_state_flags(Gtk.StateFlags.PRELIGHT)
+    buttons[3].emit("clicked")
+    yield
+    dialog = win.get_visible_dialog()
+    check(
+        dialog is not None and not group.popover.get_visible(),
+        "insert menu: an entry runs its action and closes the menu",
+    )
+    if dialog is not None:
+        dialog.close()
+    yield
+    win.activate_action("win.collapse-insert-buttons", None)
+    yield from frames(20)
+    check_eq([b.get_tooltip_text() for b in buttons], tooltips, "expanded again: tooltips back")
+
+
 def collapsed_at_start(ctx):
     """A section collapsed when the window opens: flat buttons flat in its popover."""
     from exqui.ui.window.window import app_settings
