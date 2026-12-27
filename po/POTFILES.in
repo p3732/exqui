@@ -103,6 +103,7 @@ src/ui/dialog/validation_dialog.py
 src/ui/grid/drawings.py
 src/ui/grid/editor.py
 src/ui/grid/view.py
+src/ui/toolbar/data_section.py
 src/ui/toolbar/section.py
 src/ui/toolbar/section_menu_entry.py
 src/ui/toolbar/text_section.py

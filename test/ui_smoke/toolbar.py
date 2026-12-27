@@ -653,6 +653,50 @@ def data_menu(ctx):
     yield from _section_menu(ctx.win, ctx.win.toolbar.data_group)
 
 
+def table_button(ctx):
+    from exqui.core.editing import table_ops
+    from exqui.ui.dialog.table_dialog import TableDialog, TableOptionsDialog
+
+    win, grid = ctx.win, ctx.grid
+    _expand_sections(win)
+    button = win.toolbar.data.table_button
+
+    def expect(title, dialog_type, when):
+        yield
+        check(
+            button.props.title == title and button.get_tooltip_text().startswith(f"{title} ("),
+            f"table button {when}: {title} ({button.get_tooltip_text()})",
+        )
+        button.emit("clicked")
+        yield
+        dialog = win.get_visible_dialog()
+        check(isinstance(dialog, dialog_type), f"table button {when}: opens {dialog}")
+        if dialog is not None:
+            dialog.close()
+        yield
+
+    create = _("Create Table"), TableDialog
+    options = _("Table Options"), TableOptionsDialog
+    grid.select_range(Range.parse("AN61"))
+    yield from expect(*create, "without a table")
+    table_range = Range.parse("AN60:AO62")
+    win.document.execute(table_ops.create_table(win.workbook, ctx.sheet, table_range)[0])
+    yield from expect(*options, "after creating a table around the cell")
+    grid.select_range(Range.parse("AN65"))
+    yield from expect(*create, "below the table")
+    grid.select_range(Range.parse("AO62"))
+    yield from expect(*options, "in the table's last cell")
+    win.activate_action("win.collapse-data-buttons", None)
+    yield from frames(3)
+    win.toolbar.data_group.summary.popup()
+    yield from frames(20)
+    yield from shot(win.toolbar.data_group.popover, "28o-data-menu-in-table")
+    win.toolbar.data_group.popover.popdown()
+    win.activate_action("win.collapse-data-buttons", None)
+    undo(win, 1)
+    yield from expect(*create, "after undoing the table")
+
+
 def insert_menu(ctx):
     yield from _section_menu(ctx.win, ctx.win.toolbar.insert_group)
 
