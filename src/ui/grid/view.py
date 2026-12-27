@@ -586,9 +586,9 @@ class GridView(
         table = tables.table_at(sheet, *self.selection.active)
         self.table_section.remove_all()
         rng = self.selection.range
-        if table is None and not (
-            self.selection.is_multiple or merged or 1 in (rng.rows, rng.cols)
-        ):
+        if table is not None:
+            self.table_section.append(_("_Table Options…"), "win.table-options")
+        elif not (self.selection.is_multiple or merged or 1 in (rng.rows, rng.cols)):
             self.table_section.append(_("Create _Table…"), "win.create-table")
         section = self.state_section
         section.remove_all()
@@ -612,7 +612,6 @@ class GridView(
             sort_menu.append(_("_Clear Filters"), "win.clear-filters")
             sort_menu.append(_("_Reapply Filters"), "win.reapply-filters")
         section.append_submenu(_("Sort and _Filter"), sort_menu)
-        # submenu: links, notes, names, pictures, charts, tables, cell protection
         more = self.more_menu
         more.remove_all()
         active = self.selection.active
@@ -637,8 +636,6 @@ class GridView(
         more.append(_("Define _Name…"), "win.names")
         more.append(_("Insert _Picture…"), "win.insert-image")
         more.append(_("Insert C_hart…"), "win.insert-chart")
-        if table is not None:
-            more.append(_("_Table Options…"), "win.table-options")
         more.append(_("_Protect Cell"), "win.lock-cells")
         section.append_submenu(_("_More"), more)
         # hide / show the selection's rows/columns: those of the header the menu opened on,
