@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 The Exqui Contributors
 
-"""Toolbar menu row: collapse a section."""
-
 from gi.repository import Adw, GObject, Gtk
 
 
@@ -13,7 +11,7 @@ class SectionMenuEntry(Adw.ActionRow):
     state_image: Gtk.Image = Gtk.Template.Child()
 
     section = GObject.Property(type=str)  # as in win.collapse-<section>-buttons
-    # of the section, bound in toolbar.blp
+    # of the section, bound in window.py
     collapsed = GObject.Property(type=bool, default=False)
 
     def __init__(self, **kwargs):

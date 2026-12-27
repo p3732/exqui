@@ -2,6 +2,87 @@
 // SPDX-FileCopyrightText: 2026 The Exqui Contributors
 using Gtk 4.0;
 using Adw 1;
+// before the template: custom entries are filled while building it
+menu primary_menu {
+  section {
+    item {
+      label: _("_New Window");
+      action: "app.new-window";
+    }
+
+    item {
+      label: _("Save _As…");
+      action: "win.save-as";
+    }
+
+    submenu {
+      label: _("_Export");
+
+      item {
+        label: _("Sheet as _CSV…");
+        action: "win.export-csv";
+      }
+
+      item {
+        label: _("_Excel Workbook…");
+        action: "win.export-xlsx";
+      }
+
+      item {
+        label: _("_OpenDocument Spreadsheet…");
+        action: "win.export-ods";
+      }
+
+      item {
+        label: _("Sheet as _PDF…");
+        action: "win.export-pdf";
+      }
+    }
+  }
+
+  section {
+    // only while the header bar has no print button (narrow windows)
+    item {
+      label: _("_Print…");
+      action: "win.print-from-menu";
+      hidden-when: "action-disabled";
+    }
+  }
+
+  section {
+    item {
+      label: _("_Names…");
+      action: "win.names";
+    }
+  }
+
+  section {
+    submenu {
+      label: _("_Toolbar Sections");
+      // stays open while toggling
+      item {
+        custom: "toolbar_sections";
+      }
+    }
+  }
+
+  section {
+    item {
+      label: _("_Keyboard Shortcuts");
+      action: "app.shortcuts";
+    }
+
+    item {
+      label: _("_About Exqui");
+      action: "app.about";
+    }
+
+    item {
+      label: _("_Quit");
+      action: "app.quit";
+    }
+  }
+}
 
 template $ExquiWindow: Adw.ApplicationWindow {
   title: _("Exqui");
@@ -57,12 +138,63 @@ template $ExquiWindow: Adw.ApplicationWindow {
           }
 
           [end]
-          MenuButton {
+          MenuButton main_menu_button {
             focus-on-click: false;
             primary: true;
             icon-name: "open-menu-symbolic";
             tooltip-text: _("Main Menu");
-            menu-model: primary_menu;
+
+            popover: PopoverMenu {
+              menu-model: primary_menu;
+
+              styles [
+                "exqui-section-menu",
+              ]
+
+              [toolbar_sections]
+              ListBox section_entries {
+                selection-mode: none;
+
+                styles [
+                  "navigation-sidebar",
+                ]
+
+                $ExquiSectionMenuEntry {
+                  section: "text";
+                  title: _("Text");
+                }
+
+                $ExquiSectionMenuEntry {
+                  section: "font";
+                  title: _("Font and Colors");
+                }
+
+                $ExquiSectionMenuEntry {
+                  section: "number";
+                  title: _("Numbers");
+                }
+
+                $ExquiSectionMenuEntry {
+                  section: "border";
+                  title: _("Cells");
+                }
+
+                $ExquiSectionMenuEntry {
+                  section: "data";
+                  title: _("Data Refinement");
+                }
+
+                $ExquiSectionMenuEntry {
+                  section: "rules";
+                  title: _("Rules");
+                }
+
+                $ExquiSectionMenuEntry {
+                  section: "insert";
+                  title: _("Insert");
+                }
+              }
+            };
           }
 
           [end]
@@ -271,77 +403,6 @@ FileDialog ods_dialog {
 FileDialog pdf_dialog {
   title: _("Export Sheet as PDF");
   default-filter: pdf_filter;
-}
-
-menu primary_menu {
-  section {
-    item {
-      label: _("_New Window");
-      action: "app.new-window";
-    }
-
-    item {
-      label: _("Save _As…");
-      action: "win.save-as";
-    }
-
-    submenu {
-      label: _("_Export");
-
-      item {
-        label: _("Sheet as _CSV…");
-        action: "win.export-csv";
-      }
-
-      item {
-        label: _("_Excel Workbook…");
-        action: "win.export-xlsx";
-      }
-
-      item {
-        label: _("_OpenDocument Spreadsheet…");
-        action: "win.export-ods";
-      }
-
-      item {
-        label: _("Sheet as _PDF…");
-        action: "win.export-pdf";
-      }
-    }
-  }
-
-  section {
-    // only while the header bar has no print button (narrow windows)
-    item {
-      label: _("_Print…");
-      action: "win.print-from-menu";
-      hidden-when: "action-disabled";
-    }
-  }
-
-  section {
-    item {
-      label: _("_Names…");
-      action: "win.names";
-    }
-  }
-
-  section {
-    item {
-      label: _("_Keyboard Shortcuts");
-      action: "app.shortcuts";
-    }
-
-    item {
-      label: _("_About Exqui");
-      action: "app.about";
-    }
-
-    item {
-      label: _("_Quit");
-      action: "app.quit";
-    }
-  }
 }
 
 menu tab_menu {

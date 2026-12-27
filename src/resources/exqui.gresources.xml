@@ -129,7 +129,6 @@
     <file preprocess="xml-stripblanks">exqui-range-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-section-collapsed-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-section-expanded-symbolic.svg</file>
-    <file preprocess="xml-stripblanks">exqui-sections-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-table-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-text-color-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-text-plain-symbolic.svg</file>
