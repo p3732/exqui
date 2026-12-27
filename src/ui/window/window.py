@@ -489,7 +489,7 @@ class ExquiWindow(
         add("repeat-border", lambda *_: self._apply_borders(self._last_border))
         add(
             "border-line",
-            lambda a, p: a.set_state(p),
+            lambda _a, p: self._set_border_line(p),
             GLib.VariantType.new("s"),
             GLib.Variant.new_string("thin"),
         )
@@ -1632,6 +1632,10 @@ class ExquiWindow(
         if grid is not None:
             grid.toggle_filter()
             self._update_cell_ui()
+
+    def _set_border_line(self, line: GLib.Variant) -> None:
+        self.lookup_action("border-line").set_state(line)
+        self.toolbar.cells.show_border_line(line.get_string())
 
     def _sort(self, descending: bool) -> None:
         grid = self.grid()
