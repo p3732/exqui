@@ -6,7 +6,7 @@
 import os
 
 from exqui.core.base.address import Range
-from gi.repository import Gdk, Gio, GLib, Graphene, Gtk
+from gi.repository import Gdk, GLib, Graphene, Gtk
 
 from .util import (
     check,
@@ -306,6 +306,15 @@ def toolbar_styles(ctx):
     check_eq(sheet.style(0, 3).font_size, 16, "undo clear style")
 
 
+def _menu_items(widget):
+    out = [widget] if widget.get_css_name() == "modelbutton" else []
+    child = widget.get_first_child()
+    while child is not None:
+        out += _menu_items(child)
+        child = child.get_next_sibling()
+    return out
+
+
 def borders(ctx):
     """Presets, line styles, borders menu, color, last-used border button."""
     win, outdir = ctx.win, ctx.outdir
@@ -399,7 +408,8 @@ def borders(ctx):
         for b in entries
         if b.get_action_name()
     }
-    check_eq(len(by_target), 13, "borders popover has 13 border buttons")
+    presets = [target for action, target in by_target if action == "win.borders"]
+    check_eq(len(presets), 13, "borders popover has 13 border buttons")
 
     def preset_row(preset):
         return [
@@ -416,29 +426,50 @@ def borders(ctx):
     )
     check(
         isinstance(borders_button.get_popover(), Gtk.PopoverMenu)
-        and all(b.has_css_class("flat") for b in by_target.values()),
+        and all(b.has_css_class("flat") for k, b in by_target.items() if k[0] == "win.borders"),
         "borders popover is a menu with flat icon buttons",
     )
-    model = borders_button.get_popover().get_menu_model()
-    lines = model.get_item_link(1, Gio.MENU_LINK_SECTION)
-    styles = [
-        lines.get_item_attribute_value(i, "target", GLib.VariantType.new("s")).get_string()
-        for i in range(lines.get_n_items())
-    ]
-    check(
-        styles == ["thin", "medium", "thick", "dashed", "dotted", "double"]
-        and all(
-            lines.get_item_attribute_value(i, "action", GLib.VariantType.new("s")).get_string()
-            == "win.border-line"
-            for i in range(lines.get_n_items())
-        ),
-        f"line styles are menu items ({styles})",
+    styles = [target for action, target in by_target if action == "win.border-line"]
+    check_eq(
+        styles, ["thin", "medium", "thick", "dashed", "dotted", "double"], "line styles offered"
     )
-    win.activate_action("win.border-line", GLib.Variant.new_string("dashed"))
-    yield
+    popover = borders_button.get_popover()
+
+    def shown_items():
+        return [w.props.text.replace("_", "") for w in _menu_items(popover) if w.get_mapped()]
+
+    check_eq(shown_items(), [_("_Medium").replace("_", "")], "borders menu shows the line style")
+    next(w for w in _menu_items(popover) if w.get_mapped()).emit("clicked")
+    yield from frames(3)
+    dashed = by_target[("win.border-line", "dashed")]
+    check(
+        shown_items() == [_("Line Style")]
+        and dashed.get_mapped()
+        and by_target[("win.border-line", "medium")].get_active(),
+        f"line style submenu with its title ({shown_items()}), the selected one checked",
+    )
+    dashed.set_state_flags(Gtk.StateFlags.PRELIGHT, False)
+    yield from frames(20)
+    yield from shot(popover, "15c-border-lines")
+    dashed.unset_state_flags(Gtk.StateFlags.PRELIGHT)
+    dashed.grab_focus()
+    dashed.activate()
+    yield from frames(3)
     check_eq(
         win.lookup_action("border-line").get_state().get_string(), "dashed", "line style chosen"
     )
+    focus = win.get_focus()
+    check(
+        popover.get_visible()
+        and shown_items() == [_("_Dashed").replace("_", "")]
+        and by_target[("win.borders", "none")].get_mapped(),
+        f"choosing a line style goes back to the borders menu, which shows it ({shown_items()})",
+    )
+    check(
+        focus is not None and focus.is_ancestor(popover) and focus.get_mapped(),
+        f"the focus stays in the borders menu ({type(focus).__name__})",
+    )
+    yield from shot(popover, "15d-borders-menu-dashed")
     by_target[("win.borders", "none")].emit("clicked")
     yield
     check(

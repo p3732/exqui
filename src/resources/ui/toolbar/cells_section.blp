@@ -11,41 +11,13 @@ menu borders_menu {
 
   section {
     label: _("Line Style");
+    // its row shows the selected style (CellsSection.show_border_line)
+    submenu {
+      label: _("Line Style");
 
-    item {
-      label: _("T_hin");
-      action: "win.border-line";
-      target: "thin";
-    }
-
-    item {
-      label: _("_Medium");
-      action: "win.border-line";
-      target: "medium";
-    }
-
-    item {
-      label: _("Thic_k");
-      action: "win.border-line";
-      target: "thick";
-    }
-
-    item {
-      label: _("_Dashed");
-      action: "win.border-line";
-      target: "dashed";
-    }
-
-    item {
-      label: _("Dott_ed");
-      action: "win.border-line";
-      target: "dotted";
-    }
-
-    item {
-      label: _("Do_uble");
-      action: "win.border-line";
-      target: "double";
+      item {
+        custom: "border_lines";
+      }
     }
   }
 
@@ -264,13 +236,64 @@ template $ExquiCellsSection: Box {
           }
         }
 
+        [border_lines]
+        Box border_lines {
+          orientation: vertical;
+
+          CheckButton {
+            focus-on-click: false;
+            label: _("T_hin");
+            use-underline: true;
+            action-name: "win.border-line";
+            action-target: "'thin'";
+          }
+
+          CheckButton {
+            focus-on-click: false;
+            label: _("_Medium");
+            use-underline: true;
+            action-name: "win.border-line";
+            action-target: "'medium'";
+          }
+
+          CheckButton {
+            focus-on-click: false;
+            label: _("Thic_k");
+            use-underline: true;
+            action-name: "win.border-line";
+            action-target: "'thick'";
+          }
+
+          CheckButton {
+            focus-on-click: false;
+            label: _("_Dashed");
+            use-underline: true;
+            action-name: "win.border-line";
+            action-target: "'dashed'";
+          }
+
+          CheckButton {
+            focus-on-click: false;
+            label: _("Dott_ed");
+            use-underline: true;
+            action-name: "win.border-line";
+            action-target: "'dotted'";
+          }
+
+          CheckButton {
+            focus-on-click: false;
+            label: _("Do_uble");
+            use-underline: true;
+            action-name: "win.border-line";
+            action-target: "'double'";
+          }
+        }
+
         // color of the next borders; automatic: text color
 
         [border_color_row]
         Box {
           orientation: vertical;
-          margin-start: 6;
-          margin-end: 6;
 
           $ExquiColorButton border_color {
             role: "bg";

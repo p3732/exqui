@@ -176,6 +176,21 @@ popover.menu.exqui-button-menu button.flat:checked {
   background-color: color-mix(in srgb, currentColor 19%, transparent);
 }
 
+/* radio buttons look like menu items */
+popover.menu.exqui-button-menu checkbutton {
+  border-radius: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+}
+
+popover.menu.exqui-button-menu checkbutton:hover {
+  background-color: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+popover.menu.exqui-button-menu checkbutton:active {
+  background-color: color-mix(in srgb, currentColor 19%, transparent);
+}
+
 /* as in GTK's menus */
 popover.menu.exqui-button-menu > contents > box {
   padding: 6px;
