@@ -359,29 +359,6 @@ def borders(ctx):
     borders_button.popup()
     yield from frames(2)
     yield from shot(borders_button.get_popover(), "15b-borders-menu")
-    from exqui.ui.widgets.color_blob import ColorBlob
-
-    color = win.toolbar.cells.border_color
-    select = color.get_child().get_first_child()
-    automatic = color.get_next_sibling().get_child()
-    popover = borders_button.get_popover()
-    select_x = select.compute_point(popover, Graphene.Point()).out_point.x
-    automatic_x = automatic.compute_point(popover, Graphene.Point()).out_point.x
-    red = Gdk.RGBA()
-    red.parse("#e01b24")
-    color.set_rgba(red)
-    check(
-        win.toolbar.cells.border_blob.background.equal(red),
-        "border color: the blob shows the chosen color",
-    )
-    color.set_rgba(None)
-    check(
-        isinstance(select.get_next_sibling(), ColorBlob)
-        and select.get_label() == _("_Select…")
-        and automatic.get_label() == _("_Automatic")
-        and select_x == automatic_x,
-        f"border color: 'Select…' and blob, 'Automatic' below, aligned ({select_x}, {automatic_x})",
-    )
     borders_button.popdown()
     pdf2 = os.path.join(outdir, "borders.pdf")
     if os.path.exists(pdf2):
@@ -435,23 +412,58 @@ def borders(ctx):
     )
     popover = borders_button.get_popover()
 
-    def shown_items():
-        return [w.props.text.replace("_", "") for w in _menu_items(popover) if w.get_mapped()]
+    cells = win.toolbar.cells
+    row = cells.border_sample.get_ancestor(Gtk.Button)
 
-    check_eq(shown_items(), [_("_Medium").replace("_", "")], "borders menu shows the line style")
-    next(w for w in _menu_items(popover) if w.get_mapped()).emit("clicked")
+    check(
+        row.get_mapped()
+        and row.get_child().get_first_child().get_label() == _("Line Style")
+        and cells.border_sample.props.line == "medium"
+        and not cells.border_color.get_mapped()
+        and not any(w.get_mapped() for w in _menu_items(popover)),
+        "borders menu: one row with a sample of the line style",
+    )
+    row.emit("clicked")
     yield from frames(3)
     dashed = by_target[("win.border-line", "dashed")]
     check(
-        shown_items() == [_("Line Style")]
+        [w.props.text for w in _menu_items(popover) if w.get_mapped()] == [_("Line Style")]
         and dashed.get_mapped()
-        and by_target[("win.border-line", "medium")].get_active(),
-        f"line style submenu with its title ({shown_items()}), the selected one checked",
+        and by_target[("win.border-line", "medium")].get_active()
+        and cells.border_color.get_mapped(),
+        "line style submenu with its title, the selected one checked, and the color",
     )
     dashed.set_state_flags(Gtk.StateFlags.PRELIGHT, False)
     yield from frames(20)
     yield from shot(popover, "15c-border-lines")
     dashed.unset_state_flags(Gtk.StateFlags.PRELIGHT)
+    from exqui.ui.widgets.color_blob import ColorBlob
+
+    color = win.toolbar.cells.border_color
+    select = color.get_child().get_first_child()
+    automatic = color.get_next_sibling().get_child()
+    select_x = select.compute_point(popover, Graphene.Point()).out_point.x
+    automatic_x = automatic.compute_point(popover, Graphene.Point()).out_point.x
+    red = Gdk.RGBA()
+    red.parse("#e01b24")
+    color.set_rgba(red)
+    check(
+        win.toolbar.cells.border_blob.background.equal(red),
+        "border color: the blob shows the chosen color",
+    )
+    samples = [win.toolbar.cells.border_sample, dashed.get_child().get_last_child()]
+    check(
+        all(sample.props.rgba.equal(red) for sample in samples), "line samples in the chosen color"
+    )
+    yield from shot(popover, "15e-border-lines-red")
+    color.set_rgba(None)
+    check(
+        isinstance(select.get_next_sibling(), ColorBlob)
+        and select.get_label() == _("_Select…")
+        and automatic.get_label() == _("_Automatic")
+        and select_x == automatic_x,
+        f"border color: 'Select…' and blob, 'Automatic' below, aligned ({select_x}, {automatic_x})",
+    )
     dashed.grab_focus()
     dashed.activate()
     yield from frames(3)
@@ -461,9 +473,10 @@ def borders(ctx):
     focus = win.get_focus()
     check(
         popover.get_visible()
-        and shown_items() == [_("_Dashed").replace("_", "")]
+        and row.get_mapped()
+        and cells.border_sample.props.line == "dashed"
         and by_target[("win.borders", "none")].get_mapped(),
-        f"choosing a line style goes back to the borders menu, which shows it ({shown_items()})",
+        "choosing a line style goes back to the borders menu, which shows it",
     )
     check(
         focus is not None and focus.is_ancestor(popover) and focus.get_mapped(),

@@ -50,6 +50,7 @@
     <file>ui/table_dialog.ui</file>
     <file>ui/table_options_dialog.ui</file>
     <file>ui/text_import_dialog.ui</file>
+    <file>ui/border_line_check.ui</file>
     <file>ui/cells_section.ui</file>
     <file>ui/data_section.ui</file>
     <file>ui/font_section.ui</file>

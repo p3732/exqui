@@ -1,0 +1,26 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The Exqui Contributors
+using Gtk 4.0;
+
+template $ExquiBorderLineCheck: CheckButton {
+  focus-on-click: false;
+  action-name: "win.border-line";
+  notify::line => $on_line();
+
+  child: Box {
+    spacing: 12;
+
+    Label {
+      label: bind template.title;
+      use-underline: true;
+      mnemonic-widget: template;
+      hexpand: true;
+      xalign: 0;
+    }
+
+    $ExquiBorderSample {
+      line: bind template.line;
+      rgba: bind template.rgba;
+    }
+  };
+}

@@ -14,6 +14,7 @@ from ...core.features import filters, linking, validation
 from ...core.presentation import display
 from ...core.presentation.border_layout import cell_border_lines, cell_diagonal_lines
 from ..paint import sheet_plan
+from ..paint.border_line import draw_border_line
 from ..paint.cells import PAD, place_cell_text
 from ..util import color_conversion
 from .geometry import FILL_HANDLE, HEADER_HEIGHT
@@ -25,28 +26,6 @@ NOTE_ICON = 12  # px size of the note marker
 
 _SEARCH_HIGHLIGHT = Gdk.RGBA()
 _SEARCH_HIGHLIGHT.parse("#f6d32d")  # GNOME palette yellow 2
-
-
-def _draw_border_line(
-    snapshot, color, border, horizontal: bool, pos: float, start: float, end: float
-):
-    """Border line centered on `pos`, extended by half its width so corners join."""
-    width = border.width
-    start, end = start - width / 2, end + width / 2
-    # double: two 1 px lines with a 1 px gap
-    offsets = (
-        [(-width / 2, 1), (width / 2 - 1, 1)] if border.line == "double" else [(-width / 2, width)]
-    )
-    dash = border.dash
-    for offset, thickness in offsets:
-        a = start
-        while a < end:
-            b = min(end, a + dash[0]) if dash else end
-            if horizontal:
-                snapshot.append_color(color, _rect(a, pos + offset, b - a, thickness))
-            else:
-                snapshot.append_color(color, _rect(pos + offset, a, thickness, b - a))
-            a = b + (dash[1] if dash else 0)
 
 
 def _draw_diagonal(snapshot, color, line) -> None:
@@ -322,7 +301,7 @@ class GridRenderMixin:
 
         for line in cell_border_lines(self.sheet, region, rect, offset=-0.5):
             color = color_conversion.rgba(line.border.color) or p.fg
-            _draw_border_line(
+            draw_border_line(
                 snapshot, color, line.border, line.horizontal, line.pos, line.start, line.end
             )
         for diagonal in cell_diagonal_lines(self.sheet, region, rect, offset=-0.5):
