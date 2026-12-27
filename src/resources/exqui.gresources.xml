@@ -56,6 +56,7 @@
     <file>ui/insert_section.ui</file>
     <file>ui/numbers_section.ui</file>
     <file>ui/section.ui</file>
+    <file>ui/section_button.ui</file>
     <file>ui/section_menu_entry.ui</file>
     <file>ui/text_section.ui</file>
     <file>ui/toolbar.ui</file>

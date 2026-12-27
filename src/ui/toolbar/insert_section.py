@@ -5,6 +5,8 @@
 
 from gi.repository import Gtk
 
+from .section_button import SectionButton  # noqa: F401  (used in insert_section.blp)
+
 
 @Gtk.Template(resource_path="/io/github/p3732/exqui/ui/insert_section.ui")
 class InsertSection(Gtk.Box):
