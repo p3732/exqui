@@ -14,6 +14,7 @@ class SectionButton(Gtk.ToggleButton):
     title = GObject.Property(type=str)
     shortcut = GObject.Property(type=str)  # accelerator, only shown
     in_menu = GObject.Property(type=bool, default=False)
+    keep_open = GObject.Property(type=bool, default=False)  # the menu, for repeated clicks
 
     @Gtk.Template.Callback()
     def shortcut_text(self, _button, shortcut: str | None) -> str:
@@ -30,6 +31,8 @@ class SectionButton(Gtk.ToggleButton):
 
     @Gtk.Template.Callback()
     def on_clicked(self, _button):
+        if self.props.keep_open:
+            return
         popover = self.get_ancestor(Gtk.Popover)
         if popover is not None:
             popover.popdown()

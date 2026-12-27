@@ -498,6 +498,13 @@ def font_menu(ctx):
     yield from shot(font, "28l-font-icons-again")
 
 
+def numbers_menu(ctx):
+    win, sheet = ctx.win, ctx.sheet
+    ctx.grid.select_range(Range.parse("B2"))
+    yield from _section_menu(win, win.toolbar.numbers_group)
+    check_eq(sheet.style(1, 1).number_format, "0.0000", "numbers menu: 1.5 with three more digits")
+
+
 def data_menu(ctx):
     yield from _section_menu(ctx.win, ctx.win.toolbar.data_group)
 
@@ -534,7 +541,7 @@ def _section_menu(win, group):
     win.activate_action(f"win.collapse-{section}-buttons", None)
     yield from frames(3)
     adjustment = group.get_ancestor(Gtk.ScrolledWindow).get_hadjustment()
-    adjustment.set_value(adjustment.get_upper())
+    adjustment.set_value(group.compute_bounds(group.get_parent())[1].get_x())
     yield from frames(3)
     group.summary.popup()
     yield from until(buttons[0].get_mapped, 20)
@@ -554,19 +561,25 @@ def _section_menu(win, group):
         set(steps) <= {32, 45},  # 45: with a separator
         f"{section} menu: entries as high as menu items ({steps})",
     )
-    buttons[2].set_state_flags(Gtk.StateFlags.PRELIGHT, False)
+    buttons[1].set_state_flags(Gtk.StateFlags.PRELIGHT, False)
     yield from frames(20)
     yield from shot(group.popover, f"28j-{section}-menu")
-    buttons[2].unset_state_flags(Gtk.StateFlags.PRELIGHT)
-    buttons[-1].emit("clicked")
-    yield
-    dialog = win.get_visible_dialog()
-    check(
-        dialog is not None and not group.popover.get_visible(),
-        f"{section} menu: an entry runs its action and closes the menu",
-    )
-    if dialog is not None:
-        dialog.close()
+    buttons[1].unset_state_flags(Gtk.StateFlags.PRELIGHT)
+    if section == "number":
+        for _click in range(3):
+            buttons[-1].emit("clicked")
+        yield
+        check(group.popover.get_visible(), "number menu: stays open for repeated clicks")
+    else:
+        buttons[-1].emit("clicked")
+        yield
+        dialog = win.get_visible_dialog()
+        check(
+            dialog is not None and not group.popover.get_visible(),
+            f"{section} menu: an entry runs its action and closes the menu",
+        )
+        if dialog is not None:
+            dialog.close()
     yield
     check(not buttons[-1].get_active(), f"{section} menu: an entry without state is not pressed")
     toggle = next((b for b in buttons if b.get_action_name() == "win.filter"), None)
