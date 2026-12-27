@@ -107,19 +107,26 @@ def locked_cells_in(sheet, rng, all_open: bool = False) -> bool:
         if all_open or is_open(sheet, edit):
             for area in edit.ranges:
                 pieces = [part for piece in pieces for part in piece.subtract(area)]
-    return any(_flagged_cells_in(sheet, piece) for piece in pieces)
+    return any(_any_cell_flagged(sheet, piece) for piece in pieces)
 
 
-def _flagged_cells_in(sheet, rng) -> bool:
-    """Whether any cell of rng has a set or inherited lock flag."""
+def any_locked(sheet, rng) -> bool:
+    return sheet.protection is not None and _any_cell_flagged(sheet, rng)
+
+
+def any_unlocked(sheet, rng) -> bool:
+    return sheet.protection is None or _any_cell_flagged(sheet, rng, locked=False)
+
+
+def _any_cell_flagged(sheet, rng, locked: bool = True) -> bool:
     own = [
         (r, c)
         for (r, c), cell in sheet.cells.items()
         if cell.style.locked is not None and rng.contains(r, c)
     ]
-    if any(sheet.cells[rc].style.locked for rc in own):
+    if any(sheet.cells[rc].style.locked is locked for rc in own):
         return True
-    # others follow their lines: compare locked positions with unlocked cells there
+    # cells without their own flag follow their row or column
     rows = sheet.rows
     if rows.lock is None:  # unset rows follow the columns
         row_flags = [v for r, v in rows.locks.items() if rng.top <= r <= rng.bottom]
@@ -128,7 +135,9 @@ def _flagged_cells_in(sheet, rng) -> bool:
         locked_rows, unset_rows = _count_locked(rows, rng.top, rng.bottom), 0
     locked_cols = _count_locked(sheet.cols, rng.left, rng.right)
     positions = locked_rows * rng.cols + unset_rows * locked_cols
-    covered = sum(1 for r, c in own if line_locked(sheet, r, c))
+    if not locked:
+        positions = rng.rows * rng.cols - positions
+    covered = sum(1 for r, c in own if line_locked(sheet, r, c) == locked)
     return covered < positions
 
 

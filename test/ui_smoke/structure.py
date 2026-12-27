@@ -170,7 +170,7 @@ def merged_cells(ctx):
             _("Define _Name…"),
             _("Insert _Picture…"),
             _("Insert C_hart…"),
-            _("_Protect Cell"),
+            _("_Protect Cells"),
         ]
         and subs[_("Sort and _Filter")][:4]
         == [_("Sort _A–Z"), _("Sort _Z–A"), _("_Custom Sort…"), _("Add _Filter")],
