@@ -443,9 +443,16 @@ def collapsible_sections(ctx):
     )
 
 
+def data_menu(ctx):
+    yield from _section_menu(ctx.win, ctx.win.toolbar.data_group)
+
+
 def insert_menu(ctx):
-    win = ctx.win
-    group = win.toolbar.insert_group
+    yield from _section_menu(ctx.win, ctx.win.toolbar.insert_group)
+
+
+def _section_menu(win, group):
+    section = group.props.section
     buttons = find_buttons_in(group.content)
 
     def texts(button):
@@ -456,10 +463,19 @@ def insert_menu(ctx):
     tooltips = [b.get_tooltip_text() for b in buttons]
     check(
         all(tooltips) and not any(texts(b) for b in buttons),
-        "expanded insert section: icons with tooltips",
+        f"expanded {section} section: icons with tooltips",
     )
-    yield from shot(group.content, "28k-insert-icons")
-    win.activate_action("win.collapse-insert-buttons", None)
+    check_eq(
+        [
+            b.get_action_name()
+            for b in buttons
+            if b.get_accessible_role() != Gtk.AccessibleRole.BUTTON
+        ],
+        ["win.filter"] if section == "data" else [],
+        f"{section} section: only the filter is a toggle for screen readers",
+    )
+    yield from shot(group.content, f"28k-{section}-icons")
+    win.activate_action(f"win.collapse-{section}-buttons", None)
     yield from frames(3)
     adjustment = group.get_ancestor(Gtk.ScrolledWindow).get_hadjustment()
     adjustment.set_value(adjustment.get_upper())
@@ -469,36 +485,53 @@ def insert_menu(ctx):
     check_eq(
         [f"{t[0]} ({t[1]})" if len(t) > 1 else t[0] for t in map(texts, buttons)],
         tooltips,
-        "insert menu: the tooltips as texts",
+        f"{section} menu: the tooltips as texts",
     )
     check(
         group.popover.has_css_class("menu") and not any(b.get_tooltip_text() for b in buttons),
-        "insert menu: looks like a menu, no tooltips",
+        f"{section} menu: looks like a menu, no tooltips",
     )
     yield from frames(20)  # button transitions
     tops = [b.compute_bounds(group.content)[1].get_y() for b in buttons]
-    check_eq(
-        [b - a for a, b in zip(tops, tops[1:])],
-        [32] * 3,
-        "insert menu: entries as high as menu items",
+    steps = [b - a for a, b in zip(tops, tops[1:])]
+    check(
+        set(steps) <= {32, 45},  # 45: with a separator
+        f"{section} menu: entries as high as menu items ({steps})",
     )
     buttons[2].set_state_flags(Gtk.StateFlags.PRELIGHT, False)
     yield from frames(20)
-    yield from shot(group.popover, "28j-insert-menu")
+    yield from shot(group.popover, f"28j-{section}-menu")
     buttons[2].unset_state_flags(Gtk.StateFlags.PRELIGHT)
-    buttons[3].emit("clicked")
+    buttons[-1].emit("clicked")
     yield
     dialog = win.get_visible_dialog()
     check(
         dialog is not None and not group.popover.get_visible(),
-        "insert menu: an entry runs its action and closes the menu",
+        f"{section} menu: an entry runs its action and closes the menu",
     )
     if dialog is not None:
         dialog.close()
     yield
-    win.activate_action("win.collapse-insert-buttons", None)
+    check(not buttons[-1].get_active(), f"{section} menu: an entry without state is not pressed")
+    toggle = next((b for b in buttons if b.get_action_name() == "win.filter"), None)
+    if toggle is not None:
+        toggle.emit("clicked")
+        yield
+        check(
+            toggle.get_active() and win.grid().sheet.autofilter is not None,
+            f"{section} menu: the filter entry is pressed while there is a filter",
+        )
+        group.summary.popup()
+        yield from frames(20)
+        yield from shot(group.popover, f"28j-{section}-menu-filter")
+        toggle.emit("clicked")
+        yield
+        check(not toggle.get_active(), f"{section} menu: the filter entry is released again")
+    win.activate_action(f"win.collapse-{section}-buttons", None)
     yield from frames(20)
-    check_eq([b.get_tooltip_text() for b in buttons], tooltips, "expanded again: tooltips back")
+    check_eq(
+        [b.get_tooltip_text() for b in buttons], tooltips, f"{section} expanded: tooltips back"
+    )
 
 
 def collapsed_at_start(ctx):

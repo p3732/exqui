@@ -113,6 +113,7 @@ STEPS = [
     toolbar.focus,
     toolbar.redo_button,
     toolbar.collapsible_sections,
+    toolbar.data_menu,
     toolbar.insert_menu,
     toolbar.collapsed_at_start,
     grid.fill_counts_up,

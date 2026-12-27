@@ -158,8 +158,9 @@ popover.menu.exqui-flat-buttons box.horizontal-buttons > button.model:active {
   background-color: color-mix(in srgb, currentColor 19%, transparent);
 }
 
-/* menus of buttons (borders, collapsed insert section): flat like the context menu's */
+/* menus of buttons (borders, collapsed toolbar sections): flat like the context menu's */
 popover.menu.exqui-button-menu button.flat {
+  margin: 0;
   background: none;
   box-shadow: none;
   border-radius: 6px;
@@ -178,6 +179,11 @@ popover.menu.exqui-button-menu button.flat:checked {
 /* as in GTK's menus */
 popover.menu.exqui-button-menu > contents > box {
   padding: 6px;
+}
+
+/* the box has a spacing */
+popover.menu.exqui-button-menu > contents > box > separator {
+  margin: 0;
 }
 
 /* selection indicator: count framed like a grid selection; fill handle: a square
