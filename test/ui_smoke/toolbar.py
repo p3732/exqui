@@ -330,6 +330,15 @@ def collapsible_sections(ctx):
         "collapsed font shows the font size, without colors a plain icon",
     )
     yield from shot(tb.font_group.summary, "28h-collapsed-no-colors")
+    widths = {}
+    for points in (8, 11, 144):
+        styled = DEFAULT_STYLE.with_(font_size=points)
+        win.document.execute(SetCells(sheet, {(0, 0): (sheet.raw(0, 0), styled)}))
+        yield from frames(2)
+        widths[points] = tb.font_group.summary.get_width()
+    check(len(set(widths.values())) == 1, f"collapsed font: same width for all sizes ({widths})")
+    yield from shot(tb.font_group.summary, "28m-collapsed-144")
+    undo(win, 3)
     grid.select_range(Range.parse("B1"))  # yellow background, blue text
     yield
     yield from shot(tb.font_group.summary, "28b-collapsed-colors")
