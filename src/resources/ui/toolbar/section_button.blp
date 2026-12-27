@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The Exqui Contributors
 using Gtk 4.0;
-
-template $ExquiSectionButton: Button {
+// a toggle button only stays pressed for actions with a state (then set its accessible-role)
+template $ExquiSectionButton: ToggleButton {
+  accessible-role: button;
   focus-on-click: false;
   tooltip-text: bind $tooltip(template.title, template.shortcut, template.in-menu) as <string>;
   clicked => $on_clicked();

@@ -170,7 +170,8 @@ popover.menu.exqui-button-menu button.flat:hover {
   background-color: color-mix(in srgb, currentColor 10%, transparent);
 }
 
-popover.menu.exqui-button-menu button.flat:active {
+popover.menu.exqui-button-menu button.flat:active,
+popover.menu.exqui-button-menu button.flat:checked {
   background-color: color-mix(in srgb, currentColor 19%, transparent);
 }
 

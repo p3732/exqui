@@ -7,7 +7,7 @@ from gi.repository import GObject, Gtk
 
 
 @Gtk.Template(resource_path="/io/github/p3732/exqui/ui/section_button.ui")
-class SectionButton(Gtk.Button):
+class SectionButton(Gtk.ToggleButton):
     __gtype_name__ = "ExquiSectionButton"
 
     icon = GObject.Property(type=str)
