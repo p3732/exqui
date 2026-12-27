@@ -1521,6 +1521,7 @@ class ExquiWindow(
                 style,
                 self._base_font(grid),
                 filtered=grid.filter_shown(),
+                in_table=tables.table_at(sheet, r, c) is not None,
             )
             self.formula_bar.locked = protection_checks.blocks_editing(sheet, r, c)
             self.toolbar.hide_note_button.set_visible(any(s.notes for s in self.workbook.sheets))

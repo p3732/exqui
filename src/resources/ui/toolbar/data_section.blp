@@ -8,11 +8,12 @@ template $ExquiDataSection: $ExquiMenuSection {
   Box {
     orientation: bind template.orientation;
 
-    $ExquiSectionButton {
+    $ExquiSectionButton table_button {
       icon: "exqui-table-symbolic";
-      title: _("Create Table");
+      title: bind $table_title(template.in-table) as <string>;
       shortcut: "<Control>t";
       check-space: true;
+      // also opens the table options
       action-name: "win.create-table";
       in-menu: bind template.collapsed;
     }

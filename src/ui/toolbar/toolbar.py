@@ -7,7 +7,7 @@ from gi.repository import Gdk, GObject, Gtk, Pango
 
 from ...core.model.sheet import Style
 from .cells_section import CellsSection
-from .data_section import DataSection  # noqa: F401  (used in toolbar.blp)
+from .data_section import DataSection
 from .font_section import FontSection
 from .insert_section import InsertSection  # noqa: F401  (used in toolbar.blp)
 from .numbers_section import NumbersSection  # noqa: F401  (used in toolbar.blp)
@@ -40,6 +40,7 @@ class Toolbar(Gtk.Box):
     text: TextSection = Gtk.Template.Child()
     font: FontSection = Gtk.Template.Child()
     cells: CellsSection = Gtk.Template.Child()
+    data: DataSection = Gtk.Template.Child()
     hide_note_button = Gtk.Template.Child()
     menu_entries: Gtk.ListBox = Gtk.Template.Child()  # SectionMenuEntry each
 
@@ -63,10 +64,12 @@ class Toolbar(Gtk.Box):
         base_font: Pango.FontDescription,
         *,
         filtered: bool,
+        in_table: bool,
     ) -> None:
         """Show the active cell's settings, also in collapsed sections."""
         self.text.show_valign(style.valign)
         self.font.show_style(style, base_font)
+        self.data.props.in_table = in_table
         self.text_group.show_overview(self.text.overview(style), "")
         self.numbers_group.show_overview([], "exqui-decimals-more-symbolic")
         self.borders_group.show_overview([], "exqui-borders-symbolic")
