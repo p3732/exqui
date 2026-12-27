@@ -184,7 +184,6 @@ GUARDED = {
     "clear-filters": (Operation.FILTER, None),
     "reapply-filters": (Operation.FILTER, None),
     "lock-cells": (Operation.CELL_PROTECTION, None),
-    "lock-all-cells": (Operation.CELL_PROTECTION, None),
     "unlock-cells": (Operation.CELL_PROTECTION, None),
     "add-sheet": (SheetOperation.ADD, None),
     "rename-sheet": (SheetOperation.RENAME, None),
@@ -612,13 +611,7 @@ class ExquiWindow(
             lambda *_: self._sheet_protection_dialog(),
             state=GLib.Variant.new_boolean(False),
         )
-        add(
-            "lock-cells",
-            lambda *_: self._toggle_lock(),
-            state=GLib.Variant.new_boolean(False),
-        )
-        # the whole selection, regardless of the active cell
-        add("lock-all-cells", lambda *_: self._set_lock(True))
+        add("lock-cells", lambda *_: self._set_lock(True))
         add("unlock-cells", lambda *_: self._set_lock(False))
         # stateless variant
         add("sheet-protection", lambda *_: self._sheet_protection_dialog())
@@ -679,7 +672,10 @@ class ExquiWindow(
         self.lookup_action("protect-sheet").set_state(GLib.Variant.new_boolean(protected))
         self.lookup_action("protect-sheet").set_enabled(sheet is not None)
         locked = grid is not None and protection_checks.is_locked(sheet, *grid.selection.active)
-        self.lookup_action("lock-cells").set_state(GLib.Variant.new_boolean(locked))
+        cells = self.toolbar.cells.props
+        cells.has_locked, cells.has_unlocked = (
+            grid.locked_and_unlocked() if grid is not None else (False, True)
+        )
         self.lookup_action("protect-workbook").set_state(
             GLib.Variant.new_boolean(self.workbook.protection is not None)
         )
@@ -850,12 +846,6 @@ class ExquiWindow(
             return
         dialog = AltTextDialog(drawing.alt_text)
         present_alert(dialog, self, {"save": lambda: grid.set_drawing_alt_text(dialog.text)})
-
-    def _toggle_lock(self):
-        """Lock or unlock the selection, depending on the active cell."""
-        grid = self.grid()
-        if grid is not None:
-            self._set_lock(not protection_checks.is_locked(grid.sheet, *grid.selection.active))
 
     def _set_lock(self, locked: bool) -> None:
         """Lock (protecting the sheet) or unlock the selection."""

@@ -48,16 +48,21 @@ def cells_sheet_workbook(ctx):
     type_text(grid, "=1+1")
     grid.select_range(Range.parse("U2"))
     yield
-    check(
-        not win.lookup_action("lock-cells").get_state().get_boolean(),
-        "cells are not locked by default",
-    )
+
+    def lock_buttons():
+        return [
+            b.get_action_name()
+            for b in find_buttons_in(win.toolbar.cells.cell_buttons)
+            if b.get_visible() and b.get_action_name() in ("win.lock-cells", "win.unlock-cells")
+        ]
+
+    check_eq(lock_buttons(), ["win.lock-cells"], "cells are not locked by default")
     win.activate_action("win.lock-cells", None)
     yield
     check(
         sheet.protection == LOCK_CELLS
         and sheet.style(1, 20).locked is True
-        and win.lookup_action("lock-cells").get_state().get_boolean(),
+        and lock_buttons() == ["win.unlock-cells"],
         "Lock Cells locks and protects",
     )
     check(
@@ -104,8 +109,7 @@ def cells_sheet_workbook(ctx):
         for i in range(more.get_n_items())
     ]
     check(
-        "win.lock-all-cells" in actions
-        and win.lookup_action("lock-all-cells").get_state_type() is None,
+        "win.lock-cells" in actions and win.lookup_action("lock-cells").get_state_type() is None,
         "context menu: Protect Cells in the submenu without a checkmark",
     )
     menu = grid.grid_menu
@@ -129,8 +133,42 @@ def cells_sheet_workbook(ctx):
         "Unprotect Cells unlocks all selected cells",
     )
     undo_to(win, mark)
-    lock_entries("U2:V3")  # the active cell is locked: win.lock-cells would unlock
-    win.activate_action("win.lock-all-cells", None)
+    lock_entries("U2:V3")
+    check_eq(
+        lock_buttons(),
+        ["win.unlock-cells", "win.lock-cells"],
+        "toolbar: both buttons for a mixed selection",
+    )
+    group = win.toolbar.borders_group
+    was_collapsed = group.props.collapsed
+    for collapsed in (True, False):
+        if group.props.collapsed != collapsed:
+            win.activate_action("win.collapse-border-buttons", None)
+        yield from frames(3)
+        if collapsed:
+            group.popover.set_autohide(False)
+            group.summary.popup()
+        yield from frames(20)
+        shown = [b for b in find_buttons_in(win.toolbar.cells.cell_buttons) if b.get_mapped()]
+        yield from shot(
+            group.popover if collapsed else win.toolbar.cells,
+            f"24f-lock-buttons-{'menu' if collapsed else 'toolbar'}",
+        )
+        check_eq(
+            [b.get_action_name() for b in shown][-3:],
+            ["win.unlock-cells", "win.lock-cells", "win.protect-sheet"],
+            f"both protection buttons shown ({'menu' if collapsed else 'toolbar'})",
+        )
+        check(
+            all(b.is_sensitive() for b in shown[-3:]),
+            f"protection buttons can be used ({'menu' if collapsed else 'toolbar'})",
+        )
+        if collapsed:
+            group.popover.popdown()
+            group.popover.set_autohide(True)
+    if group.props.collapsed != was_collapsed:
+        win.activate_action("win.collapse-border-buttons", None)
+    win.activate_action("win.lock-cells", None)
     check(
         all(sheet.style(r, c).locked is True for r in (1, 2) for c in (20, 21)),
         "Protect Cells locks all selected cells",
@@ -158,7 +196,7 @@ def cells_sheet_workbook(ctx):
         and not protection_checks.is_locked(sheet, 50000, 23),
         "locking a whole column locks it beyond the used area",
     )
-    win.activate_action("win.lock-cells", None)
+    win.activate_action("win.unlock-cells", None)
     check(
         not protection_checks.is_locked(sheet, 50000, 22) and sheet.style(1, 20).locked is True,
         "unlocking the column again",
@@ -212,7 +250,7 @@ def cells_sheet_workbook(ctx):
     grid.select_range(Range.parse("U2"))
     yield from frames(2)
     yield from shot(win, "24b-protected")
-    win.activate_action("win.lock-cells", None)  # unlock the last locked cell
+    win.activate_action("win.unlock-cells", None)
     yield
     check(
         sheet.style(1, 20).locked is False

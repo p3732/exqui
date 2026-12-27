@@ -49,6 +49,7 @@ path = [
     "src/resources/icons/scalable/actions/image-symbolic.svg",
     "src/resources/icons/scalable/actions/money-symbolic.svg",
     "src/resources/icons/scalable/actions/padlock-closed-symbolic.svg",
+    "src/resources/icons/scalable/actions/padlock-open-symbolic.svg",
     "src/resources/icons/scalable/actions/reorder-symbolic.svg",
     "src/resources/icons/scalable/actions/round-exclamation-symbolic.svg",
 ]
