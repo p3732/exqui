@@ -185,6 +185,7 @@ def menu_focus(ctx):
         win.activate_action(f"win.collapse-{group.props.section}-buttons", None)
     yield from frames(3)
     buttons = {group.props.section: group.summary for group in tb.sections()}
+    buttons["main"] = win.main_menu_button
     wrong = []
     for name, button, cell in [
         *((name, button, "B2") for name, button in buttons.items()),
