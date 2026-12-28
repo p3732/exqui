@@ -15,6 +15,7 @@ from ..evaluation.engine import CalcEngine, Key
 from ..model.workbook import Workbook
 from ..registry.position_binding import BINDINGS
 from .commands import Command, UndoStack
+from .preview import Preview
 
 
 @dataclass(slots=True)
@@ -26,7 +27,7 @@ class ChangeSet:
 
 class Document(GObject.Object):
     """Emits "changed" (ChangeSet) after each flush, "applied" (Command) after
-    execute, undo and redo."""
+    execute, undo, redo and confirming a preview."""
 
     __gtype_name__ = "ExquiDocument"
     __gsignals__ = {
@@ -42,11 +43,13 @@ class Document(GObject.Object):
         self.workbook.changes.rebuild = True
         self.calc = CalcEngine(self.workbook)
         self.history = UndoStack()
+        self.preview = Preview(self)
         self.flush()
 
     # ---------------------------------------------------- commands
 
     def execute(self, command: Command) -> None:
+        self.preview.confirm()
         inverse = command.apply(self)
         self.history.push(command.label, inverse)
         self.flush()
@@ -55,13 +58,16 @@ class Document(GObject.Object):
     def apply_remote(self, command: Command) -> None:
         """Apply another copy's change: not undoable, no "applied"; undo history
         not adjusted."""
+        self.preview.confirm()
         command.apply(self)
         self.flush()
 
     def undo(self) -> bool:
+        self.preview.confirm()
         return self._applied(self.history.undo(self))
 
     def redo(self) -> bool:
+        self.preview.confirm()
         return self._applied(self.history.redo(self))
 
     def _applied(self, command: Command | None) -> bool:

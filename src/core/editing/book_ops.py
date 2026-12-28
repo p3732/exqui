@@ -248,6 +248,8 @@ def refresh_pivots(doc: Document, names=None) -> list[str]:
                 continue
             changes, area = result
             changes = {p: c for p, c in changes.items() if sheet.content(*p) != c}
+            if doc.preview.touches(sheet, changes):
+                doc.preview.confirm()  # taking it back later would restore old cells
             if changes:
                 SetCells(sheet, changes).apply(doc)  # not an undo step
                 changed = True

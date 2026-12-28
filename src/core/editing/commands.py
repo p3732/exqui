@@ -667,6 +667,7 @@ class UndoStack(GObject.Object):
         super().__init__()
         self._ids = itertools.count(1)
         self._shown = (False, False, False)  # (can-undo, can-redo, modified) last notified
+        self._previewing = False  # a change is applied that `push` still has to add
         self.clear()
 
     def clear(self) -> None:
@@ -682,7 +683,7 @@ class UndoStack(GObject.Object):
 
     @GObject.Property(type=bool, default=False)
     def modified(self) -> bool:
-        return self.state != self.saved_state
+        return self._previewing or self.state != self.saved_state
 
     def mark_saved(self) -> None:
         self.saved_state = self.state
@@ -690,13 +691,19 @@ class UndoStack(GObject.Object):
 
     @GObject.Property(type=bool, default=False)
     def can_undo(self) -> bool:
-        return bool(self._undo)
+        return self._previewing or bool(self._undo)
 
     @GObject.Property(type=bool, default=False)
     def can_redo(self) -> bool:
-        return bool(self._redo)
+        return bool(self._redo) and not self._previewing
+
+    def set_previewing(self, previewing: bool) -> None:
+        if previewing != self._previewing:
+            self._previewing = previewing
+            self._notify()
 
     def push(self, label: str, inverse: Command) -> None:
+        self._previewing = False
         self._undo.append((next(self._ids), label, inverse))
         self._redo.clear()
         if len(self._undo) > MAX_UNDO:
