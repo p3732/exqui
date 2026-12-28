@@ -242,30 +242,33 @@ def notes(ctx):
         and not toggles[0].get_active()
         and toggles[0].get_icon_name() == "exqui-comment-no-symbolic"
         and Gtk.IconTheme.get_for_display(win.get_display()).has_icon("exqui-comment-no-symbolic"),
-        "toolbar toggle to hide notes (not pressed)",
+        "toolbar toggle to not show notes when selecting cells (not pressed)",
     )
     check(toggles[0].get_visible(), "note toggle shown while there are notes")
     win.activate_action("win.hide-active-note", None)
-    grid.select_range(Range.parse("A1"))  # B3 no longer active
-    yield
-    yield from shot(win, "19d-notes-hidden")
-    tip = FakeTooltip()
+    yield from frames(2)
+    yield from shot(win, "19d-active-note-hidden")
     check(
-        not grid.show_notes
-        and not grid._active_cell_markups()
+        not grid._active_cell_markups()
         and toggles[0].get_active()
-        and toggles[0].get_tooltip_text() == _("Hide Notes")
-        and not grid._on_query_tooltip(grid, tooltip_x, tooltip_y, False, tip),
-        "toggle pressed: no note box and no note tooltip",
+        and toggles[0].get_tooltip_text() == _("Do Not Show Notes When Selecting Cells"),
+        "toggle pressed: the selected cell's note is not shown",
     )
+    for rng in ("B3", "A1"):
+        grid.select_range(Range.parse(rng))
+        tip = FakeTooltip()
+        check(
+            grid._on_query_tooltip(grid, tooltip_x, tooltip_y, False, tip)
+            and "2025 list" in tip.markup,
+            f"toggle pressed: note still shown on hover ({rng} selected)",
+        )
     win.activate_action("win.hide-active-note", None)
-    tip = FakeTooltip()
+    grid.select_range(Range.parse("B3"))
     check(
-        grid.show_notes
-        and not toggles[0].get_active()
-        and grid._on_query_tooltip(grid, tooltip_x, tooltip_y, False, tip)
-        and "2025 list" in tip.markup,
-        "toggle released: note tooltip shown again",
+        not toggles[0].get_active()
+        and any("2025 list" in m for m in grid._active_cell_markups())
+        and not grid._on_query_tooltip(grid, tooltip_x, tooltip_y, False, FakeTooltip()),
+        "toggle released: the selected cell's note shown again",
     )
     grid.select_range(Range.parse("B3"))
     grid._rebuild_context_menu()

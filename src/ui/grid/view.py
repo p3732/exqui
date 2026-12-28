@@ -190,7 +190,7 @@ class GridView(
         self._search_hits: set[tuple[int, int]] = set()
         self._list_items: list = []  # items shown in list_popover
         # the active cell's note is drawn next to it (else: tooltip only)
-        self.show_notes = True
+        self.show_active_note = True
         self._list_cell = (0, 0)
 
     def bind(self, document: Document, sheet: Sheet, loc: NumberLocale = CANONICAL) -> None:
@@ -312,9 +312,9 @@ class GridView(
             where = link.target[1:] if link.internal else link.target
             text = GLib.markup_escape_text(link.tooltip or where)
             parts.append(f"{text}\n<small>Click to open</small>")
-        note = self.sheet.notes.get((r, c)) if self.show_notes else None
-        # the active cell's note and notes shown always are on screen already
-        if note is not None and (r, c) != self.selection.active and not note.visible:
+        note = self.sheet.notes.get((r, c))
+        already_shown = self.show_active_note and (r, c) == self.selection.active
+        if note is not None and not note.visible and not already_shown:
             parts.append(note_markup(note))
         cell = self.sheet.cell(r, c)
         if cell is not None and cell.fallback is not None:
