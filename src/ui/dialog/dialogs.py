@@ -17,6 +17,13 @@ from ..util.list_entry import ListEntry, show_entries
 from .document_dialog import DocumentDialog
 
 
+@Gtk.Template(resource_path="/io/github/p3732/exqui/ui/preferences_dialog.ui")
+class PreferencesDialog(Adw.PreferencesDialog):
+    """App settings, changed by actions of the window it is presented on."""
+
+    __gtype_name__ = "ExquiPreferencesDialog"
+
+
 @Gtk.Template(resource_path="/io/github/p3732/exqui/ui/rename_dialog.ui")
 class RenameDialog(Adw.AlertDialog):
     __gtype_name__ = "ExquiRenameDialog"

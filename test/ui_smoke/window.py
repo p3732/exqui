@@ -12,7 +12,8 @@ import os
 import weakref
 
 from exqui.core.base.address import Range
-from exqui.core.editing.commands import RenameSheet
+from exqui.core.editing.commands import RenameSheet, SetNotes
+from exqui.core.model.notes import Note
 from gi.repository import Adw, GLib, Gtk
 
 from .util import (
@@ -20,6 +21,7 @@ from .util import (
     check_eq,
     find_buttons_in,
     frames,
+    iter_children,
     shot,
     undo,
     until,
@@ -77,6 +79,64 @@ def about_and_shortcuts(ctx):
     yield
 
 
+def preferences(ctx):
+    app, win, grid = ctx.app, ctx.win, ctx.grid
+    check_eq(
+        app.get_accels_for_action("app.preferences"), ["<Control>comma"], "Ctrl+, opens preferences"
+    )
+    win.document.execute(SetNotes(ctx.sheet, {(0, 0): Note("on the selected cell")}))
+    other = app.new_window()
+    other.present()
+    win.present()
+    yield from frames(2)
+    menu = win.main_menu_button.get_popover()
+    win.main_menu_button.popup()
+    yield from frames(2)
+    label = _("_Preferences").replace("_", "")
+    next(
+        item
+        for item in iter_children(menu)
+        if item.get_css_name() == "modelbutton" and item.props.text == label
+    ).emit("clicked")
+    yield from frames(3)
+    dialog = win.get_visible_dialog()
+    check(type(dialog).__name__ == "PreferencesDialog", "the main menu opens the preferences")
+    rows = [row for row in iter_children(dialog) if isinstance(row, Adw.PreferencesRow)]
+    check_eq(
+        [(row.get_title(), row.get_active()) for row in rows],
+        [(_("_Show Notes When Selecting Cells"), True)],
+        "one setting: show notes when selecting cells, on by default",
+    )
+    yield from shot(win, "10b-preferences")
+    app.activate_action("preferences", None)
+    yield from frames(2)
+    check_eq(win.get_dialogs().get_n_items(), 1, "Ctrl+, does not open a second dialog on top")
+    for shown in (False, True):
+        rows[0].activate()
+        yield from frames(2)
+        check(
+            rows[0].get_active() == shown
+            and bool(grid._active_cell_markups()) == shown
+            and other.grid().show_active_note == shown,
+            f"setting switched {'on' if shown else 'off'}: applied at once, also in other windows",
+        )
+    win.set_default_size(360, 294)
+    yield from frames(4)
+    bounds = rows[0].compute_bounds(win)[1]
+    check(
+        bounds.get_x() >= 0
+        and bounds.get_x() + bounds.get_width() <= win.get_width()
+        and bounds.get_y() + bounds.get_height() <= win.get_height(),
+        f"preferences fit the smallest window ({win.get_width()}x{win.get_height()})",
+    )
+    yield from shot(win, "10c-preferences-narrow")
+    dialog.close()
+    yield from frames(3)
+    check(win.get_focus() is grid, "closing the preferences returns the focus to the grid")
+    other.close()
+    yield
+
+
 def closed_dialogs_freed(ctx):
     """Children's signals connect to dialog methods: a cycle through C only dispose breaks."""
     app, win = ctx.app, ctx.win
@@ -88,6 +148,7 @@ def closed_dialogs_freed(ctx):
         (win, "win.validation"),
         (win, "win.sort-dialog"),
         (win, "win.insert-chart"),
+        (app, "preferences"),
         (app, "about"),  # not an Exqui class
     ):
         group.activate_action(action, None)

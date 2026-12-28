@@ -14,6 +14,7 @@ gi.require_version("PangoCairo", "1.0")
 from gi.repository import Adw, Gio, Gtk
 
 from .core.fileio import gfile
+from .ui.dialog.dialogs import PreferencesDialog
 from .ui.util.lifetime import dispose_later
 from .ui.window.window import ExquiWindow
 
@@ -48,6 +49,7 @@ class ExquiApplication(Adw.Application):
         )
         self.create_action("quit", lambda *_: self.quit_all(), ["<primary>q"])
         self.create_action("about", self.on_about_action)
+        self.create_action("preferences", self.on_preferences_action, ["<primary>comma"])
         self.create_action("new-window", lambda *_: self.new_window().present(), ["<primary>n"])
         self.create_action("next-window", lambda *_: self.next_window(), ["<primary>Tab"])
         self.set_accels_for_action("win.open", ["<primary>o"])
@@ -125,6 +127,12 @@ class ExquiApplication(Adw.Application):
             issue_url="https://github.com/p3732/exqui/issues",
         )
         about.present(self.props.active_window)
+
+    def on_preferences_action(self, *_args):
+        win = self.props.active_window
+        # the shortcut also works while a dialog is open
+        if isinstance(win, ExquiWindow) and win.get_visible_dialog() is None:
+            PreferencesDialog().present(win)
 
     def create_action(self, name, callback, shortcuts=None):
         action = Gio.SimpleAction.new(name, None)
