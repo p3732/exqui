@@ -505,7 +505,7 @@ def charts(ctx):
                 (1, 1, 1),
                 grid.locale,
             )
-        except Exception as e:  # noqa: BLE001  (report which variant breaks)
+        except Exception as e:  # report which variant breaks
             failed.append((kind_, grouping, repr(e)))
         cr.restore()
     empty = Chart("pie", ())

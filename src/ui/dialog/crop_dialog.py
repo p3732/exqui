@@ -27,7 +27,7 @@ class CropDialog(Adw.Dialog):
     def __init__(self, crop, **kwargs):
         super().__init__(**kwargs)
         self._description = self.group.get_description()
-        for row, share in zip(self._rows(), crop):
+        for row, share in zip(self._rows(), crop, strict=True):
             row.set_value(round(share * 100))
         self.on_changed()
 
@@ -41,7 +41,7 @@ class CropDialog(Adw.Dialog):
     def on_changed(self, *_args):
         left, top, right, bottom = self.crop()
         wide, high = left + right > MAX_CROP + 1e-9, top + bottom > MAX_CROP + 1e-9
-        for row, bad in zip(self._rows(), (wide, high, wide, high)):
+        for row, bad in zip(self._rows(), (wide, high, wide, high), strict=True):
             mark_error(row, bad)
         self.apply_button.set_sensitive(not (wide or high))
         self.group.set_description(

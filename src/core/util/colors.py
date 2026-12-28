@@ -37,7 +37,9 @@ def mix(a: str, b: str, t: float) -> str:
     """'#rrggbb' between a (t = 0) and b (t = 1)."""
     ca = [int(a[i : i + 2], 16) for i in (1, 3, 5)]
     cb = [int(b[i : i + 2], 16) for i in (1, 3, 5)]
-    return "#{:02x}{:02x}{:02x}".format(*(round(x + (y - x) * t) for x, y in zip(ca, cb)))
+    return "#{:02x}{:02x}{:02x}".format(
+        *(round(x + (y - x) * t) for x, y in zip(ca, cb, strict=True))
+    )
 
 
 def tint(color: str, t: float) -> str:

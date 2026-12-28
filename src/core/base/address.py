@@ -7,12 +7,10 @@ import re
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 from enum import StrEnum
-from typing import Literal, TypeVar
+from typing import Literal
 
 MAX_ROWS = 1_048_576
 MAX_COLS = 16_384
-
-_T = TypeVar("_T")
 
 
 class Axis(StrEnum):
@@ -52,13 +50,13 @@ class Axis(StrEnum):
         """(first, last) line of a Range or Area along this axis."""
         return (rng.top, rng.bottom) if self is Axis.ROW else (rng.left, rng.right)
 
-    def with_span(self, rng: _T, start: int, end: int) -> _T:
+    def with_span[T](self, rng: T, start: int, end: int) -> T:
         """Copy of a Range or Area with a new span along this axis."""
         if self is Axis.ROW:
             return replace(rng, top=start, bottom=end)
         return replace(rng, left=start, right=end)
 
-    def with_coord(self, ref: _T, value: int) -> _T:
+    def with_coord[T](self, ref: T, value: int) -> T:
         """Copy of a Ref with a new coordinate along this axis."""
         return replace(ref, **{self.value: value})
 
@@ -108,7 +106,7 @@ def deleting(index: int, count: int) -> SpanFn:
     return lambda start, end: delete_span(start, end, index, count)
 
 
-def respan(rng: _T, axis: Axis, new_span: SpanFn) -> _T | None:
+def respan[T](rng: T, axis: Axis, new_span: SpanFn) -> T | None:
     """Range or Area with its axis span replaced by new_span(start, end); None if dropped."""
     span = new_span(*axis.span(rng))
     return None if span is None else axis.with_span(rng, *span)

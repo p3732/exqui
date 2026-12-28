@@ -1184,7 +1184,7 @@ def _read_pictures(package: _Package, wb: Workbook, report: ImportReport) -> dic
     try:
         # chart sheets have no pictures
         worksheets = _worksheet_parts(archive)
-        for sheet, part in zip([s for s in wb.sheets if s.chart is None], worksheets):
+        for sheet, part in zip([s for s in wb.sheets if s.chart is None], worksheets, strict=True):
             for target in _relationships(archive, part).values():
                 if "/drawings/" in target and target.endswith(".xml"):
                     found = frames.setdefault(sheet, [])
@@ -2058,7 +2058,7 @@ def _cf_options(rule, book) -> dict | None:
         colors = rule.colors
         names = ("min", "max") if len(colors) == 2 else ("min", "mid", "max")
         options = {"type": f"{len(colors)}_color_scale"}
-        for name, color, (kind, text) in zip(names, colors, rule.scale_thresholds()):
+        for name, color, (kind, text) in zip(names, colors, rule.scale_thresholds(), strict=True):
             options[f"{name}_color"] = color
             options[f"{name}_type"] = kind
             if kind not in ("min", "max"):
@@ -2545,7 +2545,9 @@ def _write_book(xlsxwriter, wb: Workbook) -> tuple[ExportResult, bytes]:
             skipped += writer.pictures_skipped
             drawing_objects.append(writer.objects)
         # a hidden sheet cannot be active
-        visible = [ws for ws, sheet in zip(book.worksheets(), wb.sheets) if not sheet.hidden]
+        visible = [
+            ws for ws, sheet in zip(book.worksheets(), wb.sheets, strict=True) if not sheet.hidden
+        ]
         if visible:
             visible[0].activate()
         _write_names(book, wb, patches)
@@ -2955,7 +2957,7 @@ def _drawing_patches(data: bytes, objects: list[dict]) -> dict:
     if not any(_needs_patch(d) for kinds in objects for d in kinds["pic"] + kinds["chart"]):
         return patches
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
-        for part, kinds in zip(_worksheet_parts(archive), objects):
+        for part, kinds in zip(_worksheet_parts(archive), objects, strict=True):
             drawing = next(
                 (
                     t
@@ -2969,7 +2971,7 @@ def _drawing_patches(data: bytes, objects: list[dict]) -> dict:
             old = archive.read(drawing).decode("utf-8")
             pending = {kind: iter(kinds[kind]) for kind in kinds}
 
-            def patched(match):
+            def patched(match, pending=pending):
                 kind = "pic" if match.group(1) == "pic" else "chart"
                 d = next(pending[kind], None)
                 return _patch_object(match.group(0), d) if d is not None else match.group(0)
@@ -3006,7 +3008,9 @@ def _patch_object(xml: str, d) -> str:
             count=1,
         )
     if d.crop != NO_CROP:
-        values = " ".join(f'{side}="{round(v * 100000)}"' for side, v in zip("ltrb", d.crop))
+        values = " ".join(
+            f'{side}="{round(v * 100000)}"' for side, v in zip("ltrb", d.crop, strict=True)
+        )
         xml = re.sub(
             r"(<a:blip\b[^>]*/>|</a:blip>)",
             lambda m: m.group(1) + f"<a:srcRect {values}/>",

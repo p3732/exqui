@@ -406,7 +406,7 @@ def arrays_file(book, exqui):
         ("INDEX(E1#, ROWS(E1#))", "=INDEX(_xlfn.ANCHORARRAY(E1),ROWS(_xlfn.ANCHORARRAY(E1)))"),
         ("SUM(C1#)", "=SUM(_xlfn.ANCHORARRAY(C1))"),
     )
-    for c, text in zip("IJKL", ("Check", "Exqui", "Excel: same?", "Formula")):
+    for c, text in zip("IJKL", ("Check", "Exqui", "Excel: same?", "Formula"), strict=True):
         ws.write(f"{c}3", text, book.bold)
     for i, (label, formula) in enumerate(checks):
         r = 4 + i

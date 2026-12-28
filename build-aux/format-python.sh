@@ -15,5 +15,5 @@ cd "$(dirname "$0")/.."
 ruff_args=(--config build-aux/ruff.toml --force-exclude)
 paths=(src test)
 
-ruff check --fix --select I "${ruff_args[@]}" "${paths[@]}"
+ruff check --fix "${ruff_args[@]}" "${paths[@]}"
 ruff format "${ruff_args[@]}" "${paths[@]}"

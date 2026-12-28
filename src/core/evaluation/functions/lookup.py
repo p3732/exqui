@@ -196,7 +196,7 @@ def _indirect(ctx, ref_text, a1=True):
             ref_text = r1c1.to_a1(ref_text, ctx.row, ctx.col)
             r1c1_style = False  # now A1 text
         except r1c1.OutsideSheet:
-            raise FormulaError(REF)
+            raise FormulaError(REF) from None
         except ValueError:
             pass  # names read the same in both styles
     try:
@@ -249,7 +249,7 @@ def _trimrange(ctx, reference, trim_rows=None, trim_cols=None):
     if isinstance(reference, ArrayValue):
         matrix = reference.matrix
         top, bottom = _trim_lines(matrix, rows)
-        left, right = _trim_lines([list(col) for col in zip(*matrix)], cols)
+        left, right = _trim_lines([list(col) for col in zip(*matrix, strict=True)], cols)
         return ArrayValue([row[left:right] for row in matrix[top:bottom]])
     if isinstance(reference, CellError):
         raise FormulaError(reference)

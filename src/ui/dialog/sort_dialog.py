@@ -163,7 +163,7 @@ class SortDialog(Adw.Dialog):
     def on_header_changed(self, *_args):
         self.window_title.set_title(_("Sort"))
         self.window_title.set_subtitle(self._data_range().to_a1())
-        for item, name in zip(self.columns, self._column_names()):
+        for item, name in zip(self.columns, self._column_names(), strict=True):
             item.title = name
 
     def _data_range(self) -> Range:

@@ -258,7 +258,7 @@ class ScenarioDialog(DocumentDialog):
         # an empty name only disables saving
         problem = scenarios.name_problem(self.sheet.scenarios, name, self.editing)
         mark_error(self.name_row, bool(name) and problem is not None)
-        for pos, row in self._value_rows.items():
+        for row in self._value_rows.values():
             try:
                 scenarios.parse_value(row.get_text(), self.locale)
                 mark_error(row, False)

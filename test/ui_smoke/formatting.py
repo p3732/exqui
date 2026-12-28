@@ -151,13 +151,11 @@ def table_styles_and_notes(ctx):
     )
     win.toolbar.cells.on_border_color_reset()
     check(win.toolbar.cells.border_color.get_rgba() is None, "border color back to automatic")
-    for i, (name, rows) in enumerate(
-        (
-            ("TableStyleMedium2", "AH4:AI7"),
-            ("TableStyleLight9", "AK4:AL7"),
-            ("TableStyleDark2", "AN4:AO7"),
-            ("TableStyleMedium21", "AQ4:AR7"),
-        )
+    for name, rows in (
+        ("TableStyleMedium2", "AH4:AI7"),
+        ("TableStyleLight9", "AK4:AL7"),
+        ("TableStyleDark2", "AN4:AO7"),
+        ("TableStyleMedium21", "AQ4:AR7"),
     ):
         rng = Range.parse(rows)
         for r in range(rng.top, rng.bottom + 1):

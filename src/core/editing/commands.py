@@ -724,7 +724,9 @@ class UndoStack(GObject.Object):
 
     def _notify(self) -> None:
         now = (self.can_undo, self.can_redo, self.modified)
-        for name, old, new in zip(("can-undo", "can-redo", "modified"), self._shown, now):
+        for name, old, new in zip(
+            ("can-undo", "can-redo", "modified"), self._shown, now, strict=True
+        ):
             if old != new:
                 self.notify(name)
         self._shown = now

@@ -582,7 +582,7 @@ class _Writer:
 
     def _columns(self, sheet: Sheet) -> str:
         out = []
-        for first, count, size, hidden in _line_runs(sheet.cols, MAX_COLS):
+        for _first, count, size, hidden in _line_runs(sheet.cols, MAX_COLS):
             repeat = f' table:number-columns-repeated="{count}"' if count > 1 else ""
             visibility = ' table:visibility="collapse"' if hidden else ""
             out.append(
@@ -848,7 +848,7 @@ class _Writer:
     def _condition(self, sheet: Sheet, rule) -> str | None:
         if rule.kind == "scale":
             entries = []
-            for (kind, value), color in zip(rule.scale_thresholds(), rule.colors):
+            for (kind, value), color in zip(rule.scale_thresholds(), rule.colors, strict=True):
                 odf_kind = {"min": "minimum", "max": "maximum", "num": "number"}.get(kind, kind)
                 entries.append(
                     f'<calcext:color-scale-entry calcext:value="{escape(value or "0")}"'

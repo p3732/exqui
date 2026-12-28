@@ -100,11 +100,11 @@ def test_delimiters():
 def test_apostrophes_in_text_are_no_quotes(tmp_path):
     # sniffer guesses ' as quote
     data = (
-        "Key,Component,Description\n"
-        "A-1,'Legacy',\"Two lines,\nsecond\"\n"
-        "A-2,'Export','Save as' is greyed out\n"
-        'A-3,\'Import\',"Says ""hi"", ok"\n'
-    ).encode()
+        b"Key,Component,Description\n"
+        b"A-1,'Legacy',\"Two lines,\nsecond\"\n"
+        b"A-2,'Export','Save as' is greyed out\n"
+        b'A-3,\'Import\',"Says ""hi"", ok"\n'
+    )
     wb, fmt, src = roundtrip(tmp_path, data)
     sheet = wb.workbook.sheets[0]
     assert (fmt.quotechar, fmt.doublequote) == ('"', True)

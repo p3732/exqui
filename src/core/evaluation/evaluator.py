@@ -209,7 +209,7 @@ class Lambda:
             raise FormulaError(VALUE)
         args = list(args) + [None] * (len(self.params) - len(args))
         saved_locals, saved_array = ctx.locals, ctx.array
-        ctx.locals = {**(self.captured or {}), **dict(zip(self.params, args))}
+        ctx.locals = {**(self.captured or {}), **dict(zip(self.params, args, strict=True))}
         ctx.array = True
         try:
             return evaluate_node(self.body, ctx)
@@ -255,7 +255,7 @@ def power(base: float, exp: float) -> float:
     try:
         return check_number(base**exp)
     except OverflowError:
-        raise FormulaError(NUM)
+        raise FormulaError(NUM) from None
 
 
 def _arith(op: str, a: float, b: float) -> float:
@@ -321,7 +321,7 @@ def broadcast(fn, operands: list, ctx: Context, propagate_errors: bool = True) -
     matrices = [as_matrix(v) for v in operands]
     scalars = [
         None if m is not None else scalar(v, ctx) if not isinstance(v, CellError) else v
-        for v, m in zip(operands, matrices)
+        for v, m in zip(operands, matrices, strict=True)
     ]
     rows = max(len(m) for m in matrices if m is not None)
     cols = max(len(m[0]) for m in matrices if m is not None)
@@ -478,7 +478,7 @@ def _lift(fn, args: list, lifted: list[int], ctx: Context):
 
     def apply(*values):
         full = list(args)
-        for i, v in zip(lifted, values):
+        for i, v in zip(lifted, values, strict=True):
             full[i] = v
         return scalar(fn.impl(ctx, *full), ctx)
 

@@ -427,9 +427,9 @@ def other_dialogs_freed(ctx):
     yield from until(freed, 30)
     alive = [name for name, ref in refs.items() if ref() is not None]
     check(not alive, f"{len(refs)} other closed dialogs freed {alive or ''}")
-    del table
+    table = None
     win.destroy()  # changed: close() would ask to save
-    del win
+    win = None
     yield
 
 

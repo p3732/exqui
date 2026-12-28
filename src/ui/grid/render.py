@@ -575,7 +575,7 @@ class GridRenderMixin:
         by = y + h + gap
         if by + total > height and y - total >= HEADER_HEIGHT:
             by = y - total  # no room below the cell
-        for layout, (bw, bh) in zip(layouts, sizes):
+        for layout, (bw, bh) in zip(layouts, sizes, strict=True):
             bx = min(x + PAD, width - bw - 4)
             box(bx, by, bw, bh, 6)
             snapshot.save()

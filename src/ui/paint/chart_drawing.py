@@ -230,7 +230,7 @@ def _legend(p: _Painter, where: str, items: list[str], colors: list, x0, y0, x1,
         width = min(170.0, max(w for w, _h in sizes) + swatch + 8)
         x = x1 - width if where == "right" else x0
         y = (y0 + y1) / 2 - line_h * len(items) / 2
-        for i, (lay, _size) in enumerate(zip(layouts, sizes)):
+        for i, (lay, _size) in enumerate(zip(layouts, sizes, strict=True)):
             cr.set_source_rgb(*colors[i])
             cr.rectangle(x, y + i * line_h + (line_h - swatch) / 2, swatch, swatch)
             cr.fill()
@@ -241,7 +241,7 @@ def _legend(p: _Painter, where: str, items: list[str], colors: list, x0, y0, x1,
     total = sum(w + swatch + 18 for w, _h in sizes)
     x = max(x0, (x0 + x1) / 2 - total / 2)
     y = y1 - line_h if where == "bottom" else y0
-    for i, (lay, (w, _h)) in enumerate(zip(layouts, sizes)):
+    for i, (lay, (w, _h)) in enumerate(zip(layouts, sizes, strict=True)):
         if x + swatch > x1:
             break
         cr.set_source_rgb(*colors[i])
@@ -362,10 +362,10 @@ def _bars_and_lines(p: _Painter, chart: Chart, data: ChartData, x0, y0, x1, y1) 
     ]
     # stacking within series of the same type on the same axis
     spans: list = [None] * n
-    for key in {(k, a) for k, a in zip(kinds, second)}:
+    for key in {(k, a) for k, a in zip(kinds, second, strict=True)}:
         members = [i for i in range(n) if (kinds[i], second[i]) == key]
         stacked = _stack([data.series[i].values for i in members], chart.grouping, count)
-        for i, sp in zip(members, stacked):
+        for i, sp in zip(members, stacked, strict=True):
             spans[i] = sp
     percent = chart.grouping == "percent"
     axes = {}  # False: primary (left/bottom), True: secondary (right)
@@ -441,7 +441,7 @@ def _bars_and_lines(p: _Painter, chart: Chart, data: ChartData, x0, y0, x1, y1) 
     cr.set_line_width(1)
     main = False if False in axes else True
     for axis in ticks:
-        for t, lay in zip(ticks[axis], labels[axis]):
+        for t, lay in zip(ticks[axis], labels[axis], strict=True):
             pos = value_pos(t, axis)
             if axis == main:
                 p.faint(0.15)
@@ -560,7 +560,7 @@ def _bars_and_lines(p: _Painter, chart: Chart, data: ChartData, x0, y0, x1, y1) 
                 cr.arc(x, y, 3.5, 0, 2 * math.pi)
                 cr.fill()
         if chart.data_labels:
-            for (x, y, ok), v in zip(points, data.series[si].values):
+            for (x, y, ok), v in zip(points, data.series[si].values, strict=False):
                 if ok and v is not None:
                     lay = p.layout(_value_label(p, v, data.series[si].number_format, False))
                     w, h = p.size(lay)
@@ -650,7 +650,7 @@ def _scatter(p: _Painter, chart: Chart, data: ChartData, x0, y0, x1, y1) -> None
         return px0 + sx * (px1 - px0), py1 - sy * (py1 - py0)
 
     cr.set_line_width(1)
-    for t, lay in zip(yt, ylabels):
+    for t, lay in zip(yt, ylabels, strict=True):
         _x, y = pos(xt[0], t)
         p.faint(0.15)
         cr.move_to(px0, round(y) + 0.5)
@@ -658,7 +658,7 @@ def _scatter(p: _Painter, chart: Chart, data: ChartData, x0, y0, x1, y1) -> None
         cr.stroke()
         w, h = p.size(lay)
         p.text(lay, px0 - 6 - w, y - h / 2, _dim_color(p))
-    for t, lay in zip(xt, xlabels):
+    for t, lay in zip(xt, xlabels, strict=True):
         x, _y = pos(t, yt[0])
         w, _h = p.size(lay)
         p.text(lay, x - w / 2, py1 + 6, _dim_color(p))
@@ -680,4 +680,4 @@ def _scatter(p: _Painter, chart: Chart, data: ChartData, x0, y0, x1, y1) -> None
 
 
 def _dim_color(p: _Painter):
-    return tuple(f * 0.7 + b * 0.3 for f, b in zip(p.fg, p.bg))
+    return tuple(f * 0.7 + b * 0.3 for f, b in zip(p.fg, p.bg, strict=True))

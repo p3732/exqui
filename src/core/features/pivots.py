@@ -238,7 +238,7 @@ def compute(wb, pivot: PivotTable) -> dict[tuple[int, int], Content] | None:
         for field, fn in values:
             columns.append((None, field, fn))
     for j, (ck, field, fn) in enumerate(columns):
-        parts = [] if ck is None else [labels[f][x] for f, x in zip(pivot.cols, ck)]
+        parts = [] if ck is None else [labels[f][x] for f, x in zip(pivot.cols, ck, strict=True)]
         if ck is None:
             parts = [GRAND_TOTAL]
         if len(values) > 1 or not parts:
@@ -253,7 +253,7 @@ def compute(wb, pivot: PivotTable) -> dict[tuple[int, int], Content] | None:
 
     dr = 1
     for rk in row_keys if pivot.rows else [()]:
-        for j, (f, x) in enumerate(zip(pivot.rows, rk)):
+        for j, (f, x) in enumerate(zip(pivot.rows, rk, strict=True)):
             put(dr, j, labels[f][x])
         for j, (ck, field, fn) in enumerate(columns):
             if ck is None:

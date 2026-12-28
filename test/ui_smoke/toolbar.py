@@ -365,7 +365,7 @@ def collapsible_sections(ctx):
         True: "exqui-section-collapsed-symbolic",
         False: "exqui-section-expanded-symbolic",
     }
-    for entry, section, group in zip(entries, sections, tb.sections()):
+    for entry, section, group in zip(entries, sections, tb.sections(), strict=True):
         before = group.props.collapsed
         for expected in (not before, before):
             entry.emit("activate")
@@ -672,7 +672,7 @@ def cells_menu(ctx):
     check(
         group.popover is cells.borders_popover
         and all(b.get_mapped() for b in (row, *entries))
-        and [b - a for a, b in zip(tops, tops[1:])] == [45, 32, 45, 32],
+        and [b - a for a, b in zip(tops, tops[1:], strict=False)] == [45, 32, 45, 32],
         f"cells menu: borders, line style, then the other entries ({tops})",
     )
     yield from shot(group.popover, "28j-border-menu")
@@ -877,7 +877,7 @@ def _section_menu(win, group):
     )
     yield from frames(20)  # button transitions
     tops = [b.compute_bounds(group.content)[1].get_y() for b in buttons]
-    steps = [b - a for a, b in zip(tops, tops[1:])]
+    steps = [b - a for a, b in zip(tops, tops[1:], strict=False)]
     check(
         set(steps) <= {32, 45},  # 45: with a separator
         f"{section} menu: entries as high as menu items ({steps})",

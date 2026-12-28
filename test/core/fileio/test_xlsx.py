@@ -635,7 +635,7 @@ def test_charts_roundtrip(tmp_path):
     xlsx_io.save(wb.workbook, str(path))
     back, report = open_xlsx(str(path))
     got = [d.chart for d in back.workbook.sheets[0].drawings]
-    assert got == variants, [(g, v) for g, v in zip(got, variants) if g != v]
+    assert got == variants, [(g, v) for g, v in zip(got, variants, strict=False) if g != v]
     first = back.workbook.sheets[0].drawings[0]
     assert [round(v) for v in anchoring.rect(back.workbook.sheets[0], first.anchor)] == [
         400,
@@ -819,7 +819,7 @@ def test_chart_axes_combos_trends_points_roundtrip(tmp_path):
     )
     back, report = reload_xlsx(wb.workbook, tmp_path)
     got = [d.chart for d in back.workbook.sheets[0].drawings]
-    for g, v in zip(got, variants):
+    for g, v in zip(got, variants, strict=True):
         assert g == v, (g, v)
     assert not report
 

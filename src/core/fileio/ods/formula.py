@@ -101,7 +101,7 @@ class _Frame:
 
     def text(self) -> str:
         parts = []
-        for pieces, union in zip(self.args, self.unions):
+        for pieces, union in zip(self.args, self.unions, strict=True):
             arg = "".join(pieces)
             # A~B as one call argument: (A,B) in Excel
             parts.append(f"({arg})" if union and (self.call or len(self.args) > 1) else arg)

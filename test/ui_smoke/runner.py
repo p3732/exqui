@@ -216,7 +216,7 @@ def steps(app, outdir, times):
                 yield from counted(step(ctx), tally)
             else:
                 step(ctx)
-        except Exception:  # noqa: BLE001  (other steps still run)
+        except Exception:  # other steps still run
             traceback.print_exc()
             util.check(False, f"{step_name(step)} raised an exception")
         times.append((time.monotonic() - start, tally[0], step_name(step)))
@@ -247,7 +247,7 @@ def on_activate(app, outdir, times):
         except StopIteration:
             app.quit()
             return GLib.SOURCE_REMOVE
-        except Exception:  # noqa: BLE001 - any error ends the run as a failure
+        except Exception:  # any error ends the run as a failure
             traceback.print_exc()
             util.failures.append("exception")
             app.quit()

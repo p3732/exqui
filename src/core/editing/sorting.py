@@ -65,7 +65,7 @@ def sort_rows(sheet, rng: Range, keys: list[SortKey], case_sensitive: bool = Fal
         return None
     changes: dict[tuple[int, int], Content | None] = {}
     moved_to = {}
-    for target, source in zip(range(rng.top, rng.bottom + 1), new_order):
+    for target, source in zip(range(rng.top, rng.bottom + 1), new_order, strict=True):
         moved_to[source] = target
         for c in range(rng.left, rng.right + 1):
             cell = sheet.cell(source, c)

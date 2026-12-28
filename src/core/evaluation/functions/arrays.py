@@ -42,7 +42,7 @@ def _result(rows: list[list]) -> ArrayValue:
 
 
 def _transpose(rows: list[list]) -> list[list]:
-    return [list(col) for col in zip(*rows)]
+    return [list(col) for col in zip(*rows, strict=True)]
 
 
 def _flag(ctx, v, default: bool = False) -> bool:
@@ -91,10 +91,10 @@ def _filter(ctx, array, include, if_empty=None):
     rows = matrix(ctx, array)
     flags, by_col = _include(ctx, include, len(rows), len(rows[0]))
     if by_col:
-        out = [[x for x, keep in zip(row, flags) if keep] for row in rows]
+        out = [[x for x, keep in zip(row, flags, strict=True) if keep] for row in rows]
         out = out if out[0] else []
     else:
-        out = [row for row, keep in zip(rows, flags) if keep]
+        out = [row for row, keep in zip(rows, flags, strict=True) if keep]
     if not out:
         if if_empty is None:
             raise FormulaError(CALC)
@@ -123,7 +123,7 @@ def _sorted(rows: list[list], keys: list[tuple[list, bool]]) -> list[list]:
     prepared = [([sort_key(k[i]) for k, _d in keys], i) for i in range(len(rows))]
 
     def compare(a, b):
-        for ka, kb, (_values, descending) in zip(a[0], b[0], keys):
+        for ka, kb, (_values, descending) in zip(a[0], b[0], keys, strict=True):
             result = compare_sort_keys(ka, kb, descending)
             if result:
                 return result
@@ -146,7 +146,7 @@ def _sort(ctx, array, sort_index=None, sort_order=None, by_col=None):
             raise FormulaError(VALUE)
         columns.append(k - 1)
     orders = _descending_flags(ctx, sort_order, len(columns))
-    out = _sorted(rows, [([r[c] for r in rows], d) for c, d in zip(columns, orders)])
+    out = _sorted(rows, [([r[c] for r in rows], d) for c, d in zip(columns, orders, strict=True)])
     return ArrayValue(_transpose(out) if horizontal else out)
 
 
@@ -156,7 +156,7 @@ def _sortby(ctx, array, *by_and_orders):
     pairs = list(by_and_orders) + ([None] if len(by_and_orders) % 2 else [])
     horizontal = None
     keys = []
-    for by, order in zip(pairs[::2], pairs[1::2]):
+    for by, order in zip(pairs[::2], pairs[1::2], strict=True):
         m = matrix(ctx, by)
         if len(m[0]) == 1 and len(m) == len(rows) and horizontal is not True:
             line, horizontal = [r[0] for r in m], False
