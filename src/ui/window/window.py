@@ -902,7 +902,7 @@ class ExquiWindow(
         schema has the key (not from the build tree or outdated), else per window."""
         tb = self.toolbar
         settings = app_settings()
-        # hides note icons, tooltips and the selected cell's note
+        # on: selecting a cell does not show its note (hovering still does)
         key = "hide-active-note"
         if settings is not None and settings.props.settings_schema.has_key(key):
             action = settings.create_action(key)
@@ -1010,14 +1010,14 @@ class ExquiWindow(
             button.set_icon_name(f"exqui-border-{preset}-symbolic")
             button.set_tooltip_text(self._BORDER_LABELS[preset])
 
-    def _notes_shown(self) -> bool:
+    def _active_note_shown(self) -> bool:
         action = self.lookup_action("hide-active-note")
         return action is None or not action.get_state().get_boolean()
 
     def _on_hide_note_changed(self) -> None:
-        show = self._notes_shown()
+        show = self._active_note_shown()
         for grid in self._grids.values():
-            grid.show_notes = show
+            grid.show_active_note = show
             grid.queue_draw()
 
     def _hide_lines(self, axis: Axis, hide: bool):
@@ -1280,7 +1280,7 @@ class ExquiWindow(
                     grid = view.grid
                     grid.bind(self.document, sheet, self.locale)
                     grid.set_zoom(self._zoom / 100)
-                    grid.show_notes = self._notes_shown()
+                    grid.show_active_note = self._active_note_shown()
                     circle = self.lookup_action("circle-invalid")  # None while starting
                     grid.circle_invalid = circle is not None and circle.get_state().get_boolean()
                     page = self.tab_view.insert(view, i)

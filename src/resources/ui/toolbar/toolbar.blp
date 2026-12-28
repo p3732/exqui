@@ -106,12 +106,12 @@ template $ExquiToolbar: Box {
     };
   }
 
-  // active: notes hidden completely; visible only while notes exist
+  // active: selecting a cell does not show its note; visible only while notes exist
   ToggleButton hide_note_button {
     visible: false;
     focus-on-click: false;
     icon-name: "exqui-comment-no-symbolic";
-    tooltip-text: _("Hide Notes");
+    tooltip-text: _("Do Not Show Notes When Selecting Cells");
     action-name: "win.hide-active-note";
   }
 }

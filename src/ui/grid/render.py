@@ -106,7 +106,7 @@ class GridRenderHost(Protocol):
     locale: NumberLocale
     editing: bool
     editor: Gtk.Widget
-    show_notes: bool
+    show_active_note: bool
     circle_invalid: bool
     invalid_cells: Callable[[], set]
     _detached: bool
@@ -169,7 +169,7 @@ class GridRenderMixin:
                 snapshot.pop()
 
         # active cell: drop-down button, note and input message (above the panes)
-        if self.sheet.validation or (self.show_notes and self.sheet.notes):
+        if self.sheet.validation or self.sheet.notes:
             snapshot.push_clip(_rect(rhw, HEADER_HEIGHT, width - rhw, height - HEADER_HEIGHT))
             self._draw_active_cell_info(snapshot, fg, width, height)
             snapshot.pop()
@@ -367,8 +367,7 @@ class GridRenderMixin:
             if placed is not None:
                 self._append_text(snapshot, fg, placed, cell)
 
-        # notes: an icon in the top-right corner of their cell (merge), unless hidden
-        if self.sheet.notes and self.show_notes:
+        if self.sheet.notes:
             color = _rgba(fg, 0.6)
             for (r, c), _note in self.sheet.notes.items():
                 m = self.sheet.merge_at(r, c) if merges else None
@@ -526,7 +525,7 @@ class GridRenderMixin:
         """Pango markup of the active cell's note (if shown) and validation input message."""
         boxes = []
         pos = self.selection.active
-        note = self.sheet.notes.get(pos) if self.show_notes else None
+        note = self.sheet.notes.get(pos) if self.show_active_note else None
         if note is not None:
             boxes.append(note_markup(note))
         rule = validation.rule_at(self.sheet, *pos) if self.sheet.validation else None
@@ -546,8 +545,7 @@ class GridRenderMixin:
         def box(x, y, w, h, radius):
             self._info_box(snapshot, fg, x, y, w, h, radius)
 
-        if self.show_notes:
-            self._draw_shown_notes(snapshot, fg, width, height)
+        self._draw_shown_notes(snapshot, fg, width, height)
 
         button = self.dropdown_rect()
         if button is not None:
@@ -602,10 +600,10 @@ class GridRenderMixin:
         snapshot.append_border(rounded, [1] * 4, [_rgba(fg, 0.25)] * 4)
 
     def _draw_shown_notes(self, snapshot, fg, width, height) -> None:
-        """Always-shown notes, right of their cell (except the active cell's)."""
+        """Always-shown notes, except the active cell's if already shown below it."""
         pad = 8
         for (r, c), note in self.sheet.notes.items():
-            if not note.visible or (r, c) == self.selection.active:
+            if not note.visible or (self.show_active_note and (r, c) == self.selection.active):
                 continue
             if self.sheet.rows.is_hidden(r) or self.sheet.cols.is_hidden(c):
                 continue

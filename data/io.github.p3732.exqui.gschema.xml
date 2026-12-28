@@ -40,8 +40,8 @@
     <!-- Other -->
     <key name="hide-active-note" type="b">
       <default>false</default>
-      <summary>Hide notes</summary>
-      <description>When on, note icons, note tooltips and the note of the selected cell are hidden.</description>
+      <summary>Do not show notes when selecting cells</summary>
+      <description>When on, selecting a cell does not show its note. Hovering over the cell still does, and notes set to be shown stay visible.</description>
     </key>
   </schema>
 </schemalist>
