@@ -1182,9 +1182,10 @@ def _read_pictures(package: _Package, wb: Workbook, report: ImportReport) -> dic
     frames: dict = {}
     archive = package.archive
     try:
-        # chart sheets have no pictures
-        worksheets = _worksheet_parts(archive)
-        for sheet, part in zip([s for s in wb.sheets if s.chart is None], worksheets, strict=True):
+        for sheet in wb.sheets:
+            part = package.sheets.get(sheet.name)
+            if part is None or sheet.chart is not None:  # chart sheets have no pictures
+                continue
             for target in _relationships(archive, part).values():
                 if "/drawings/" in target and target.endswith(".xml"):
                     found = frames.setdefault(sheet, [])
