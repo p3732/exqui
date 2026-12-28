@@ -39,6 +39,8 @@ class Changes:
     formulas: set[Key] = field(default_factory=set)
     # casefolded defined names whose users register again
     names: set[str] = field(default_factory=set)
+    # sheets whose hidden or filtered rows changed: SUBTOTAL recalculates
+    hidden_rows: set[Sheet] = field(default_factory=set)
     # sizes, hidden lines, merges, freeze, names, ... changed: re-measure,
     # no formula needs re-evaluating
     layout: bool = False
@@ -315,6 +317,8 @@ class Workbook:
     def set_hidden_lines(self, sheet: Sheet, axis: Axis, hidden) -> set[int]:
         """Returns the old set."""
         old = sheet.lines(axis).set_hidden(hidden)
+        if axis == Axis.ROW:
+            self.changes.hidden_rows.add(sheet)
         self.changes.layout = True
         return old
 
@@ -327,6 +331,7 @@ class Workbook:
     def set_filtered(self, sheet: Sheet, rows) -> set[int]:
         """Replace the filter-hidden rows; returns the old set."""
         old = sheet.rows.set_filtered(rows)
+        self.changes.hidden_rows.add(sheet)
         self.changes.layout = True
         return old
 

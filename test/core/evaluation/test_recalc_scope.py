@@ -7,9 +7,11 @@ import pytest
 from exqui.core.base.address import MAX_COLS, MAX_ROWS, Axis, Range
 from exqui.core.base.values import NAME
 from exqui.core.editing.commands import (
+    AddSheet,
     InsertLines,
     RenameName,
     SetCells,
+    SetFiltered,
     SetFreeze,
     SetHidden,
     SetMerges,
@@ -17,8 +19,8 @@ from exqui.core.editing.commands import (
     SetSizes,
 )
 from exqui.core.evaluation import engine as calc
-from exqui.core.model.sheet import DEFAULT_STYLE, Content
-from helpers import make, ref_target, val
+from exqui.core.model.sheet import DEFAULT_STYLE, Content, Sheet
+from helpers import make, put, ref_target, val
 
 # ------------------------------------------------------------------ Axis
 
@@ -107,6 +109,66 @@ def test_layout_changes_do_not_recalculate(command, evaluations):
     assert changes[-1].structure and not changes[-1].cells
     wb.undo()
     assert evaluations == []
+
+
+def test_hidden_rows_recalculate_subtotals(evaluations):
+    wb, sheet = make(
+        {
+            "A1": "1",
+            "A2": "2",
+            "A3": "4",
+            "B1": "=SUBTOTAL(9,A1:A3)",
+            "B2": "=SUBTOTAL(109,A1:A3)",
+            "B3": "=B2*10",
+            "C1": "=SUM(A1:A3)",
+        }
+    )
+
+    def results():
+        return [val(sheet, name) for name in ("B1", "B2", "B3")]
+
+    evaluations.clear()
+    changes = _last_change(wb)
+    wb.execute(SetHidden(sheet, Axis.ROW, {1}))
+    assert results() == [7, 5, 50]
+    assert (sheet, 2, 1) in changes[-1].cells
+    wb.execute(SetFiltered(sheet, {2}))
+    assert results() == [3, 1, 10]
+    wb.undo()
+    assert results() == [7, 5, 50]
+    wb.undo()
+    assert results() == [7, 7, 70]
+    assert (0, 2) not in evaluations  # SUM counts hidden rows
+
+    evaluations.clear()
+    wb.execute(SetHidden(sheet, Axis.COL, {0}))
+    assert evaluations == []
+
+
+def test_hidden_rows_recalculate_only_readers_of_the_sheet(evaluations):
+    wb, data = make({"A1": "1", "A2": "2", "B1": "3", "B2": "4"})
+    other = Sheet("Other")
+    wb.execute(AddSheet(other, 1))
+    wb.execute(SetName("amounts", ref_target("A1:A2", data.name)))
+    put(
+        wb,
+        other,
+        {
+            "A1": f"=SUBTOTAL(9,{data.name}!A1:A2)",
+            "A2": "=SUBTOTAL(9,amounts)",
+            "A3": "=SUBTOTAL(9,B1:B2)",
+        },
+    )
+    evaluations.clear()
+    wb.execute(SetFiltered(data, {1}))
+    assert val(other, "A1") == val(other, "A2") == 1
+    assert sorted(evaluations) == [(0, 0), (1, 0)]
+
+    put(wb, other, {"A1": "5"})  # no longer a subtotal
+    evaluations.clear()
+    wb.execute(SetFiltered(data, set()))
+    assert val(other, "A1") == 5 and val(other, "A2") == 3
+    assert evaluations == [(1, 0)]
 
 
 def test_inserting_lines_still_recalculates(evaluations):
