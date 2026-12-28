@@ -103,6 +103,7 @@ class Document(GObject.Object):
         if changes.rebuild:
             changes.formulas.clear()
             changes.names.clear()
+            changes.hidden_rows.clear()
             return calc.recalculate(calc.rebuild())
         users = set()
         for name in changes.names:
@@ -118,6 +119,9 @@ class Document(GObject.Object):
                     changes.pending.add(key)
         changes.formulas.clear()
         changes.names.clear()
+        for sheet in changes.hidden_rows:
+            changes.pending |= calc.hidden_row_users(sheet)
+        changes.hidden_rows.clear()
         if changes.pending or calc.volatile:
             return calc.recalculate(changes.pending)
         return set()

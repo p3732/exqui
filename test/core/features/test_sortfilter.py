@@ -155,6 +155,7 @@ def test_table_filter_sort_and_subtotal():
     command, on = sheet_ops.toggle_filter(sheet, Range.cell(1, 0), (1, 0))
     wb.execute(command)
     assert not on and sheet.rows.filtered == set() and not sheet.tables[0].criteria
+    assert val(sheet, "A8") == 5 and val(sheet, "A9") == 5
 
 
 def test_filter_follows_structure():

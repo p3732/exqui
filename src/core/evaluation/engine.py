@@ -62,6 +62,8 @@ class CalcEngine:
         # casefolded defined name -> formulas using it (defined or not yet)
         self._name_users: dict[str, set[Key]] = defaultdict(set)
         self.volatile: set[Key] = set()
+        # formulas whose result depends on hidden rows (SUBTOTAL)
+        self._hidden_row_users: set[Key] = set()
 
     # ------------------------------------------------------- registration
 
@@ -113,12 +115,13 @@ class CalcEngine:
             else:
                 self._wide[target].add((rng, key))
         self._precedents[key] = (cells, areas, names)
-        if any(
-            FUNCTIONS.get(n) is not None and FUNCTIONS[n].volatile
-            for t in (tree, *name_trees)
-            for n in function_names(t)
-        ):
+        functions = [
+            FUNCTIONS[n] for t in (tree, *name_trees) for n in function_names(t) if n in FUNCTIONS
+        ]
+        if any(f.volatile for f in functions):
             self.volatile.add(key)
+        if any(f.hidden_rows for f in functions):
+            self._hidden_row_users.add(key)
 
     def _name_targets(self, sheet, row: int, col: int, tree, names: set, seen: set) -> list:
         """Defined-name targets in tree (recursive) at (row, col); adds casefolded names
@@ -160,6 +163,7 @@ class CalcEngine:
     def unregister(self, key: Key) -> None:
         entry = self._precedents.pop(key, None)
         self.volatile.discard(key)
+        self._hidden_row_users.discard(key)
         if entry is None:
             return
         cells, areas, names = entry
@@ -215,6 +219,15 @@ class CalcEngine:
     def name_users(self, name: str) -> set[Key]:
         """Formulas using the (casefolded) defined name."""
         return set(self._name_users.get(name, ()))
+
+    def hidden_row_users(self, sheet: Sheet) -> set[Key]:
+        """Formulas whose result depends on the hidden rows of `sheet`."""
+        users = set()
+        for key in self._hidden_row_users:
+            cells, areas, _names = self._precedents[key]
+            if any(target is sheet for target, *_ in (*cells, *areas)):
+                users.add(key)
+        return users
 
     # -------------------------------------------------------- evaluation
 

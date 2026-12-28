@@ -37,6 +37,7 @@ class Function:
     max_args: int | None
     lazy: bool = False
     volatile: bool = False
+    hidden_rows: bool = False
     # arg positions applied per element of a range/array (Excel 365 lifting); "all": every arg
     lift: tuple[int, ...] | str | None = None
 
@@ -52,16 +53,20 @@ def builtin(
     *,
     lazy: bool = False,
     volatile: bool = False,
+    hidden_rows: bool = False,
 ):
     """Register a decorated callable as `name` that can be used in formulas.
     It accepts `min_args` to `max_args` arguments (None -> unlimited).
     `lazy`: the callable gets unevaluated AST nodes instead of argument values.
     `volatile`: the result is recomputed on every recalculation (e.g. NOW, RAND).
+    `hidden_rows`: the result depends on which rows are hidden or filtered.
     """
 
     def register(impl):
         lift = SINGLE_VALUE_ARGS.get(name)
-        FUNCTIONS[name] = Function(name, impl, min_args, max_args, lazy, volatile, lift)
+        FUNCTIONS[name] = Function(
+            name, impl, min_args, max_args, lazy, volatile, hidden_rows, lift
+        )
         return impl
 
     return register

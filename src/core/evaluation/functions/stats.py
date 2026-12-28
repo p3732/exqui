@@ -191,7 +191,7 @@ def _subtotal_values(refs, skip_hidden: bool) -> list:
     return out
 
 
-@builtin(F.SUBTOTAL, 2)
+@builtin(F.SUBTOTAL, 2, hidden_rows=True)
 def _subtotal(ctx, function_num, *refs):
     n = integer(ctx, function_num)
     base, skip_hidden = (n - 100, True) if n > 100 else (n, False)
