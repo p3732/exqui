@@ -184,7 +184,7 @@ def test_xlsx_and_native_round_trips(name, tmp_path):
     native.save(wb.workbook, str(exqui))
     for again in (open_xlsx(str(out))[0].workbook, open_native(str(exqui)).workbook):
         assert [s.name for s in again.sheets] == [s.name for s in wb.workbook.sheets]
-        for a, b in zip(wb.workbook.sheets, again.sheets):
+        for a, b in zip(wb.workbook.sheets, again.sheets, strict=True):
             assert {p: c.raw for p, c in a.cells.items() if c.raw} == {
                 p: c.raw for p, c in b.cells.items() if c.raw
             }, a.name

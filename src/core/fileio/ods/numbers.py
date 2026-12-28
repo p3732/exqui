@@ -533,7 +533,7 @@ def to_styles(code: str, name: str) -> list[str]:
         return [_style_xml(name, sections[0], [])]
     conditions = [_parse(s).condition for s in sections]
     if any(conditions):
-        mapped = [(c, s) for c, s in zip(conditions[:-1], sections[:-1]) if c]
+        mapped = [(c, s) for c, s in zip(conditions[:-1], sections[:-1], strict=True) if c]
         main = sections[-1]
     elif len(sections) == 2:
         mapped, main = [(">=0", sections[0])], sections[1]

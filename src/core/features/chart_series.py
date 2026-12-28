@@ -92,13 +92,15 @@ def data(wb, sheet, chart: Chart, loc: NumberLocale = CANONICAL) -> ChartData:
     for index, s in enumerate(chart.series):
         values, formats = _cells(wb, sheet, s.values)
         numbers = [float(v) if is_number(v) else None for v in values]
-        number_format = next((f for v, f in zip(values, formats) if is_number(v)), GENERAL)
+        number_format = next(
+            (f for v, f in zip(values, formats, strict=True) if is_number(v)), GENERAL
+        )
         series.append(SeriesData(series_name(wb, sheet, s, index, loc), numbers, number_format))
         if s.categories is not None and not categories:
             cat_values, cat_formats = _cells(wb, sheet, s.categories)
             categories = [
                 format_value(v, f, loc) if not isinstance(v, CellError) else v.code
-                for v, f in zip(cat_values, cat_formats)
+                for v, f in zip(cat_values, cat_formats, strict=True)
             ]
             x_values = [float(v) if is_number(v) else None for v in cat_values]
     length = max((len(s.values) for s in series), default=0)

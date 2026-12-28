@@ -60,7 +60,7 @@ def delimiters(text: str, loc: NumberLocale = CANONICAL) -> tuple[list[str], boo
             continue
         reader = csv.reader(io.StringIO(sample, newline=""), delimiter=delimiter)
         try:
-            counts = [len(row) for _i, row in zip(range(200), reader) if row]
+            counts = [len(row) for _i, row in zip(range(200), reader, strict=False) if row]
         except csv.Error:
             continue
         if len(text) > len(sample) and len(counts) > 1:
@@ -98,7 +98,7 @@ def _fit(text: str, dialect: type[csv.Dialect] | csv.Dialect) -> tuple[bool, int
     sample = text[: 64 * 1024]
     reader = csv.reader(io.StringIO(sample, newline=""), dialect)
     try:
-        rows = [row for _i, row in zip(range(200), reader) if row]
+        rows = [row for _i, row in zip(range(200), reader, strict=False) if row]
     except csv.Error:
         return None
     if len(text) > len(sample) and len(rows) > 1:

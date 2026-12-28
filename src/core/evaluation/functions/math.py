@@ -95,7 +95,7 @@ def _exp(ctx, x):
     try:
         return math.exp(num(ctx, x))
     except OverflowError:
-        raise FormulaError(NUM)
+        raise FormulaError(NUM) from None
 
 
 @builtin(F.LN, 1, 1)

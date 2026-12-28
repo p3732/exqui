@@ -496,7 +496,7 @@ class Workbook:
             src_name, dst_name = src_sheet.name, dst_sheet.name
             return refshift.move_refs(tree, src_name, dst_name, src_name, src, dst_name, drow, dcol)
 
-        for (r, c), cell in moving.items():
+        for cell in moving.values():
             if cell.formula is not None:
                 tree = moving_formula(cell.formula)
                 if tree != cell.formula:

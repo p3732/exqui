@@ -7,3 +7,12 @@ extension = { in = "python" }
 # for translations
 builtins = ["_", "ngettext"]
 
+[lint]
+select = [
+  "I", # import sorting
+  "F", # undefined names, unused imports and variables
+  "B", # likely bugs
+  "PLE", # definite errors
+  "UP", # outdated syntax
+  "RUF100", # unused noqa comments
+]

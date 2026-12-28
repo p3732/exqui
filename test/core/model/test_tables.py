@@ -267,7 +267,9 @@ def test_xlsx_import_and_export(tmp_path):
     table = XlTable(displayName="Sales", ref="A1:D4", totalsRowCount=1)
     table.tableStyleInfo = TableStyleInfo(name="TableStyleLight9", showRowStripes=False)
     table._initialise_columns()
-    for column, name in zip(table.tableColumns, rows[0]):  # Excel names them by the headers
+    for column, name in zip(
+        table.tableColumns, rows[0], strict=True
+    ):  # Excel names them by the headers
         column.name = name
     table.tableColumns[3].totalsRowFunction = "sum"
     ws.add_table(table)

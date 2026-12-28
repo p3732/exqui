@@ -25,7 +25,7 @@ def import_and_exit(module: str, log):
     try:
         importlib.import_module(module)
         status = 0
-    except BaseException:  # noqa: BLE001  (SystemExit as well)
+    except BaseException:  # SystemExit as well
         traceback.print_exc()
     finally:
         sys.stderr.flush()

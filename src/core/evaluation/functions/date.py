@@ -35,7 +35,7 @@ def _date(ctx, y, m, d):
     try:
         return dates.make_date(year, integer(ctx, m), integer(ctx, d))
     except ValueError, OverflowError:
-        raise FormulaError(NUM)
+        raise FormulaError(NUM) from None
 
 
 @builtin(F.TIME, 3, 3)

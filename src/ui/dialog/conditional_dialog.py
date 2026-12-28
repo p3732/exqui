@@ -380,7 +380,7 @@ class ConditionalDialog(DocumentDialog):
         if len(stops) == 3:
             rows.append((self.mid_type_row, self.mid_value_row, MID_KINDS))
         rows.append((self.max_type_row, self.max_value_row, MAX_KINDS))
-        for (type_row, value_row, kinds), (kind, text) in zip(rows, stops):
+        for (type_row, value_row, kinds), (kind, text) in zip(rows, stops, strict=True):
             type_row.set_selected(kinds.index(kind))
             value_row.set_text(text.replace(".", self.window.locale.decimal) if text else "")
 

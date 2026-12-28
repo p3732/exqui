@@ -398,7 +398,10 @@ def from_dict(data: dict, media: dict[str, bytes] | None = None) -> Workbook:
             wb.insert_sheet(Sheet(sd["name"]), i)
             read_sheet(wb, sd, styles, media or {})
         scopes = [(None, data.get("names", {}))]
-        scopes += [(sheet, sd.get("names", {})) for sheet, sd in zip(wb.sheets, data["sheets"])]
+        scopes += [
+            (sheet, sd.get("names", {}))
+            for sheet, sd in zip(wb.sheets, data["sheets"], strict=True)
+        ]
         for scope, names in scopes:
             read_names(wb, scope, names)
         if "protection" in data:

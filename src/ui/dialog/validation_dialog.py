@@ -76,7 +76,7 @@ class ValidationDialog(Adw.Dialog):
         top, left = rule.anchor
         values = validation.shift_values(rule.values, self.active[0] - top, self.active[1] - left)
         rows = (self.value_row, self.value2_row)
-        for row, text in zip(rows, values[: validation.bound_count(rule)]):
+        for row, text in zip(rows, values[: validation.bound_count(rule)], strict=False):
             row.set_text(validation.value_text(rule.kind, text, self.loc))
         self.blank_row.set_active(rule.ignore_blank)
         self.dropdown_row.set_active(rule.dropdown)

@@ -19,7 +19,9 @@ def trend_points(
 ) -> list:
     """Trend line points through (xs, ys) over x_from..x_to; [] if unfittable
     (too few points; values ≤ 0 are skipped for exp/log/power fits)."""
-    pairs = [(float(x), float(y)) for x, y in zip(xs, ys) if x is not None and y is not None]
+    pairs = [
+        (float(x), float(y)) for x, y in zip(xs, ys, strict=True) if x is not None and y is not None
+    ]
     if kind == "moving_average":
         n = moving_average_period(order, len(xs))
         if n is None:
@@ -86,7 +88,7 @@ def _polyfit(pairs: list, order: int):
         for r in range(size):
             if r != col:
                 k = m[r][col] / m[col][col]
-                m[r] = [a - k * b for a, b in zip(m[r], m[col])]
+                m[r] = [a - k * b for a, b in zip(m[r], m[col], strict=True)]
                 v[r] -= k * v[col]
     coef = [v[i] / m[i][i] for i in range(size)]
     return lambda x: sum(c * x**i for i, c in enumerate(coef))
