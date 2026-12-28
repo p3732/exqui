@@ -104,6 +104,7 @@ STEPS = [
     files.csv_save,
     files.csv_import,
     window.about_and_shortcuts,
+    window.preferences,
     window.closed_dialogs_freed,
     window.closed_window_freed,
     window.closed_data_dialogs_freed,

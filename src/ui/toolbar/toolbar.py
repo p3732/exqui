@@ -42,7 +42,6 @@ class Toolbar(Gtk.Box):
     font: FontSection = Gtk.Template.Child()
     cells: CellsSection = Gtk.Template.Child()
     data: DataSection = Gtk.Template.Child()
-    hide_note_button = Gtk.Template.Child()
 
     def sections(self) -> list[ToolbarSection]:
         return [

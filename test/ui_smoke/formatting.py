@@ -202,7 +202,7 @@ def table_styles_and_notes(ctx):
     yield
     yield from shot(win, "34-shown-note")
     grid.select_range(Range.parse("AI10"))
-    win.activate_action("win.hide-active-note", None)
+    win.activate_action("win.show-active-note", None)
     boxes, draw = set(), grid._info_box
     grid._info_box = lambda *args: (boxes.add(args[2:4]), draw(*args))
     grid.queue_draw()
@@ -215,7 +215,7 @@ def table_styles_and_notes(ctx):
         {(x + w + 6, y)},
         "a note set to be shown stays visible when selected, also if selecting shows no notes",
     )
-    win.activate_action("win.hide-active-note", None)
+    win.activate_action("win.show-active-note", None)
     win.set_search(True)
     win.formula_bar.set_search_query("restock")
     win._update_search(select=True)

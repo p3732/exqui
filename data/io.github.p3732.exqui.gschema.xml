@@ -38,10 +38,10 @@
       <description>A collapsed section shows a single button with an overview of its settings.</description>
     </key>
     <!-- Other -->
-    <key name="hide-active-note" type="b">
-      <default>false</default>
-      <summary>Do not show notes when selecting cells</summary>
-      <description>When on, selecting a cell does not show its note. Hovering over the cell still does, and notes set to be shown stay visible.</description>
+    <key name="show-active-note" type="b">
+      <default>true</default>
+      <summary>Show notes when selecting cells</summary>
+      <description>When off, selecting a cell does not show its note. Hovering over the cell still does, and notes set to be shown stay visible.</description>
     </key>
   </schema>
 </schemalist>

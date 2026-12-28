@@ -54,6 +54,7 @@ src/resources/ui/dialog/picture_border_dialog.blp
 src/resources/ui/dialog/pivot_dialog.blp
 src/resources/ui/dialog/pivot_function_row.blp
 src/resources/ui/dialog/pivot_role_row.blp
+src/resources/ui/dialog/preferences_dialog.blp
 src/resources/ui/dialog/protect_dialog.blp
 src/resources/ui/dialog/reload_dialog.blp
 src/resources/ui/dialog/rename_dialog.blp

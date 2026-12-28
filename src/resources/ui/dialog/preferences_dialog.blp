@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The Exqui Contributors
+using Gtk 4.0;
+using Adw 1;
+
+template $ExquiPreferencesDialog: Adw.PreferencesDialog {
+  Adw.PreferencesPage {
+    Adw.PreferencesGroup {
+      Adw.SwitchRow {
+        title: _("_Show Notes When Selecting Cells");
+        use-underline: true;
+        action-name: "win.show-active-note";
+      }
+    }
+  }
+}

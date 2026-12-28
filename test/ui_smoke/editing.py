@@ -137,7 +137,6 @@ def formula_bar_locale(ctx):
         and win.selection_indicator.status_label.get_text() == "",
         "no selection statistics for a single cell",
     )
-    check(not win.toolbar.hide_note_button.get_visible(), "note toggle hidden without notes")
     check(
         any(b.get_action_name() == "win.bold" for b in find_buttons_in(win.toolbar.text_group))
         and not any(

@@ -87,6 +87,14 @@ def app_settings() -> Gio.Settings | None:
     return _settings[0]
 
 
+def _setting_action(key: str, default: bool) -> Gio.Action:
+    """State per window if the schema is outdated or missing, as in the build tree."""
+    settings = app_settings()
+    if settings is not None and settings.props.settings_schema.has_key(key):
+        return settings.create_action(key)
+    return Gio.SimpleAction.new_stateful(key, None, GLib.Variant.new_boolean(default))
+
+
 def _lines_operation(grid, insert: bool) -> tuple[Operation, ProtectedCells | None] | None:
     """GUARDED spec for inserting/deleting selected whole rows/columns, else None."""
     mode = grid.selection.mode
@@ -626,6 +634,9 @@ class ExquiWindow(
         )
         add("update-links", lambda *_: self.update_links())
         add("reload", lambda *_: self.reload())
+        action = _setting_action("show-active-note", default=True)
+        action.connect("notify::state", lambda *_: self._on_show_note_changed())
+        self.add_action(action)
         self._setup_toolbar_groups()
 
     # ------------------------------------------------------- protection
@@ -898,26 +909,9 @@ class ExquiWindow(
         self.update_protection_ui()
 
     def _setup_toolbar_groups(self):
-        """Actions collapsing toolbar sections and hiding notes: in GSettings if the installed
-        schema has the key (not from the build tree or outdated), else per window."""
-        tb = self.toolbar
-        settings = app_settings()
-        # on: selecting a cell does not show its note (hovering still does)
-        key = "hide-active-note"
-        if settings is not None and settings.props.settings_schema.has_key(key):
-            action = settings.create_action(key)
-        else:
-            action = Gio.SimpleAction.new_stateful(key, None, GLib.Variant.new_boolean(False))
-        action.connect("notify::state", lambda *_: self._on_hide_note_changed())
-        self.add_action(action)
-        # collapsed sections show one overview button
         entries = {entry.props.section: entry for entry in self.section_entries}
-        for section in tb.sections():
-            key = f"collapse-{section.props.section}-buttons"
-            if settings is not None and settings.props.settings_schema.has_key(key):
-                action = settings.create_action(key)
-            else:
-                action = Gio.SimpleAction.new_stateful(key, None, GLib.Variant.new_boolean(False))
+        for section in self.toolbar.sections():
+            action = _setting_action(f"collapse-{section.props.section}-buttons", default=False)
             action.connect(
                 "notify::state",
                 lambda a, _p, s=section: s.set_property("collapsed", a.get_state().get_boolean()),
@@ -1011,10 +1005,10 @@ class ExquiWindow(
             button.set_tooltip_text(self._BORDER_LABELS[preset])
 
     def _active_note_shown(self) -> bool:
-        action = self.lookup_action("hide-active-note")
-        return action is None or not action.get_state().get_boolean()
+        action = self.lookup_action("show-active-note")
+        return action is None or action.get_state().get_boolean()
 
-    def _on_hide_note_changed(self) -> None:
+    def _on_show_note_changed(self) -> None:
         show = self._active_note_shown()
         for grid in self._grids.values():
             grid.show_active_note = show
@@ -1559,7 +1553,6 @@ class ExquiWindow(
                 in_table=tables.table_at(sheet, r, c) is not None,
             )
             self.formula_bar.locked = protection_checks.blocks_editing(sheet, r, c)
-            self.toolbar.hide_note_button.set_visible(any(s.notes for s in self.workbook.sheets))
             self.update_protection_ui()
         finally:
             self._updating_ui = False
