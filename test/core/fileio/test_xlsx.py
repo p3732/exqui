@@ -695,6 +695,46 @@ def test_drawing_names_survive_export(tmp_path):
     assert [d.name for d in back.sheets[1].drawings] == ["Small"]
 
 
+@pytest.mark.parametrize("first", ["macro sheet", "missing"])
+def test_pictures_stay_on_their_sheet(tmp_path, first):
+    """The first of three sheets is no worksheet or its part is missing."""
+    import zipfile
+
+    from exqui.core.editing.commands import AddSheet, SetDrawings
+    from exqui.core.features import anchoring
+    from exqui.core.model.drawing import Drawing, Image
+    from exqui.core.model.sheet import Sheet
+
+    wb, sheet = make({"A1": "x"})
+    second, third = Sheet("Second"), Sheet("Third")
+    wb.execute(AddSheet(second, 1))
+    wb.execute(AddSheet(third, 2))
+    logo = Drawing(anchoring.anchored(second, 0, 0, 60, 30), Image(_png(60, 30), "png"), "Logo")
+    wb.execute(SetDrawings(second, [logo]))
+    path = tmp_path / "book.xlsx"
+    xlsx_io.save(wb.workbook, str(path))
+
+    changed = tmp_path / "changed.xlsx"
+    part, macro_part = "worksheets/sheet1.xml", "macrosheets/sheet1.xml"
+    with zipfile.ZipFile(path) as src, zipfile.ZipFile(changed, "w") as dst:
+        for name in src.namelist():
+            data = src.read(name)
+            if first == "macro sheet":  # Excel 4 macros
+                name = name.replace(part, macro_part)
+                data = data.replace(part.encode(), macro_part.encode())
+            elif name == f"xl/{part}":
+                continue
+            dst.writestr(name, data)
+
+    back, report = open_xlsx(str(changed))
+    drawings = {s.name: [d.name for d in s.drawings] for s in back.workbook.sheets}
+    expected = {sheet.name: [], "Second": ["Logo"], "Third": []}
+    if first == "missing":
+        del expected[sheet.name]
+    assert drawings == expected
+    assert "pictures that could not be read" not in report.skipped
+
+
 def test_picture_crop_rotation_link_roundtrip(tmp_path):
     from exqui.core.editing.commands import SetDrawings
     from exqui.core.features import anchoring
