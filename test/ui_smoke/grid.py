@@ -415,6 +415,14 @@ def context_menu(ctx):
         button is not None and button.get_tooltip_text() == _("Insert Rows Above"),
         "insert buttons have the label as tooltip",
     )
+    cut = next(w for w in descendants(grid.context_menu) if w.get_tooltip_text() == _("Cut"))
+    top, bottom = (b.compute_bounds(grid.context_menu)[1] for b in (cut, button))
+    gap = bottom.get_y() - top.get_y() - top.get_height()
+    check_eq(gap, 3, "small gap between the rows of icon buttons")
+    entries = [w for w in descendants(grid.context_menu) if type(w).__name__ == "GtkModelButton"]
+    tops = [w.compute_bounds(grid.context_menu)[1].get_y() for w in entries if w.get_mapped()]
+    end = bottom.get_y() + bottom.get_height()
+    check_eq(min(y for y in tops if y >= end) - end, 3, "and below them")
     rows_before = sheet.extent()[0]
     if button is not None:
         button.emit("clicked")

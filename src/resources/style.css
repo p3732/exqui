@@ -143,6 +143,12 @@ popover.menu.exqui-flat-buttons box.horizontal-buttons {
   border-spacing: 3px;
 }
 
+/* below a row of buttons: GTK sets a margin of 10px in code, 3px remain */
+popover.menu.exqui-flat-buttons box + box > box.horizontal-buttons,
+popover.menu.exqui-flat-buttons box + box > box.vertical:first-child {
+  margin-top: -7px;
+}
+
 /* GTK links these buttons; separate them again */
 popover.menu.exqui-flat-buttons box.horizontal-buttons > button.model {
   background: none;
