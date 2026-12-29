@@ -260,6 +260,9 @@ class ExquiWindow(
     ods_filter = Gtk.Template.Child()
     ods_dialog = Gtk.Template.Child()
     tab_view = Gtk.Template.Child()
+    selection_slot: Gtk.Overlay = Gtk.Template.Child()
+    selection_button: Gtk.MenuButton = Gtk.Template.Child()
+    selection_menu: Gtk.PopoverMenu = Gtk.Template.Child()
     selection_indicator = Gtk.Template.Child()
     name_box_slot: Adw.Bin = Gtk.Template.Child()
     file_changed_banner = Gtk.Template.Child()
@@ -354,6 +357,7 @@ class ExquiWindow(
 
         self._setup_actions()
         self.sheet_switcher.setup(self.tab_view, self.tab_overview)
+        self.selection_button.set_create_popup_func(weak_callback(self._on_selection_menu))
         for name in ("undo", "redo"):
             self._history_bindings.bind(
                 f"can-{name}",
@@ -1295,8 +1299,8 @@ class ExquiWindow(
 
     @Gtk.Template.Callback()
     def on_focus_widget(self, *_):
-        """The grid gets the focus when a toolbar menu, the main menu or a dialog opened from them
-        closes. GTK would focus the menu's button, where the grid's shortcuts do not work."""
+        """The grid gets the focus when a toolbar, main or selection menu or a dialog opened from
+        them closes. GTK would focus the menu's button, where the grid's shortcuts do not work."""
         focus, last = self.get_focus(), self._last_focus_ref and self._last_focus_ref()
         if focus is None:
             return
@@ -1315,7 +1319,8 @@ class ExquiWindow(
         focus = self.get_focus()
         button = focus.get_ancestor(Gtk.MenuButton) if focus is not None else None
         if button is None or not (
-            button is self.main_menu_button or button.is_ancestor(self.toolbar)
+            button in (self.main_menu_button, self.selection_button)
+            or button.is_ancestor(self.toolbar)
         ):
             return None
         return button if focus.get_ancestor(Gtk.Popover) is None else None
@@ -1524,6 +1529,7 @@ class ExquiWindow(
 
     def _update_cell_ui(self):
         grid = self.grid()
+        self.selection_button.set_visible(grid is not None)
         if grid is None:
             self._clear_cell_ui()
             self.update_protection_ui()  # e.g. workbook structure on chart sheets
@@ -1572,19 +1578,27 @@ class ExquiWindow(
         self._updating_ui = True
         try:
             self.formula_bar.clear()
-            self.selection_indicator.show_text("")
         finally:
             self._updating_ui = False
+
+    def _on_selection_menu(self, button) -> None:
+        """Before the menu opens: the grid's context menu for the current selection."""
+        grid = self.grid()
+        if grid is None or not self._finish_edit():
+            button.set_popover(None)  # stays closed while the edit is invalid
+            button.popdown()
+            return
+        self.selection_menu.set_menu_model(grid.selection_menu())
+        button.set_popover(self.selection_menu)
 
     def _update_status(self) -> None:
         """Search or filter status, else the selection statistics."""
         grid = self.grid()
         text = self._search_status or (grid.filter_status() if grid else "")
-        stats = None if text or grid is None else grid.selection_stats()
-        if stats is None:
+        if text:
             self.selection_indicator.show_text(text)
         else:
-            self.selection_indicator.show_stats(stats)
+            self.selection_indicator.show_stats(grid.selection_stats() if grid else None)
 
     # ------------------------------------------- adaptive layout & search
 
@@ -1609,7 +1623,7 @@ class ExquiWindow(
         (fits 360x294)."""
         replacing = self.lookup_action("search-replace").get_state().get_boolean()
         self.formula_bar.reference_visible = not (self._narrow and self._search_active())
-        self.selection_indicator.set_visible(not self._narrow or self._search_active())
+        self.selection_slot.set_visible(not self._narrow or self._search_active())
         self.toolbar.set_visible(not (self._narrow and replacing))
 
     @Gtk.Template.Callback()

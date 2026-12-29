@@ -496,6 +496,12 @@ def charts(ctx):
     grid._on_context_menu(FakeGesture(cx, cy), 1, cx, cy)
     check(grid.context_menu.get_menu_model() is grid.chart_menu, "a chart has its own context menu")
     grid.context_menu.popdown()
+    win.selection_button.popup()
+    check(
+        win.selection_menu.get_menu_model() is grid.chart_menu,
+        "the selection indicator opens the selected chart's menu",
+    )
+    win.selection_button.popdown()
     pdf4 = os.path.join(outdir, "chart.pdf")
     if os.path.exists(pdf4):
         os.unlink(pdf4)
@@ -589,8 +595,9 @@ def chart_sheets(ctx):
     check(
         win.formula_bar.name_box.get_text() == ""
         and win.formula_bar.formula_entry.get_text() == ""
-        and not win.formula_bar.formula_entry.get_editable(),
-        "chart sheet: no cell shown in the formula bar",
+        and not win.formula_bar.formula_entry.get_editable()
+        and not win.selection_button.get_visible(),
+        "chart sheet: no cell shown in the formula bar, no selection menu",
     )
     yield from shot(win, "31-chart-sheet")
     win.activate_action("win.edit-chart", None)

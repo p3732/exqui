@@ -666,7 +666,7 @@ def narrow_window(ctx):
     check(
         name_group.get_parent() is win.name_box_slot
         and name_group.get_mapped()
-        and not win.selection_indicator.get_visible(),
+        and not win.selection_slot.get_visible(),
         "narrow layout: name box instead of the selection indicator",
     )
     check(
@@ -747,7 +747,7 @@ def narrow_window(ctx):
         and win.save_content.get_label() != ""
         and win.sheet_switcher.get_visible_child_name() == "wide"
         and win.formula_bar.get_first_child() is name_group
-        and win.selection_indicator.get_visible()
+        and win.selection_slot.get_visible()
         and not win.name_box_slot.get_visible(),
         "wide layout restored",
     )

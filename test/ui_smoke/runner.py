@@ -51,6 +51,7 @@ STEPS = [
     editing.typing,
     formatting.number_formats,
     editing.selection_indicator,
+    editing.selection_menu,
     formulas.spill,
     formulas.external_links,
     formulas.network_links,

@@ -10,6 +10,8 @@ from .util import (
     check,
     check_eq,
     find_buttons_in,
+    frames,
+    iter_children,
     key,
     shot,
     type_text,
@@ -61,9 +63,9 @@ def selection_indicator(ctx):
         f"{win.selection_indicator.average_label.get_text()!r})",
     )
     check(
-        win.selection_indicator.get_next_sibling() is win.name_box_slot
+        win.selection_slot.get_next_sibling() is win.name_box_slot
         and win.name_box_slot.get_next_sibling() is win.sheet_switcher
-        and win.selection_indicator.get_parent().get_last_child() is win.zoom_button,
+        and win.selection_slot.get_parent().get_last_child() is win.zoom_button,
         "selection indicator before the sheet tabs, zoom in the corner",
     )
     frame = win.selection_indicator.selection_frame
@@ -74,14 +76,35 @@ def selection_indicator(ctx):
     )
     yield
     yield from shot(win, "01b-selection-indicator")
-    width = win.selection_indicator.measure(Gtk.Orientation.HORIZONTAL, -1)[1]
-    grid.select_range(Range.parse("A1:D1"))
+    button = win.selection_button
+
+    def bounds(widget):
+        rect = widget.compute_bounds(win)[1]
+        return rect.get_x(), rect.get_width(), rect.get_height()
+
+    with_sum, tabs = bounds(button), bounds(win.sheet_switcher)
     check(
-        win.selection_indicator.measure(Gtk.Orientation.HORIZONTAL, -1)[1] == width
-        and win.selection_indicator.sum_label.get_text() == ""
-        and win.selection_indicator.count_label.get_text() == "4",
-        "text only: count without sum/average, same indicator width",
+        not win.selection_indicator.sum_label.get_layout().is_ellipsized(),
+        "sum and average fit beside the sheet tabs",
     )
+    for cells, count in (("A1:D1", "4"), ("B2", "1"), ("H9", "")):  # texts, one cell
+        grid.select_range(Range.parse(cells))
+        yield from frames(2)
+        x, width, height = bounds(button)
+        frame_x, frame_width, _height = bounds(frame)
+        check(
+            win.selection_indicator.count_label.get_text() == count
+            and not win.selection_indicator.values_box.get_visible()
+            and frame_x - x == x + width - (frame_x + frame_width),
+            f"{cells}: the button only encloses the selection frame ({x}, {width}, {frame_x}, {frame_width})",
+        )
+        check(
+            (x, height) == (with_sum[0], with_sum[2])
+            and width < with_sum[1]
+            and bounds(win.sheet_switcher) == tabs,
+            f"{cells}: narrower button, sheet tabs keep their place",
+        )
+    check_eq(with_sum[2], bounds(win.zoom_button)[2], "same height as the zoom button")
     grid.selection.set(5, 0)
     date_text = ctx.date_text()
     type_text(grid, date_text)
@@ -96,14 +119,61 @@ def selection_indicator(ctx):
         and win.selection_indicator.average_label.get_text() == "∅ " + date_text,
         f"dates: average alone, vertically centered ({win.selection_indicator.average_label.get_text()!r})",
     )
-    grid.select_range(Range.parse("A1:D1"))
-    check(
-        win.selection_indicator.sum_label.get_visible(), "count only: sum line kept for the width"
-    )
     undo(win, 2)
     check(
         sheet.cell(49, 25) is None and sheet.cell(50, 25) is None, "dates for the indicator undone"
     )
+
+
+def selection_menu(ctx):
+    """The selection indicator opens the grid's context menu."""
+    win, grid, sheet = ctx.win, ctx.grid, ctx.sheet
+    button, menu = win.selection_button, win.selection_menu
+
+    def entry(label):
+        return next(
+            (
+                w
+                for w in iter_children(menu)
+                if w.get_css_name() == "modelbutton" and w.props.text == label.replace("_", "")
+            ),
+            None,
+        )
+
+    button.popup()
+    yield from frames(3)
+    check(
+        menu.get_visible() and entry(_("_Delete Rows")) and not entry(_("_Merge Cells")),
+        "one cell selected: the grid's context menu without merging",
+    )
+    button.popdown()
+    yield from frames(3)
+    check(win.get_focus() is grid, "closing the selection menu returns the focus to the grid")
+    grid.select_range(Range.parse("F2:G3"))
+    button.popup()
+    yield from frames(3)
+    yield from shot(win, "01c-selection-menu")
+    entry(_("_Merge Cells")).emit("clicked")
+    yield from frames(3)
+    check(
+        sheet.merges == [Range.parse("F2:G3")] and win.get_focus() is grid,
+        f"menu entries follow the selection and act on it ({sheet.merges})",
+    )
+    undo(win)
+    grid.selection.set(6, 6)
+    for text, committed in (("=1+", False), ("=1+1", True)):
+        if not grid.editing:
+            key(grid, Gdk.KEY_equal)
+        grid.editor.set_text(text)
+        button.popup()
+        yield from frames(3)
+        check(
+            (menu.get_visible(), button.get_active(), not grid.editing) == (committed,) * 3,
+            f"the menu finishes the edit, stays closed if that fails ({text})",
+        )
+    check_eq(sheet.raw(6, 6), "=1+1", "the edit is kept")
+    button.popdown()
+    yield
 
 
 def formula_bar_locale(ctx):
