@@ -106,6 +106,26 @@ def pictures(ctx):
         (x, y),
         "undo takes back all nudges at once",
     )
+    # moving past 256 and back does not restore the fraction exactly
+    grid.place_drawing(0, (255.1, y + 0.7, nw, nh), "Move Picture")
+    mark = undo_mark(win)
+    placed = list(sheet.drawings)
+    for keyval in (Gdk.KEY_Right, Gdk.KEY_Down, Gdk.KEY_Left, Gdk.KEY_Up):
+        key(grid, keyval)
+    check(
+        sheet.drawings == placed and undo_mark(win) == mark,
+        "a picture nudged back to its place leaves nothing to undo",
+    )
+    grid.place_drawing(0, (5.0, y, nw, nh), "Move Picture")
+    mark = undo_mark(win)
+    key(grid, Gdk.KEY_Left, Gdk.ModifierType.CONTROL_MASK)
+    check(
+        anchoring.rect(sheet, sheet.drawings[0].anchor)[0] == 0 and undo_mark(win) == mark + 1,
+        "nudging a picture to the sheet's edge is an undo step",
+    )
+    key(grid, Gdk.KEY_Left)
+    check_eq(undo_mark(win), mark + 1, "a picture already at the edge does not move: no undo step")
+    undo(win, 3)
     key(grid, Gdk.KEY_Right)
     grid.set_drawing_alt_text("Blue box")
     check_eq(sheet.drawings[0].alt_text, "Blue box", "alt text set")
