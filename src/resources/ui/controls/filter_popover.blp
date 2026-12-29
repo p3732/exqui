@@ -35,16 +35,31 @@ template $ExquiFilterPopover: Popover {
           margin-end: 12;
 
           Box {
-            homogeneous: true;
-            spacing: 6;
-
             Button {
+              hexpand: true;
               focus-on-click: false;
               clicked => $on_sort_ascending();
 
-              child: Adw.ButtonContent {
-                icon-name: "view-sort-descending-symbolic";
+              accessibility {
                 label: _("Sort A–Z");
+              }
+
+              child: Box {
+                orientation: vertical;
+                spacing: 3;
+
+                Image {
+                  icon-name: "view-sort-descending-symbolic";
+                  accessible-role: presentation;
+                }
+
+                Label {
+                  label: _("A–Z");
+
+                  styles [
+                    "caption",
+                  ]
+                }
               };
 
               styles [
@@ -53,12 +68,62 @@ template $ExquiFilterPopover: Popover {
             }
 
             Button {
+              hexpand: true;
               focus-on-click: false;
               clicked => $on_sort_descending();
 
-              child: Adw.ButtonContent {
-                icon-name: "view-sort-ascending-symbolic";
+              accessibility {
                 label: _("Sort Z–A");
+              }
+
+              child: Box {
+                orientation: vertical;
+                spacing: 3;
+
+                Image {
+                  icon-name: "view-sort-ascending-symbolic";
+                  accessible-role: presentation;
+                }
+
+                Label {
+                  label: _("Z–A");
+
+                  styles [
+                    "caption",
+                  ]
+                }
+              };
+
+              styles [
+                "flat",
+              ]
+            }
+
+            Button {
+              hexpand: true;
+              focus-on-click: false;
+              clicked => $on_custom_sort();
+
+              accessibility {
+                label: _("Custom Sort");
+              }
+
+              child: Box {
+                orientation: vertical;
+                spacing: 3;
+
+                Image {
+                  icon-name: "exqui-sort-symbolic";
+                  accessible-role: presentation;
+                }
+
+                Label {
+                  label: _("Custom");
+
+                  styles [
+                    "caption",
+                  ]
+                }
               };
 
               styles [

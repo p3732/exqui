@@ -4,6 +4,8 @@
 """Filter popover: sort by the column, or filter it by a condition or a value checklist.
 Changes show at once and become one undo step when the popover closes."""
 
+from dataclasses import replace
+
 from gi.repository import Adw, Gio, GLib, GObject, Gtk
 
 from ...core.base.address import Range
@@ -11,6 +13,7 @@ from ...core.base.values import is_number
 from ...core.editing import sheet_ops
 from ...core.features import filters
 from ...core.model.filter_state import Criterion
+from ...core.model.operations import Operation
 from ...core.text.formatting import GENERAL, canonical_number, parse_input
 
 
@@ -265,6 +268,15 @@ class FilterPopover(Gtk.Popover):
         self.popdown()
         self._select_header_unless_in(self.grid.filter_area_at_header(*self.header).range)
         self.grid.sort_by_column(self.header[1], descending)
+
+    @Gtk.Template.Callback()
+    def on_custom_sort(self, *_args):
+        self.popdown()
+        area, column = self.grid.filter_area_at_header(*self.header), self.header[1]
+        if self.grid.allowed(Operation.SORT, area.data, retry=self.on_custom_sort):
+            # the dialog starts with the active cell's column
+            self._select_header_unless_in(replace(area.range, left=column, right=column))
+            self.grid.activate_action("win.sort-dialog")
 
     @Gtk.Template.Callback()
     def on_sort_ascending(self, *_args):
