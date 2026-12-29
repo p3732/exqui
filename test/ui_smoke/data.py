@@ -684,6 +684,21 @@ def sort_and_filter(ctx):
     )
     yield from frames(2)
     yield from shot(win, "22b-filtered")
+    # the active cell in the base table
+    mark = undo_mark(win)
+    grid.select_range(Range.parse("A2"))
+    base = [sheet.value(r, 0) for r in range(5)]
+    grid._open_filter(1, 17)
+    pop.on_sort_descending()
+    yield
+    check(
+        sheet.autofilter.sort == (0, True)
+        and sheet.value(2, 17) == "dora"
+        and [sheet.value(r, 0) for r in range(5)] == base
+        and len(history._undo) == mark + 1,
+        "sorting from the popover sorts its data, not the data around the active cell",
+    )
+    undo_to(win, mark)
     # Sort dialog: by name, A–Z
     from exqui.ui.dialog.sort_dialog import SortDialog
 
