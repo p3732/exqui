@@ -538,7 +538,7 @@ def tables(ctx):
 
 def sort_and_filter(ctx):
     """Filter buttons and popover, the Sort dialog."""
-    win = ctx.win
+    win, history = ctx.win, ctx.doc.history
     grid, sheet = ctx.current()
     history_before = undo_mark(win)
     data = [("Name", "Score"), ("dora", "31"), ("Ben", "12"), ("anna", "25"), ("Carl", "18")]
@@ -566,9 +566,17 @@ def sort_and_filter(ctx):
         pop.get_visible() and [v.text for v in pop.values()] == ["12", "18", "25", "31"],
         f"filter popover lists the values ({[v.text for v in pop.values()]})",
     )
-    yield from shot(win, "22-filter-popover")
+    yield from shot(pop, "22-filter-popover")
+    mark = undo_mark(win)
     pop.values_list.get_row_at_index(0).get_child().set_active(False)  # hide 12
     check(not pop.all_check.get_active(), "select all follows the checklist")
+    check(
+        sheet.rows.filtered == {3}
+        and pop.get_visible()
+        and len(history._undo) == mark
+        and not win.document.preview._timer.added,
+        "unchecking a value hides its rows at once, no undo step while the popover is open",
+    )
     pop.search_entry.set_text("1")  # 12, 18, 31
     check_eq(pop.found_values.get_n_items(), 3, "the search narrows the checklist")
     pop.all_check.set_active(True)
@@ -576,9 +584,11 @@ def sort_and_filter(ctx):
         [v.shown for v in pop.values()] == [True, True, True, True] and pop.all_check.get_active(),
         "select all checks the values found",
     )
+    check(not sheet.rows.filtered, "all values checked: all rows shown")
     pop.search_entry.set_text("")
     pop.values_list.get_row_at_index(0).get_child().set_active(False)  # hide 12 again
-    pop.on_apply()
+    pop.popdown()
+    check_eq(len(history._undo), mark + 1, "closing the popover: one undo step for all changes")
     yield
     check(
         sheet.rows.filtered == {3}
@@ -594,10 +604,37 @@ def sort_and_filter(ctx):
     grid._on_pressed(FakeGesture(bx + bw / 2, by + bh / 2), 1, bx + bw / 2, by + bh / 2)
     yield
     pop.condition_dropdown.set_selected(3)  # greater than
+    check(not sheet.rows.filtered, "a condition without a value shows all rows")
+    pop.operand_entry.set_text("2")
+    first = set(sheet.rows.filtered)
     pop.operand_entry.set_text("20")
-    pop.on_apply()
+    check_eq((first, sheet.rows.filtered), (set(), {3, 5}), "filtered by a condition as typed")
+    pop.condition_dropdown.set_selected(0)
+    values_checked = all(v.shown for v in pop.values()), set(sheet.rows.filtered)
+    pop.condition_dropdown.set_selected(3)
+    check_eq(
+        (values_checked, sheet.rows.filtered),
+        ((False, {3}), {3, 5}),
+        "switching between values and condition applies either",
+    )
+    pop.operand_entry.emit("activate")
+    check(
+        not pop.get_visible() and len(history._undo) == mark + 2,
+        "Enter in a condition closes the popover",
+    )
+    undo(win)
+    check_eq(sheet.rows.filtered, {3}, "undo takes back the condition")
+    win.activate_action("win.redo", None)
     yield
-    check_eq(sheet.rows.filtered, {3, 5}, "filtered by a condition")
+    for column in (17, 18):  # without a filter, then with one
+        grid._open_filter(1, column)
+        yield
+        check(
+            pop.get_visible() and sheet.rows.filtered == {3, 5} and not win.document.preview._step,
+            "opening the popover changes nothing",
+        )
+        pop.popdown()
+    check_eq(len(history._undo), mark + 2, "closing it without changes adds no undo step")
     grid._on_pressed(FakeGesture(bx + bw / 2, by + bh / 2), 1, bx + bw / 2, by + bh / 2)
     yield
     pop.on_sort_descending()

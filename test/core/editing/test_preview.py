@@ -10,7 +10,7 @@ from dataclasses import replace
 
 import pytest
 from exqui.core.base.address import Axis, Range
-from exqui.core.editing import book_ops, sheet_ops
+from exqui.core.editing import book_ops, sheet_ops, table_ops
 from exqui.core.editing.commands import (
     AddSheet,
     InsertLines,
@@ -21,8 +21,9 @@ from exqui.core.editing.commands import (
     SetPivots,
     SpliceItems,
 )
-from exqui.core.features import pivots
+from exqui.core.features import filters, pivots
 from exqui.core.model.drawing import Anchor, Drawing, Marker
+from exqui.core.model.filter_state import Criterion
 from exqui.core.model.pivot_table import PivotTable
 from exqui.core.model.sheet import DEFAULT_STYLE, Sheet
 from gi.repository import GLib
@@ -257,6 +258,31 @@ def test_other_changed_pictures_are_a_conflict(styled, dropped):
     doc.apply_remote(SetDrawings(sheet, [first, replace(second, name="renamed")]))
     assert [d.name for d in sheet.drawings] == ["3", "renamed"]
     assert sheet.drawings[0] == first and len(dropped) == 1
+
+
+@pytest.mark.parametrize("table", [True, False])
+def test_filters_and_changes_by_others(table):
+    doc, sheet = make({"A1": "City", "A2": "Bonn", "A3": "Kiel", "A4": "Bonn", "B2": "=A2"})
+    if table:
+        doc.execute(table_ops.create_table(doc.workbook, sheet, Range.parse("A1:A4"))[0])
+    else:
+        doc.execute(sheet_ops.toggle_filter(sheet, Range.parse("A1:A4"), (0, 0))[0])
+    doc.history.clear()
+    dropped = []
+    doc.connect("preview-dropped", dropped.append)
+
+    def show(*cities):
+        area = filters.area_at(sheet, 0, 0)
+        return sheet_ops.set_criterion(sheet, area, 0, Criterion(0, "values", cities))
+
+    doc.preview.show(lambda: show("Kiel"), "filter")
+    doc.preview.show(lambda: show("Bonn"), "filter")
+    assert sheet.rows.filtered == {2} and steps(doc) == []
+    doc.apply_remote(SetCells(sheet, {(3, 0): ("Kiel", DEFAULT_STYLE)}))
+    assert sheet.rows.filtered == {2, 3} and dropped == []  # filtered by the received value
+    doc.apply_remote(show("Kiel"))
+    assert sheet.rows.filtered == {1} and len(dropped) == 1
+    assert steps(doc) == [] and not doc.history.modified
 
 
 def test_undo_and_redo_confirm(styled, applied):

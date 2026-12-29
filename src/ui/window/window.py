@@ -1508,6 +1508,9 @@ class ExquiWindow(
         self._on_workbook_changed(cs)
 
     def _on_preview_dropped(self, _document) -> None:
+        grid = self.grid()
+        if grid is not None:
+            grid.filter_popover.popdown()  # it still shows the dropped filter
         self.toast(_("Change dropped because of another user's edit"))
 
     def _on_history_changed(self, _history) -> None:

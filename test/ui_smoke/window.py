@@ -490,7 +490,8 @@ def toasts_replace(ctx):
 
 def preview_dropped(ctx):
     """Another user edits a cell while its font size is being changed."""
-    from exqui.core.editing.commands import SetCells
+    from exqui.core.base.address import Axis
+    from exqui.core.editing.commands import InsertLines, SetCells
     from exqui.core.model.sheet import DEFAULT_STYLE
 
     win, doc, sheet = ctx.win, ctx.doc, ctx.sheet
@@ -515,6 +516,18 @@ def preview_dropped(ctx):
     )
     yield from frames(3)
     yield from shot(win, "31-preview-dropped")
+    grid, pop = ctx.grid, ctx.grid.filter_popover
+    win.activate_action("win.filter", None)
+    yield
+    grid._open_filter(0, 0)
+    yield
+    pop.values_list.get_row_at_index(0).get_child().set_active(False)
+    filtered = set(sheet.rows.filtered)
+    doc.apply_remote(InsertLines(sheet, Axis.ROW, 0, 1))
+    check(
+        filtered and not sheet.rows.filtered and not pop.get_visible(),
+        "a dropped filter closes its popover",
+    )
 
 
 def zoom(ctx):
