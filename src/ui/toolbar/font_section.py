@@ -70,6 +70,11 @@ class FontSection(MenuSection):
         self.emit("font-size-changed")
 
     @Gtk.Template.Callback()
+    def on_font_size_key(self, spin, _scroll):
+        # the window moves the focus to the grid, where the next Up or Down selects a cell
+        spin.grab_focus()
+
+    @Gtk.Template.Callback()
     def on_bg_color(self, *_args):
         self.emit("color-changed", "bg")
 
