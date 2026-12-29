@@ -6,6 +6,7 @@ Changes show at once and become one undo step when the popover closes."""
 
 from gi.repository import Adw, Gio, GLib, GObject, Gtk
 
+from ...core.base.address import Range
 from ...core.base.values import is_number
 from ...core.editing import sheet_ops
 from ...core.features import filters
@@ -254,8 +255,15 @@ class FilterPopover(Gtk.Popover):
     def on_closed(self, *_args):
         self.grid.doc.preview.confirm()
 
+    def _select_header_unless_in(self, cells: Range) -> None:
+        """Sorting works on the data around the active cell."""
+        selection = self.grid.selection
+        if selection.is_multiple or not cells.contains(*selection.active):
+            self.grid.select_range(Range.cell(*self.header))
+
     def _sort(self, descending: bool) -> None:
         self.popdown()
+        self._select_header_unless_in(self.grid.filter_area_at_header(*self.header).range)
         self.grid.sort_by_column(self.header[1], descending)
 
     @Gtk.Template.Callback()
