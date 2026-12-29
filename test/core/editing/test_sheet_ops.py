@@ -168,7 +168,8 @@ def test_selection_stats():
     wb, sheet = make({"A1": "1", "A2": "2.5", "A3": "x", "B1": "7", "C1": "46023", "C2": "46025"})
     date = replace(DEFAULT_STYLE, number_format="yyyy-mm-dd")
     wb.execute(SetCells(sheet, {(0, 2): ("46023", date), (1, 2): ("46025", date)}))
-    assert navigation.selection_stats(sheet, R("A1")) is None
+    assert navigation.selection_stats(sheet, R("A1")) == Stats("1", None, None)
+    assert navigation.selection_stats(sheet, R("D1")) is None
     assert navigation.selection_stats(sheet, R("D1:D9")) is None
     assert navigation.selection_stats(sheet, R("A1:A4"), DE) == Stats("3", "3,5", "1,75")
     assert navigation.selection_stats(sheet, R("A3:B3")) == Stats("1", None, None)  # one value

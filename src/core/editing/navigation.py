@@ -88,10 +88,8 @@ def selection_stats(
     sheet: Sheet, rng: Range | Sequence[Range], loc: NumberLocale = CANONICAL
 ) -> SelectionStats | None:
     """Count, sum and average texts over one or more ranges, each cell once;
-    hidden/filtered cells skipped. None: single cell or empty."""
+    hidden/filtered cells skipped. None: all empty."""
     ranges = [rng] if isinstance(rng, Range) else list(rng)
-    if len(ranges) == 1 and ranges[0].is_cell:
-        return None
     nums, count, date_format, plain = [], 0, None, False
     rows, cols = sheet.rows, sheet.cols
     seen = set()
