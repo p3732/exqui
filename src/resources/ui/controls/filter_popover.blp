@@ -128,9 +128,21 @@ template $ExquiFilterPopover: Popover {
         hscrollbar-policy: never;
         propagate-natural-height: true;
         max-content-height: 240;
-        // one $ExquiFilterValueCheck per entry of found_values (bound in Python)
-        ListBox values_list {
-          selection-mode: none;
+
+        ListView values_list {
+          model: NoSelection {
+            model: found_values;
+          };
+
+          factory: BuilderListItemFactory {
+            template ListItem {
+              activatable: false;
+
+              child: $ExquiFilterValueCheck {
+                item: bind template.item;
+              };
+            }
+          };
         }
 
         styles [

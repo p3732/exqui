@@ -62,10 +62,6 @@ class FilterValueCheck(Gtk.CheckButton):
         return label.get_layout().is_ellipsized()
 
 
-def _value_check(item: FilterValue) -> FilterValueCheck:
-    return FilterValueCheck(item=item)
-
-
 @Gtk.Template(resource_path="/io/github/p3732/exqui/ui/filter_popover.ui")
 class FilterPopover(Gtk.Popover):
     __gtype_name__ = "ExquiFilterPopover"
@@ -78,7 +74,7 @@ class FilterPopover(Gtk.Popover):
     search_entry: Gtk.SearchEntry = Gtk.Template.Child()
     all_check: Gtk.CheckButton = Gtk.Template.Child()
     values_window: Gtk.ScrolledWindow = Gtk.Template.Child()
-    values_list: Gtk.ListBox = Gtk.Template.Child()
+    values_list: Gtk.ListView = Gtk.Template.Child()
     value_entries: Gio.ListStore = Gtk.Template.Child()
     found_values: Gtk.FilterListModel = Gtk.Template.Child()
     shown_values: Gtk.FilterListModel = Gtk.Template.Child()
@@ -89,7 +85,6 @@ class FilterPopover(Gtk.Popover):
         self.header = (0, 0)  # cell of the filter button
         self.column = 0
         self._opening = False
-        self.values_list.bind_model(self.found_values, _value_check)
 
     # ---------------------------------------------------------- opening
 

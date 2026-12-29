@@ -93,6 +93,11 @@ def shot(widget, name, max_frames: int = 30):
     print("     screenshot", path)
 
 
+def first_value_check(filter_popover):
+    """Check button of the first value in the list of a filter popover."""
+    return filter_popover.values_list.get_first_child().get_first_child()
+
+
 class FakeGesture:
     def __init__(self, x=0, y=0, state=0):
         self.x, self.y, self.state = x, y, state
