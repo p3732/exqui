@@ -13,6 +13,7 @@ from gi.repository import Gdk, GLib, GObject, Graphene
 
 from ...core.base.address import Range
 from ...core.editing.commands import SetDrawings
+from ...core.editing.preview import PREVIEW_TIMEOUT
 from ...core.features import anchoring, chart_series
 from ...core.model.drawing import Anchor, Drawing, Image
 from ...core.model.operations import Operation
@@ -375,18 +376,26 @@ class GridDrawingsMixin:
             self.cropping = self.drawing
             self.queue_draw()
 
-    def place_drawing(self, index: int, rect, label: str) -> None:
-        """Re-anchor a picture at a px rectangle, keeping its anchor kind."""
+    def place_drawing(self, index: int, rect, label: str, preview: bool = False) -> None:
+        """Re-anchor a picture at a px rectangle, keeping its anchor kind. `preview`: one undo
+        step for this and the next calls for the picture."""
         if not self.allowed(Operation.DRAWING):
             return
-        d = self.sheet.drawings[index]
-        x, y, w, h = rect
-        new = anchoring.anchored(self.sheet, x, y, w, h, d.anchor.behavior)
-        if d.anchor.end is None:  # one-cell anchor: a size, no end cell
-            new = Anchor(new.start, None, (w, h), d.anchor.behavior)
-        changed = list(self.sheet.drawings)
-        changed[index] = replace(d, anchor=new)
-        self.doc.execute(SetDrawings(self.sheet, changed, label))
+
+        def build() -> SetDrawings:
+            d = self.sheet.drawings[index]
+            x, y, w, h = rect
+            new = anchoring.anchored(self.sheet, x, y, w, h, d.anchor.behavior)
+            if d.anchor.end is None:  # one-cell anchor: a size, no end cell
+                new = Anchor(new.start, None, (w, h), d.anchor.behavior)
+            changed = list(self.sheet.drawings)
+            changed[index] = replace(d, anchor=new)
+            return SetDrawings(self.sheet, changed, label)
+
+        if preview:
+            self.doc.preview.show(build, (self.sheet, "drawing", index), PREVIEW_TIMEOUT)
+        else:
+            self.doc.execute(build())
 
     def drawing_key(self, keyval: int, state) -> bool:
         """Keys while a picture is selected: arrows nudge (Ctrl: 10 px), Delete removes,
@@ -407,6 +416,7 @@ class GridDrawingsMixin:
                 self.drawing,
                 (max(0.0, x + ddx), max(0.0, y + ddy), w, h),
                 _("Move Picture"),
+                preview=True,
             )
             return True
         if keyval in (Gdk.KEY_Delete, Gdk.KEY_KP_Delete, Gdk.KEY_BackSpace):

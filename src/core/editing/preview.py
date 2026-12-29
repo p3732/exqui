@@ -16,6 +16,8 @@ if TYPE_CHECKING:
     from .commands import Command
     from .document import Document
 
+PREVIEW_TIMEOUT = 1000  # ms after the last of several steps
+
 
 @dataclass(frozen=True, slots=True)
 class _Step:

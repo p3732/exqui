@@ -18,6 +18,7 @@ from .util import (
     key,
     shot,
     undo,
+    undo_mark,
 )
 
 
@@ -89,12 +90,23 @@ def pictures(ctx):
     check(
         (nw, nh) == (w + 40, h * (w + 40) / w), f"resizing with Shift keeps the ratio ({nw}x{nh})"
     )
-    key(grid, Gdk.KEY_Right)
-    check_eq(
-        anchoring.rect(sheet, sheet.drawings[0].anchor)[0],
-        x + 1,
-        "arrow keys nudge the picture",
+    mark = undo_mark(win)
+    for keyval in (Gdk.KEY_Right, Gdk.KEY_Down, Gdk.KEY_Down):
+        key(grid, keyval)
+    moved = anchoring.rect(sheet, sheet.drawings[0].anchor)
+    check(
+        moved == (x + 1, y + 2, nw, nh)
+        and len(ctx.doc.history._undo) == mark
+        and ctx.doc.preview._timer.added,
+        f"arrow keys nudge the picture, no undo step until they pause ({moved})",
     )
+    undo(win)
+    check_eq(
+        anchoring.rect(sheet, sheet.drawings[0].anchor)[:2],
+        (x, y),
+        "undo takes back all nudges at once",
+    )
+    key(grid, Gdk.KEY_Right)
     grid.set_drawing_alt_text("Blue box")
     check_eq(sheet.drawings[0].alt_text, "Blue box", "alt text set")
     grid._on_context_menu(FakeGesture(cx + 30, cy + 10), 1, cx + 30, cy + 10)
@@ -115,6 +127,12 @@ def pictures(ctx):
         and sheet.drawings[1].alt_text == "Blue box",
         "copy + paste duplicates the picture at the active cell",
     )
+    mark = undo_mark(win)
+    for index in (0, 1):
+        grid.select_drawing(index)
+        key(grid, Gdk.KEY_Down)
+    check_eq(undo_mark(win), mark + 2, "nudging another picture is another undo step")
+    undo(win, 2)
     # cut removes the copy, the clipboard state holds it, paste brings it back
     from exqui.ui.grid.view import GridView
 

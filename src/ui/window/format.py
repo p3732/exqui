@@ -9,12 +9,11 @@ from typing import Protocol
 from gi.repository import Gtk, Pango
 
 from ...core.editing import sheet_ops
+from ...core.editing.preview import PREVIEW_TIMEOUT
 from ...core.text.formatting import cell_type_format
 from ..dialog.custom_format_dialog import CustomFormatDialog
 from ..grid.view import GridView
 from ..util import color_conversion
-
-PREVIEW_TIMEOUT = 1000  # ms until a changed font size becomes an undo step
 
 
 class FormatHost(Protocol):
