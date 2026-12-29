@@ -1325,6 +1325,7 @@ class ExquiWindow(
     def _on_section_menu(self, button, _pspec):
         """Menus with only disabled entries never have the focus, see on_focus_widget."""
         if not button.get_active():
+            self.document.preview.confirm()
             GLib.idle_add(weak_callback(self._on_section_menu_closed), button.weak_ref())
 
     def _on_section_menu_closed(self, button_ref) -> bool:

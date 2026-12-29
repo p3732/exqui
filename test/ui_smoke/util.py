@@ -54,11 +54,13 @@ def undo(win, n=1):
 
 def undo_mark(win):
     """Undo history position, for undo_to()."""
+    win.document.preview.confirm()
     return len(win.document.history._undo)
 
 
 def undo_to(win, mark):
     """Undo everything since undo_mark()."""
+    win.document.preview.confirm()
     while len(win.document.history._undo) > mark:
         win.activate_action("win.undo", None)
 

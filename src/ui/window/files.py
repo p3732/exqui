@@ -206,7 +206,10 @@ class FilesMixin:
 
     def _finish_edit(self) -> bool:
         grid = self.grid()
-        return grid is None or grid.commit_edit()
+        if grid is not None and not grid.commit_edit():
+            return False
+        self.document.preview.confirm()
+        return True
 
     @staticmethod
     def _filters(*filters: Gtk.FileFilter) -> Gio.ListStore:

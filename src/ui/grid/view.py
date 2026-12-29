@@ -9,6 +9,7 @@ GObject only picks up do_* vfuncs and template callbacks defined on the class it
 those stay here and delegate.
 """
 
+from collections.abc import Callable
 from typing import ClassVar
 
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Graphene, Gsk, Gtk, Pango
@@ -853,24 +854,24 @@ class GridView(
     # ------------------------------------------------------ operations
 
     def _run_operation(
-        self, operation: Operation | None, rng: Range | list[Range] | None, build
+        self, operation: Operation | None, rng: Range | list[Range] | None, build, preview=None
     ) -> Command | None:
         """Commit a running edit, check protection of `operation` on rng (one range or several;
-        None: skip), build the command (OperationError -> message) and execute it. Returns it,
-        or None if nothing done.
+        None: skip), build the command (OperationError -> message) and execute it, or let
+        preview(build) do both. Returns it, or None if nothing done.
         """
         if self.editing and not self.commit_edit():
             return None
         if operation is not None and not self.allowed(
-            operation, rng, retry=lambda: self._run_operation(operation, rng, build)
+            operation, rng, retry=lambda: self._run_operation(operation, rng, build, preview)
         ):
             return None
         try:
-            command = build()
+            command = build() if preview is None else preview(build)
         except sheet_ops.OperationError as e:
             self.emit("message", str(e))
             return None
-        if command is not None:
+        if command is not None and preview is None:
             self.doc.execute(command)
         return command
 
@@ -952,6 +953,21 @@ class GridView(
             Operation.FORMAT,
             self.protected_range(ProtectedCells.SELECTION),
             lambda: sheet_ops.restyle(self.sheet, self.selection.ranges, label, **changes),
+        )
+
+    def preview_style(
+        self, label: str, direction: int, timeout: Callable[[], int | None], **changes
+    ) -> None:
+        """Like `apply_style`, but changing the same attributes of the same cells further in the
+        same `direction` (up or down) replaces this change. `timeout`: see `Preview.show`, called
+        once protection allows it."""
+        ranges = self.selection.ranges
+        key = (self.sheet, ranges, list(changes), direction)
+        self._run_operation(
+            Operation.FORMAT,
+            self.protected_range(ProtectedCells.SELECTION),
+            lambda: sheet_ops.restyle(self.sheet, ranges, label, **changes),
+            lambda build: self.doc.preview.show(build, key, timeout()),
         )
 
     def apply_borders(self, preset: str, spec: str | None) -> None:

@@ -14,6 +14,8 @@ from ..dialog.custom_format_dialog import CustomFormatDialog
 from ..grid.view import GridView
 from ..util import color_conversion
 
+PREVIEW_TIMEOUT = 1000  # ms until a changed font size becomes an undo step
+
 
 class FormatHost(Protocol):
     """Host attributes FormatMixin uses beyond Adw.ApplicationWindow."""
@@ -69,8 +71,18 @@ class FormatMixin:
             return
         size = spin.get_value()
         default = self._base_font(grid).get_size() / Pango.SCALE
-        grid.apply_style("Font Size", font_size=None if abs(size - default) < 0.01 else size)
+        current = grid.sheet.style(*grid.selection.active).font_size or default
+        grid.preview_style(
+            "Font Size",
+            (size > current) - (size < current),
+            self._font_size_timeout,
+            font_size=None if abs(size - default) < 0.01 else size,
+        )
         grid.grab_focus()
+
+    def _font_size_timeout(self) -> int | None:
+        # closing the menu confirms, see _on_section_menu
+        return None if self.toolbar.font_group.popover.get_visible() else PREVIEW_TIMEOUT
 
     def _on_color(self, button, _pspec, attr):
         grid = self.grid()
