@@ -132,10 +132,10 @@ def formula_bar_locale(ctx):
         "formula bar shows localized formula",
     )
     check(
-        grid.selection_stats() is None
-        and win.selection_indicator.get_visible_child_name() == "text"
-        and win.selection_indicator.status_label.get_text() == "",
-        "no selection statistics for a single cell",
+        win.selection_indicator.get_visible_child_name() == "selection"
+        and win.selection_indicator.count_label.get_text() == "1"
+        and win.selection_indicator.sum_label.get_text() == "",
+        "a single cell with a value: only the count",
     )
     check(
         any(b.get_action_name() == "win.bold" for b in find_buttons_in(win.toolbar.text_group))
