@@ -48,6 +48,11 @@ class Changes:
     rebuild: bool = False
 
 
+def _without_filters(tables) -> list:
+    """Tables as formulas see them."""
+    return [replace(table, criteria=(), sort=None) for table in tables]
+
+
 class Workbook:
     _PARSE = object()  # marker: let load_cell parse the raw text
 
@@ -422,17 +427,14 @@ class Workbook:
 
     # ----------------------------- sheet attributes and protection
 
-    # changing these needs a rebuild (structured references may move)
-    _REBUILD_ATTRS = frozenset({"tables"})
-
     def set_sheet_attr(self, sheet: Sheet, attr: str, value):
         """Replace a sheet attribute; returns the old value."""
         old = getattr(sheet, attr)
         setattr(sheet, attr, value)
         if attr == "merges":  # merges block spill areas
             self.changes.pending |= {(sheet, *a) for a in [*sheet.spills, *sheet.blocked_spills]}
-        if attr in self._REBUILD_ATTRS:
-            self.changes.rebuild = True
+        if attr == "tables" and _without_filters(old) != _without_filters(value):
+            self.changes.rebuild = True  # structured references may move
         else:
             self.changes.layout = True
         return old
