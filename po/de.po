@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: exqui\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 02:40+0100\n"
+"POT-Creation-Date: 2026-12-29 13:56+0100\n"
 "PO-Revision-Date: 2026-12-01 03:30+0100\n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -195,6 +195,14 @@ msgstr "Für ganze Spalten können keine Zeilen eingefügt werden"
 #: src/core/editing/sheet_ops.py
 msgid "Cannot insert columns for whole rows"
 msgstr "Für ganze Zeilen können keine Spalten eingefügt werden"
+
+#: src/core/editing/sheet_ops.py
+msgid "Cannot delete all rows"
+msgstr "Es können nicht alle Zeilen gelöscht werden"
+
+#: src/core/editing/sheet_ops.py
+msgid "Cannot delete all columns"
+msgstr "Es können nicht alle Spalten gelöscht werden"
 
 #: src/core/editing/sheet_ops.py
 msgid "Not enough room to paste here"
@@ -2560,54 +2568,6 @@ msgid "Insert Columns Right"
 msgstr "Spalten rechts einfügen"
 
 #: src/resources/ui/grid_view.blp
-msgid "_Delete Rows"
-msgstr "Zeilen _löschen"
-
-#: src/resources/ui/grid_view.blp
-msgid "D_elete Columns"
-msgstr "_Spalten löschen"
-
-#: src/resources/ui/grid_view.blp src/ui/grid/view.py
-msgid "_Merge Cells"
-msgstr "Zellen _verbinden"
-
-#: src/resources/ui/grid_view.blp src/ui/grid/view.py
-msgid "Cond_itional Formatting…"
-msgstr "_Bedingte Formatierung…"
-
-#: src/resources/ui/grid_view.blp src/ui/grid/view.py
-msgid "Data _Validation…"
-msgstr "_Datenüberprüfung…"
-
-#: src/resources/ui/grid_view.blp src/ui/grid/view.py
-msgid "Sort and _Filter"
-msgstr "Sortieren und _filtern"
-
-#: src/resources/ui/grid_view.blp src/ui/grid/view.py
-msgid "Sort _A–Z"
-msgstr "_A–Z sortieren"
-
-#: src/resources/ui/grid_view.blp src/ui/grid/view.py
-msgid "_More"
-msgstr "_Mehr"
-
-#: src/resources/ui/grid_view.blp src/ui/grid/view.py
-msgid "Add _Link…"
-msgstr "_Link hinzufügen…"
-
-#: src/resources/ui/grid_view.blp src/ui/grid/view.py
-msgid "Add N_ote…"
-msgstr "_Notiz hinzufügen…"
-
-#: src/resources/ui/grid_view.blp src/ui/grid/view.py
-msgid "Define _Name…"
-msgstr "Namen _definieren…"
-
-#: src/resources/ui/grid_view.blp
-msgid "_Freeze Panes"
-msgstr "_Fixieren"
-
-#: src/resources/ui/grid_view.blp
 msgid "Crop"
 msgstr "Zuschneiden"
 
@@ -3279,6 +3239,10 @@ msgid "_Update Links"
 msgstr "Verknüpfungen _aktualisieren"
 
 #: src/resources/ui/window.blp
+msgid "Selection Menu"
+msgstr "Auswahlmenü"
+
+#: src/resources/ui/window.blp
 msgid "Zoom"
 msgstr "Zoom"
 
@@ -3808,20 +3772,22 @@ msgid "_Protect Cells"
 msgstr "Zellen s_chützen"
 
 #: src/ui/grid/view.py
-msgid "_Table Options…"
-msgstr "_Tabellenoptionen…"
+#, python-brace-format
+msgid "_Delete Row"
+msgid_plural "_Delete {count} Rows"
+msgstr[0] "Zeile _löschen"
+msgstr[1] "{count} Zeilen _löschen"
 
 #: src/ui/grid/view.py
-msgid "Create _Table…"
-msgstr "_Tabelle erstellen…"
+#, python-brace-format
+msgid "D_elete Column"
+msgid_plural "D_elete {count} Columns"
+msgstr[0] "_Spalte löschen"
+msgstr[1] "{count} _Spalten löschen"
 
 #: src/ui/grid/view.py
-msgid "Un_merge Cells"
-msgstr "Ver_bund aufheben"
-
-#: src/ui/grid/view.py
-msgid "_Choose from List…"
-msgstr "Aus _Liste auswählen…"
+msgid "Sort _A–Z"
+msgstr "_A–Z sortieren"
 
 #: src/ui/grid/view.py
 msgid "Sort _Z–A"
@@ -3840,65 +3806,99 @@ msgid "Add _Filter"
 msgstr "_Filter hinzufügen"
 
 #: src/ui/grid/view.py
-msgid "_Clear Filters"
-msgstr "Filter _löschen"
+msgid "Create _Table…"
+msgstr "_Tabelle erstellen…"
 
 #: src/ui/grid/view.py
-msgid "_Reapply Filters"
-msgstr "Filter _erneut anwenden"
+msgid "_Merge Cells"
+msgstr "Zellen _verbinden"
 
 #: src/ui/grid/view.py
-msgid "Edit _Link…"
-msgstr "_Link bearbeiten…"
-
-#. HYPERLINK()
-#: src/ui/grid/view.py
-msgid "Open Li_nk"
-msgstr "Li_nk öffnen"
+msgid "Row_s and Columns"
+msgstr "_Zeilen und Spalten"
 
 #: src/ui/grid/view.py
-msgid "Remove Lin_k"
-msgstr "Lin_k entfernen"
-
-#: src/ui/grid/view.py
-msgid "Edit N_ote…"
-msgstr "N_otiz bearbeiten…"
-
-#: src/ui/grid/view.py
-msgid "Hide No_te"
-msgstr "No_tiz ausblenden"
-
-#: src/ui/grid/view.py
-msgid "Show No_te"
-msgstr "No_tiz einblenden"
-
-#: src/ui/grid/view.py
-msgid "Delete Not_e"
-msgstr "Notiz l_öschen"
-
-#: src/ui/grid/view.py
-msgid "Insert _Picture…"
-msgstr "_Bild einfügen…"
-
-#: src/ui/grid/view.py
-msgid "Insert C_hart…"
-msgstr "_Diagramm einfügen…"
+msgid "Sort and _Filter"
+msgstr "Sortieren und _filtern"
 
 #: src/ui/grid/view.py
 msgid "_Show Hidden Rows"
 msgstr "Ausgeblendete Zeilen _einblenden"
 
 #: src/ui/grid/view.py
-msgid "_Hide Rows"
-msgstr "Zeilen _ausblenden"
+msgid "_Hide Row"
+msgid_plural "_Hide Rows"
+msgstr[0] "Zeile _ausblenden"
+msgstr[1] "Zeilen _ausblenden"
 
 #: src/ui/grid/view.py
 msgid "_Show Hidden Columns"
 msgstr "Ausgeblendete Spalten _einblenden"
 
 #: src/ui/grid/view.py
-msgid "_Hide Columns"
-msgstr "Spalten _ausblenden"
+msgid "_Hide Column"
+msgid_plural "_Hide Columns"
+msgstr[0] "Spalte _ausblenden"
+msgstr[1] "Spalten _ausblenden"
+
+#: src/ui/grid/view.py
+#, python-brace-format
+msgid "Remove Lin_k"
+msgid_plural "Remove {count} Lin_ks"
+msgstr[0] "Lin_k entfernen"
+msgstr[1] "{count} Lin_ks entfernen"
+
+#: src/ui/grid/view.py
+#, python-brace-format
+msgid "Delete Not_e"
+msgid_plural "Delete {count} Not_es"
+msgstr[0] "Notiz l_öschen"
+msgstr[1] "{count} Notizen l_öschen"
+
+#. also HYPERLINK()
+#: src/ui/grid/view.py
+msgid "Open Li_nk"
+msgstr "Li_nk öffnen"
+
+#: src/ui/grid/view.py
+msgid "Edit _Link…"
+msgstr "_Link bearbeiten…"
+
+#: src/ui/grid/view.py
+msgid "Edit N_ote…"
+msgstr "N_otiz bearbeiten…"
+
+#: src/ui/grid/view.py
+msgid "_Hide Note"
+msgstr "Notiz _ausblenden"
+
+#: src/ui/grid/view.py
+msgid "Sho_w Note"
+msgstr "Notiz _einblenden"
+
+#: src/ui/grid/view.py
+msgid "Add N_ote…"
+msgstr "N_otiz hinzufügen…"
+
+#: src/ui/grid/view.py
+msgid "_Choose from List…"
+msgstr "A_us Liste auswählen…"
+
+#: src/ui/grid/view.py
+msgid "Cle_ar Filters"
+msgstr "F_ilter löschen"
+
+#: src/ui/grid/view.py
+msgid "Reappl_y Filters"
+msgstr "Filter erneut an_wenden"
+
+#: src/ui/grid/view.py
+msgid "_Table Options…"
+msgstr "_Tabellenoptionen…"
+
+#: src/ui/grid/view.py
+msgid "Un_merge Cells"
+msgstr "_Verbund aufheben"
 
 #: src/ui/grid/view.py
 #, python-brace-format
@@ -4280,6 +4280,36 @@ msgstr[1] "{count} verknüpfte Arbeitsmappen aktualisiert"
 msgid "Open “{name}”"
 msgstr "„{name}“ öffnen"
 
+#~ msgid "Mo_re"
+#~ msgstr "_Mehr"
+
+#~ msgid "Add _Link…"
+#~ msgstr "_Link hinzufügen…"
+
+#~ msgid "Cond_itional Formatting…"
+#~ msgstr "_Bedingte Formatierung…"
+
+#~ msgid "Data _Validation…"
+#~ msgstr "_Datenüberprüfung…"
+
+#~ msgid "_More"
+#~ msgstr "_Mehr"
+
+#~ msgid "Define _Name…"
+#~ msgstr "Namen _definieren…"
+
+#~ msgid "_Freeze Panes"
+#~ msgstr "_Fixieren"
+
+#~ msgid "Hide No_te"
+#~ msgstr "No_tiz ausblenden"
+
+#~ msgid "Insert _Picture…"
+#~ msgstr "_Bild einfügen…"
+
+#~ msgid "Insert C_hart…"
+#~ msgstr "_Diagramm einfügen…"
+
 #~ msgid "_Clear Filter"
 #~ msgstr "Filter _löschen"
 
@@ -4306,9 +4336,6 @@ msgstr "„{name}“ öffnen"
 #~ msgstr ""
 #~ "Wenn aktiviert, werden Notizsymbole, Notiz-Kurzinfos und die Notiz der "
 #~ "ausgewählten Zelle ausgeblendet."
-
-#~ msgid "_Hide Notes"
-#~ msgstr "_Notizen ausblenden"
 
 #~ msgid "Expanded"
 #~ msgstr "Ausgeklappt"
