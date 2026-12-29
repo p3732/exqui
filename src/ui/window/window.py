@@ -300,6 +300,9 @@ class ExquiWindow(
         self._document_signals.connect_closure(
             "changed", weak_callback(self._on_document_changed), False
         )
+        self._document_signals.connect_closure(
+            "preview-dropped", weak_callback(self._on_preview_dropped), False
+        )
         self._history_signals = GObject.SignalGroup.new(UndoStack)
         self._history_signals.connect_closure(
             "changed", weak_callback(self._on_history_changed), False
@@ -1503,6 +1506,9 @@ class ExquiWindow(
 
     def _on_document_changed(self, _document, cs: ChangeSet) -> None:
         self._on_workbook_changed(cs)
+
+    def _on_preview_dropped(self, _document) -> None:
+        self.toast(_("Change dropped because of another user's edit"))
 
     def _on_history_changed(self, _history) -> None:
         self._update_title()

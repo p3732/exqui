@@ -128,6 +128,7 @@ STEPS = [
     grid.fill_counts_up,
     window.pane_focus,
     window.toasts_replace,
+    window.preview_dropped,
     window.zoom,
     window.dark_mode,
     window.narrow_window,
