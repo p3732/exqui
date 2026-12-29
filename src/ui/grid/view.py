@@ -649,7 +649,7 @@ class GridView(
             (_("Sort _A–Z"), "win.sort-ascending"),
             (_("Sort _Z–A"), "win.sort-descending"),
             (_("_Custom Sort…"), "win.sort-dialog"),
-            (_("Remove _Filter") if self.filter_shown() else _("Add _Filter"), "win.filter"),
+            (_("Remove _Filter") if self.filter_shown() else _("Add _Filter"), "win.toggle-filter"),
         ]
         _fill(self.sort_menu, sort_entries)
         range_entries = []

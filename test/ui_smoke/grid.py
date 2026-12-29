@@ -11,7 +11,7 @@ from exqui.core.model.sheet import DEFAULT_STYLE
 from exqui.core.text.formatting import cell_type_format
 from exqui.ui.grid.render import _Pane, _uncovered
 from exqui.ui.paint.cells import place_cell_text
-from gi.repository import Gdk, GLib, Gtk
+from gi.repository import Gdk, Gio, GLib, Gtk
 
 from .util import (
     FakeGesture,
@@ -422,6 +422,18 @@ def context_menu_entries(ctx):
         entries = ["Sort _A–Z", "Sort _Z–A", "_Custom Sort…", toggle]
         return "Sort and _Filter", [entries]
 
+    def checkmarks(menu):
+        """Labels of entries that GTK shows with a checkmark: those of stateful actions."""
+        for i in range(menu.get_n_items()):
+            for link in (Gio.MENU_LINK_SECTION, Gio.MENU_LINK_SUBMENU):
+                if menu.get_item_link(i, link) is not None:
+                    yield from checkmarks(menu.get_item_link(i, link))
+            action = menu.get_item_attribute_value(i, "action", None)
+            if action is not None:
+                name = action.get_string().removeprefix("win.")
+                if win.lookup_action(name).get_state() is not None:
+                    yield menu.get_item_attribute_value(i, "label", None).get_string()
+
     def text(label):
         return counted.get(label) or _(label)
 
@@ -456,8 +468,9 @@ def context_menu_entries(ctx):
         else:
             select()
         expected = [clipboard, *groups]
-        shown = menu_groups(grid.selection_menu(kind))
-        check_eq(shown, translated(expected), f"context menu: {title}")
+        menu = grid.selection_menu(kind)
+        check_eq(menu_groups(menu), translated(expected), f"context menu: {title}")
+        check_eq(list(checkmarks(menu)), [], f"no checkmarks: {title}")
         check_keys(title, expected)
         labels = [e[0] if isinstance(e, tuple) else e for group in groups for e in group]
         if "Row_s and Columns" in labels:
