@@ -223,6 +223,14 @@ popover.menu.exqui-button-menu > contents > box > separator {
   margin: 0;
 }
 
+/* as high as the zoom button, also with sum above average; not bold like other buttons */
+.exqui-selection-button > button {
+  min-height: 34px;
+  padding-top: 0;
+  padding-bottom: 0;
+  font-weight: normal;
+}
+
 /* selection indicator: count framed like a grid selection; fill handle: a square
    background in the box's bottom-right corner, its padding overlapping the label border */
 .exqui-selection-frame {

@@ -558,8 +558,7 @@ class GridView(
         if hit_drawing is not None:  # the picture's own menu
             self.select_drawing(hit_drawing[0])
             self.grab_focus()
-            is_chart = self.sheet.drawings[hit_drawing[0]].chart is not None
-            self.context_menu.set_menu_model(self.chart_menu if is_chart else self.drawing_menu)
+            self.context_menu.set_menu_model(self.selection_menu())
             self.context_menu.set_pointing_to(self.to_widget(x, y))
             self.context_menu.popup()
             return
@@ -580,6 +579,14 @@ class GridView(
         self._rebuild_context_menu(header=kind if kind in ("row", "col") else None)
         self.context_menu.set_pointing_to(self.to_widget(x, y))
         self.context_menu.popup()
+
+    def selection_menu(self) -> Gio.Menu:
+        """Context menu of the selected picture or chart, else of the selected cells."""
+        drawing = self.selected_drawing()
+        if drawing is not None:
+            return self.chart_menu if drawing.chart is not None else self.drawing_menu
+        self._rebuild_context_menu()
+        return self.grid_menu
 
     def _rebuild_context_menu(self, header: str | None = None) -> None:
         """Refresh the context menu's dynamic items; header: "row"/"col" if opened on that

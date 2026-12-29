@@ -271,14 +271,40 @@ template $ExquiWindow: Adw.ApplicationWindow {
 
         [bottom]
         Box {
-          $ExquiSelectionIndicator selection_indicator {
-            margin-start: 12;
-            margin-end: 6;
+          // fixed width, else the sheet tabs move with the button's width
+          Overlay selection_slot {
+            margin-start: 6;
+
+            child: Label {
+              width-chars: 20;
+            };
+
+            [overlay]
+            MenuButton selection_button {
+              focus-on-click: false;
+              tooltip-text: _("Selection Menu");
+              direction: up;
+              halign: start;
+              valign: center;
+              // the grid's context menu, its model is set in Python
+              popover: PopoverMenu selection_menu {
+                styles [
+                  "exqui-flat-buttons",
+                ]
+              };
+
+              child: $ExquiSelectionIndicator selection_indicator {};
+
+              styles [
+                "flat",
+                "exqui-selection-button",
+              ]
+            }
           }
 
           // only when narrow and not searching
           Adw.Bin name_box_slot {
-            visible: bind selection_indicator.visible inverted;
+            visible: bind selection_slot.visible inverted;
             valign: center;
             margin-start: 6;
             margin-end: 6;

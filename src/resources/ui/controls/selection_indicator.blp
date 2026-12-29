@@ -3,8 +3,7 @@
 using Gtk 4.0;
 // selection count/sum/average, or search/filter status
 template $ExquiSelectionIndicator: Stack {
-  // fixed width: fixed-width labels, homogeneous stack
-  hhomogeneous: true;
+  hhomogeneous: false;
   transition-type: crossfade;
 
   StackPage {
@@ -35,7 +34,7 @@ template $ExquiSelectionIndicator: Stack {
         }
       }
 
-      Box {
+      Box values_box {
         orientation: vertical;
         valign: center;
 
@@ -47,7 +46,6 @@ template $ExquiSelectionIndicator: Stack {
           tooltip-text: _("Sum");
           xalign: 0;
           max-width-chars: 12;
-          width-chars: 12;
           ellipsize: end;
         }
 
@@ -55,7 +53,6 @@ template $ExquiSelectionIndicator: Stack {
           tooltip-text: _("Average");
           xalign: 0;
           max-width-chars: 12;
-          width-chars: 12;
           ellipsize: end;
         }
       }
@@ -67,8 +64,6 @@ template $ExquiSelectionIndicator: Stack {
 
     child: Label status_label {
       xalign: 0;
-      width-chars: 1;
-      max-width-chars: 1;
       ellipsize: end;
 
       styles [
