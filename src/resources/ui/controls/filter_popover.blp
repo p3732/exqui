@@ -8,91 +8,100 @@ template $ExquiFilterPopover: Popover {
   position: bottom;
   closed => $on_closed();
 
+  styles [
+    "exqui-filter-popover",
+  ]
+
   child: Box {
     orientation: vertical;
-    spacing: 6;
-    margin-top: 6;
-    margin-bottom: 6;
-    margin-start: 6;
-    margin-end: 6;
     width-request: 260;
 
     Box {
-      homogeneous: true;
+      orientation: vertical;
       spacing: 6;
+      margin-top: 12;
+      margin-bottom: 6;
+      margin-start: 12;
+      margin-end: 12;
 
-      Button {
-        focus-on-click: false;
-        clicked => $on_sort_ascending();
+      Box {
+        homogeneous: true;
+        spacing: 6;
 
-        child: Adw.ButtonContent {
-          icon-name: "view-sort-descending-symbolic";
-          label: _("Sort A–Z");
+        Button {
+          focus-on-click: false;
+          clicked => $on_sort_ascending();
+
+          child: Adw.ButtonContent {
+            icon-name: "view-sort-descending-symbolic";
+            label: _("Sort A–Z");
+          };
+
+          styles [
+            "flat",
+          ]
+        }
+
+        Button {
+          focus-on-click: false;
+          clicked => $on_sort_descending();
+
+          child: Adw.ButtonContent {
+            icon-name: "view-sort-ascending-symbolic";
+            label: _("Sort Z–A");
+          };
+
+          styles [
+            "flat",
+          ]
+        }
+      }
+
+      Separator {}
+
+      // order must match CONDITIONS in filter_popover.py
+      DropDown condition_dropdown {
+        notify::selected => $on_condition_changed();
+
+        model: StringList {
+          strings [
+            _("Filter by Values"),
+            _("Equals"),
+            _("Does Not Equal"),
+            _("Greater Than"),
+            _("Greater Than or Equal To"),
+            _("Less Than"),
+            _("Less Than or Equal To"),
+            _("Between"),
+            _("Contains"),
+            _("Does Not Contain"),
+            _("Begins With"),
+            _("Ends With"),
+            _("Top Items"),
+            _("Bottom Items"),
+            _("Top Percent"),
+            _("Bottom Percent"),
+          ]
         };
-
-        styles [
-          "flat",
-        ]
       }
 
-      Button {
-        focus-on-click: false;
-        clicked => $on_sort_descending();
+      Box condition_box {
+        spacing: 6;
+        margin-bottom: 6;
+        visible: false;
 
-        child: Adw.ButtonContent {
-          icon-name: "view-sort-ascending-symbolic";
-          label: _("Sort Z–A");
-        };
+        Entry operand_entry {
+          hexpand: true;
+          changed => $update_filter();
+          activate => $on_operand_activate();
+        }
 
-        styles [
-          "flat",
-        ]
-      }
-    }
-
-    Separator {}
-
-    // order must match CONDITIONS in filter_popover.py
-    DropDown condition_dropdown {
-      notify::selected => $on_condition_changed();
-
-      model: StringList {
-        strings [
-          _("Filter by Values"),
-          _("Equals"),
-          _("Does Not Equal"),
-          _("Greater Than"),
-          _("Greater Than or Equal To"),
-          _("Less Than"),
-          _("Less Than or Equal To"),
-          _("Between"),
-          _("Contains"),
-          _("Does Not Contain"),
-          _("Begins With"),
-          _("Ends With"),
-          _("Top Items"),
-          _("Bottom Items"),
-          _("Top Percent"),
-          _("Bottom Percent"),
-        ]
-      };
-    }
-
-    Box condition_box {
-      spacing: 6;
-      visible: false;
-
-      Entry operand_entry {
-        hexpand: true;
-        changed => $update_filter();
-        activate => $on_operand_activate();
-      }
-
-      Entry operand2_entry {
-        hexpand: true;
-        placeholder-text: _("and");
-        changed => $update_filter();
-        activate => $on_operand_activate();
+        Entry operand2_entry {
+          hexpand: true;
+          placeholder-text: _("and");
+          changed => $update_filter();
+          activate => $on_operand_activate();
+        }
       }
     }
 
@@ -101,6 +110,8 @@ template $ExquiFilterPopover: Popover {
       spacing: 6;
 
       SearchEntry search_entry {
+        margin-start: 12;
+        margin-end: 12;
         placeholder-text: _("Search Values");
       }
 
@@ -111,7 +122,9 @@ template $ExquiFilterPopover: Popover {
         toggled => $on_all_toggled();
       }
 
-      ScrolledWindow {
+      // from edge to edge, clipped to the popover's round corners
+      ScrolledWindow values_window {
+        overflow: hidden;
         hscrollbar-policy: never;
         propagate-natural-height: true;
         max-content-height: 240;
@@ -119,6 +132,11 @@ template $ExquiFilterPopover: Popover {
         ListBox values_list {
           selection-mode: none;
         }
+
+        styles [
+          "undershoot-top",
+          "undershoot-bottom",
+        ]
       }
     }
   };

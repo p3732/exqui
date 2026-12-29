@@ -750,3 +750,51 @@ def sort_and_filter(ctx):
     undo_to(win, history_before)
     check(sheet.autofilter is None and sheet.raw(1, 17) == "", "undo sort and filter")
     yield
+
+
+def filter_popover_layout(ctx):
+    """The value list reaches the popover's edges and marks those with more values."""
+    from exqui.core.editing.commands import SetCells
+    from exqui.core.model.sheet import DEFAULT_STYLE
+
+    grid = ctx.grid
+    texts = ["Name", *(f"Value {i:02}" for i in range(1, 31))]
+    cells = {(r, 6): (text, DEFAULT_STYLE) for r, text in enumerate(texts)}
+    ctx.win.document.execute(SetCells(ctx.sheet, cells))
+    grid.select_range(Range.parse("G2"))
+    ctx.win.activate_action("win.filter", None)
+    yield
+    grid._open_filter(0, 6)
+    yield from frames(3)
+    pop = grid.filter_popover
+    contents = pop.get_child().get_parent()
+    outer = contents.compute_bounds(contents)[1]
+    inner = pop.values_window.compute_bounds(contents)[1]
+    check_eq(
+        (inner.get_x(), inner.get_width(), inner.get_y() + inner.get_height()),
+        (outer.get_x(), outer.get_width(), outer.get_y() + outer.get_height()),
+        "the value list reaches the side and bottom edges",
+    )
+    value_check = pop.values_list.get_row_at_index(0).get_child()
+    row = value_check.compute_bounds(contents)[1]
+    check_eq(
+        (row.get_x(), row.get_width()),
+        (outer.get_x(), outer.get_width()),
+        "values are clickable up to the edges",
+    )
+    check(
+        pop.values_window.has_css_class("undershoot-top")
+        and pop.values_window.has_css_class("undershoot-bottom"),
+        "scrolled off edges are marked",
+    )
+    adjustment = pop.values_window.get_vadjustment()
+    end = adjustment.get_upper() - adjustment.get_page_size()
+    check(end > 0, "a long value list scrolls")
+    for name, value in (("top", 0), ("middle", end / 2), ("bottom", end)):
+        adjustment.set_value(value)
+        yield from frames(2)
+        yield from shot(pop, f"22c-filter-popover-{name}")
+    pop.condition_dropdown.set_selected(7)  # between
+    yield from frames(3)
+    yield from shot(pop, "22c-filter-popover-condition")
+    pop.popdown()

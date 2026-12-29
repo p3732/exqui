@@ -72,6 +72,7 @@ class FilterPopover(Gtk.Popover):
     values_box: Gtk.Box = Gtk.Template.Child()
     search_entry: Gtk.SearchEntry = Gtk.Template.Child()
     all_check: Gtk.CheckButton = Gtk.Template.Child()
+    values_window: Gtk.ScrolledWindow = Gtk.Template.Child()
     values_list: Gtk.ListBox = Gtk.Template.Child()
     value_entries: Gio.ListStore = Gtk.Template.Child()
     found_values: Gtk.FilterListModel = Gtk.Template.Child()
