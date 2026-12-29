@@ -74,14 +74,15 @@ class FormatMixin:
         grid.preview_style(
             "Font Size",
             (size > current) - (size < current),
-            self._font_size_timeout,
+            self._preview_timeout,
             font_size=None if abs(size - default) < 0.01 else size,
         )
         grid.grab_focus()
 
-    def _font_size_timeout(self) -> int | None:
-        # closing the menu confirms, see _on_section_menu
-        return None if self.toolbar.font_group.popover.get_visible() else PREVIEW_TIMEOUT
+    def _preview_timeout(self) -> int | None:
+        # closing a section's menu confirms, see _on_section_menu
+        menu_open = any(section.popover.get_visible() for section in self.toolbar.sections())
+        return None if menu_open else PREVIEW_TIMEOUT
 
     def _on_color(self, button, _pspec, attr):
         grid = self.grid()
@@ -93,7 +94,9 @@ class FormatMixin:
     def _change_decimals(self, delta: int) -> None:
         changed = self._decimals_format(delta)
         if changed is not None:
-            self.grid().apply_style("Number Format", number_format=changed)
+            self.grid().preview_style(
+                "Number Format", delta, self._preview_timeout, number_format=changed
+            )
 
     def _decimals_format(self, delta: int) -> str | None:
         grid = self.grid()

@@ -15,6 +15,7 @@ from .util import (
     frames,
     shot,
     undo,
+    undo_mark,
     until,
 )
 
@@ -75,7 +76,7 @@ def layout(ctx):
         and after_fewer == change_decimals(change_decimals(after_more, -1), -1),
         f"more and fewer digits ({before!r} → {after_more!r} → {after_fewer!r})",
     )
-    undo(win, 3)
+    undo(win, 2)  # more, fewer
     check_eq(sheet.style(1, 1).number_format, before, "decimal changes undone")
     enabled = {}
     for rng in ("B2", "A1", "D2", "AN60"):
@@ -779,9 +780,29 @@ def font_size_steps(ctx):
 
 def numbers_menu(ctx):
     win, sheet = ctx.win, ctx.sheet
+    history, preview = ctx.doc.history, ctx.doc.preview
     ctx.grid.select_range(Range.parse("B2"))
     yield from _section_menu(win, win.toolbar.numbers_group)
     check_eq(sheet.style(1, 1).number_format, "0.0000", "numbers menu: 1.5 with three more digits")
+    check_eq(len(history._undo), 1, "closing the numbers menu adds one undo step for its clicks")
+    for _click in range(2):
+        win.activate_action("win.more-decimals", None)
+    check(
+        sheet.style(1, 1).number_format == "0.000000"
+        and len(history._undo) == 1
+        and preview._timer.added,
+        "more digits: no undo step until the clicks pause",
+    )
+    for _click in range(2):
+        win.activate_action("win.fewer-decimals", None)
+    check(
+        sheet.style(1, 1).number_format == "0.0000" and undo_mark(win) == 3,
+        "fewer digits after more digits are another undo step",
+    )
+    undo(win, 2)
+    check_eq(sheet.style(1, 1).number_format, "0.0000", "clicks undone by direction")
+    undo(win)
+    check_eq(sheet.style(1, 1).number_format, "General", "all clicks in the menu undone at once")
 
 
 def cells_menu(ctx):
@@ -1023,6 +1044,11 @@ def _section_menu(win, group):
             buttons[-1].emit("clicked")
         yield
         check(group.popover.get_visible(), "number menu: stays open for repeated clicks")
+        doc = win.document
+        check(
+            doc.history._undo == [] and doc.history.can_undo and not doc.preview._timer.added,
+            "number menu: no undo step while it is open",
+        )
     else:
         buttons[-1].emit("clicked")
         yield
