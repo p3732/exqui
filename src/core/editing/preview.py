@@ -5,7 +5,8 @@
 e.g. one undo step for stepping through font sizes."""
 
 import weakref
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -28,7 +29,8 @@ class _Step:
 
 
 class Preview:
-    """Every other change of the document that `touches` its cells has to `confirm` first."""
+    """Every other change of the document that `touches` its cells has to `confirm` first,
+    changes by other users run while it is `suspended`."""
 
     def __init__(self, document: Document):
         # weak: closed workbooks are freed without waiting for garbage collection
@@ -88,6 +90,36 @@ class Preview:
         if self._take_back(doc):
             doc.history.set_previewing(False)
             doc.flush()
+
+    @contextmanager
+    def suspended(self) -> Iterator[None]:
+        """Take back the running preview, if any, for changes by other users, then show it
+        again. Conflicting changes drop it: they changed or moved its cells. Flushes at the
+        end, the changes must not."""
+        doc = self._document()
+        step, self._step = self._step, None
+        if step is not None:
+            step.inverse.apply(doc)
+        try:
+            yield
+        finally:
+            dropped = step is not None and not self._show_again(doc, step)
+            doc.flush()
+            if dropped:
+                doc.emit("preview-dropped")
+
+    def _show_again(self, doc: Document, step: _Step) -> bool:
+        """False: dropped because of a conflict."""
+        if not doc.workbook.changes.rebuild:
+            inverse = step.command.apply(doc)
+            # equal: it replaces the same content as before
+            if type(inverse) is type(step.inverse) and vars(inverse) == vars(step.inverse):
+                self._step = step
+                return True
+            inverse.apply(doc)
+        self._timer.remove()
+        doc.history.set_previewing(False)
+        return False
 
     def _take_back(self, doc: Document) -> bool:
         self._timer.remove()

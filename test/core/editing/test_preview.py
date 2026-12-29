@@ -6,14 +6,25 @@
 import gc
 import time
 import weakref
+from dataclasses import replace
 
 import pytest
 from exqui.core.base.address import Axis, Range
 from exqui.core.editing import book_ops, sheet_ops
-from exqui.core.editing.commands import InsertLines, OperationError, SetCells, SetPivots
+from exqui.core.editing.commands import (
+    AddSheet,
+    InsertLines,
+    OperationError,
+    RemoveSheet,
+    SetCells,
+    SetDrawings,
+    SetPivots,
+    SpliceItems,
+)
 from exqui.core.features import pivots
+from exqui.core.model.drawing import Anchor, Drawing, Marker
 from exqui.core.model.pivot_table import PivotTable
-from exqui.core.model.sheet import DEFAULT_STYLE
+from exqui.core.model.sheet import DEFAULT_STYLE, Sheet
 from gi.repository import GLib
 from helpers import make, put, val
 
@@ -56,6 +67,14 @@ def applied(styled):
     commands = []
     styled[0].connect("applied", lambda _doc, command: commands.append(command))
     return commands
+
+
+@pytest.fixture
+def dropped(styled):
+    """Whether a preview was still running, per "preview-dropped"."""
+    signals = []
+    styled[0].connect("preview-dropped", lambda doc: signals.append(doc.history.can_undo))
+    return signals
 
 
 def test_steps_become_one_undo_step(styled, applied):
@@ -137,16 +156,107 @@ def test_another_key_confirms(styled):
     assert sizes(sheet) == [14, 12]
 
 
-@pytest.mark.parametrize("change", ["execute", "apply_remote"])
-def test_other_changes_confirm(styled, applied, change):
+def test_execute_confirms(styled, applied):
     doc, sheet = styled
     resize(doc, sheet, 14)
-    command = SetCells(sheet, {(0, 0): ("5", sheet.style(0, 0))}, "Edit")
-    getattr(doc, change)(command)
+    doc.execute(SetCells(sheet, {(0, 0): ("5", sheet.style(0, 0))}, "Edit"))
     assert steps(doc)[0] == "Font Size" and applied[0].label == "Font Size"
     resize(doc, sheet, 16)
     doc.preview.discard()
     assert val(sheet, "A1") == 5 and sizes(sheet) == [14, 14]
+
+
+def test_changes_by_others_keep_the_preview(styled, applied, dropped):
+    doc, sheet = styled
+    resize(doc, sheet, 14, timeout=60_000)
+    changes = []
+    doc.connect("changed", lambda _doc, cs: changes.append(cs))
+    doc.apply_remote(SetCells(sheet, {(2, 0): ("5", DEFAULT_STYLE)}))
+    assert sizes(sheet) == [14, 14] and val(sheet, "A3") == 5 and len(changes) == 1
+    assert steps(doc) == applied == dropped == []
+    assert doc.history.modified and doc.preview._timer.added
+    resize(doc, sheet, 15)
+    doc.preview.confirm()
+    assert steps(doc) == ["Font Size"] and len(applied) == 1
+    doc.undo()
+    assert sizes(sheet) == [None, 12] and val(sheet, "A3") == 5
+
+
+@pytest.mark.parametrize(
+    ("change", "content"),
+    [
+        (lambda s: SetCells(s, {(1, 0): ("5", s.style(1, 0))}), ["1", "5"]),
+        (lambda s: sheet_ops.restyle(s, Range.parse("A1"), bold=True), ["1", "2"]),
+        (lambda s: InsertLines(s, Axis.ROW, 0, 1), ["", "1"]),
+        # empty rows below: moved cells are a conflict even if they look the same
+        (lambda s: InsertLines(s, Axis.ROW, 5, 1), ["1", "2"]),
+        (lambda s: RemoveSheet(s), ["1", "2"]),
+    ],
+    ids=["content", "format", "row above", "row below", "sheet"],
+)
+def test_conflicting_changes_by_others_drop_the_preview(styled, applied, dropped, change, content):
+    doc, sheet = styled
+    doc.apply_remote(AddSheet(Sheet("Other"), 1))
+    command = change(sheet)
+    resize(doc, sheet, 14, timeout=60_000)
+    doc.apply_remote(command)
+    assert [sheet.raw(r, 0) for r in range(2)] == content
+    assert 14 not in [sheet.style(r, 0).font_size for r in range(4)]
+    assert steps(doc) == applied == [] and dropped == [False]
+    assert not doc.history.modified and not doc.preview._timer.added
+    doc.preview.confirm()
+    assert steps(doc) == []
+
+
+def test_steps_after_a_conflict_start_from_the_received_value(styled, dropped):
+    doc, sheet = styled
+
+    def add():
+        doc.preview.show(
+            lambda: sheet_ops.step_values(sheet, Range.parse("A1"), doc.preview.count), "values"
+        )
+        return val(sheet, "A1")
+
+    assert [add(), add()] == [2, 3]
+    doc.apply_remote(SetCells(sheet, {(0, 0): ("50", DEFAULT_STYLE)}))
+    assert [add(), add()] == [51, 52] and len(dropped) == 1
+    doc.undo()
+    assert val(sheet, "A1") == 50
+
+
+def test_changes_undone_and_redone_are_no_conflict(styled, dropped):
+    """As sync does with own changes that sort after a received one."""
+    doc, sheet = styled
+    own = SetCells(sheet, {(0, 0): ("7", DEFAULT_STYLE)})
+    inverse = own.apply(doc)
+    doc.flush()
+    resize(doc, sheet, 14)
+    with doc.preview.suspended():
+        inverse.apply(doc)
+        assert sheet.raw(0, 0) == "1" and sizes(sheet) == [None, 12]
+        own.apply(doc)
+    assert sheet.raw(0, 0) == "7" and sizes(sheet) == [14, 14] and dropped == []
+
+
+def test_failing_changes_by_others_keep_the_preview(styled, dropped):
+    doc, sheet = styled
+    resize(doc, sheet, 14)
+    with pytest.raises(IndexError):
+        doc.apply_remote(SpliceItems(sheet, "drawings", [(3, 1, [])]))
+    assert sizes(sheet) == [14, 14] and dropped == [] and doc.history.can_undo
+
+
+def test_other_changed_pictures_are_a_conflict(styled, dropped):
+    doc, sheet = styled
+    first, second = (Drawing(Anchor(Marker(r, 0), None, (9.0, 9.0)), name=str(r)) for r in (3, 6))
+    doc.execute(SetDrawings(sheet, [first, second]))
+    moved = replace(first, anchor=Anchor(Marker(4, 0), None, (9.0, 9.0)))
+    doc.preview.show(lambda: SetDrawings(sheet, [moved, second]), "drawing")
+    doc.apply_remote(SetCells(sheet, {(0, 0): ("5", DEFAULT_STYLE)}))
+    assert sheet.drawings == [moved, second] and dropped == []
+    doc.apply_remote(SetDrawings(sheet, [first, replace(second, name="renamed")]))
+    assert [d.name for d in sheet.drawings] == ["3", "renamed"]
+    assert sheet.drawings[0] == first and len(dropped) == 1
 
 
 def test_undo_and_redo_confirm(styled, applied):

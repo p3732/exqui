@@ -27,12 +27,14 @@ class ChangeSet:
 
 class Document(GObject.Object):
     """Emits "changed" (ChangeSet) after each flush, "applied" (Command) after
-    execute, undo, redo and confirming a preview."""
+    execute, undo, redo and confirming a preview, "preview-dropped" if a change
+    by another user conflicts with the preview."""
 
     __gtype_name__ = "ExquiDocument"
     __gsignals__ = {
         "changed": (GObject.SignalFlags.RUN_FIRST, None, (object,)),
         "applied": (GObject.SignalFlags.RUN_FIRST, None, (object,)),
+        "preview-dropped": (GObject.SignalFlags.RUN_FIRST, None, ()),
     }
 
     def __init__(self, workbook: Workbook | None = None):
@@ -58,9 +60,8 @@ class Document(GObject.Object):
     def apply_remote(self, command: Command) -> None:
         """Apply another copy's change: not undoable, no "applied"; undo history
         not adjusted."""
-        self.preview.confirm()
-        command.apply(self)
-        self.flush()
+        with self.preview.suspended():
+            command.apply(self)
 
     def undo(self) -> bool:
         self.preview.confirm()
