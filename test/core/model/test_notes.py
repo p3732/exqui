@@ -31,6 +31,20 @@ def test_add_edit_delete_and_undo():
     assert sheet.notes == {(0, 0): Note("Check this", "Ann")}
 
 
+def test_delete_notes_of_ranges():
+    wb, sheet = make({})
+    notes = {(0, 0): Note("A1"), (1, 1): Note("B2"), (4, 2): Note("C5"), (8, 3): Note("D9")}
+    wb.execute(SetNotes(sheet, notes))
+    assert sheet_ops.delete_notes(sheet, R("E1:F9")) is None
+    assert sheet_ops.delete_notes(sheet, R("A1:A9")).label == "Delete Note"
+    command = sheet_ops.delete_notes(sheet, [R("A1:B2"), R("C5")])
+    assert command.label == "Delete Notes"
+    wb.execute(command)
+    assert sheet.notes == {(8, 3): Note("D9")}
+    wb.undo()
+    assert sheet.notes == notes
+
+
 def test_clear_contents_keeps_notes_and_empty_cells_can_have_notes():
     wb, sheet = make({"A1": "x"})
     wb.execute(sheet_ops.set_note(sheet, 0, 0, "a"))

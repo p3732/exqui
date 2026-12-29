@@ -30,7 +30,7 @@ from ...core.features import (
     validation,
 )
 from ...core.model import merges as merge_rules
-from ...core.model import tables
+from ...core.model import positions, tables
 from ...core.model.operations import Operation
 from ...core.model.sheet import Sheet
 from ...core.model.workbook import Workbook
@@ -617,6 +617,9 @@ class GridView(
             self._fill_grid_menu(rows, cols)
             return self.grid_menu
         entries = self._hide_entries(rows, cols)
+        if not (rows or cols):
+            links, notes = self._removal_entries()
+            entries += links + notes
         _fill(self.ranges_section, entries + self._protection_entries())
         return self.ranges_menu
 
@@ -626,7 +629,7 @@ class GridView(
         sheet, rng = self.sheet, self.selection.range
         cells = not (rows or cols)
         one_cell = rng.is_cell or rng == sheet.merge_at(*self.selection.active)
-        has = self._cell_entries(rows, cols)
+        has = self._cell_entries(rows, cols, one_cell)
         merged = cells and bool(sheet.merges_in(rng))
         locked = self.locked_and_unlocked()[0]
         buttons, lines = [], self._hide_entries(rows, cols)
@@ -699,27 +702,42 @@ class GridView(
             entries.append((_("_Protect Cells"), "win.lock-cells"))
         return entries
 
-    def _cell_entries(self, rows: bool, cols: bool) -> MenuEntries:
-        """Entries for what the selected cells have. Links, notes, lists and tables are those of
-        the active cell."""
+    def _removal_entries(self) -> tuple[MenuEntries, MenuEntries]:
+        """Entries removing all links and all notes of the selected cells, empty without any."""
+        sheet, ranges = self.sheet, self.selection.ranges
+        links = len(positions.inside(sheet.links, ranges))
+        notes = len(positions.inside(sheet.notes, ranges))
+        remove = ngettext("Remove Lin_k", "Remove {count} Lin_ks", links).format(count=links)
+        delete = ngettext("Delete Not_e", "Delete {count} Not_es", notes).format(count=notes)
+        return (
+            [(remove, "win.remove-links")] if links else [],
+            [(delete, "win.delete-notes")] if notes else [],
+        )
+
+    def _cell_entries(self, rows: bool, cols: bool, one_cell: bool) -> MenuEntries:
+        """Entries for what the selected cells have. Links and notes of several cells can only be
+        removed. Lists and tables are those of the active cell."""
         sheet, rng, active = self.sheet, self.selection.range, self.selection.active
         cells = not (rows or cols)
         has = []
-        if cells:
+        links, notes = self._removal_entries()
+        if cells and one_cell:
             if linking.link_at(self.wb, sheet, *active) is not None:  # also HYPERLINK()
                 has.append((_("Open Li_nk"), "win.open-link"))
             if active in sheet.links:
                 has.append((_("Edit _Link…"), "win.edit-link"))
-                has.append((_("Remove Lin_k"), "win.remove-link"))
+            has += links
             if active in sheet.notes:
                 visible = sheet.notes[active].visible
                 has.append((_("Edit N_ote…"), "win.edit-note"))
                 has.append(
                     (_("_Hide Note") if visible else _("Sho_w Note"), "win.toggle-note-visible")
                 )
-                has.append((_("Delete Not_e"), "win.delete-note"))
-            if self.list_rule() is not None:
-                has.append((_("_Choose from List…"), "win.choose-from-list"))
+            has += notes
+        elif cells:
+            has += links + notes
+        if cells and self.list_rule() is not None:
+            has.append((_("_Choose from List…"), "win.choose-from-list"))
         if filters.is_orphaned(sheet) or (not rows and filters.is_filtered(sheet, rng)):
             has.append((_("Cle_ar Filters"), "win.clear-filters"))
             has.append((_("Reappl_y Filters"), "win.reapply-filters"))
@@ -1385,19 +1403,18 @@ class GridView(
         area = filters.area_at(self.sheet, *self.selection.active) if self.sheet else None
         return area is not None and area.buttons
 
-    def remove_link(self) -> None:
-        active = self.selection.active
+    def remove_links(self) -> None:
         self._run_operation(
             Operation.LINK,
-            self.protected_range(ProtectedCells.ACTIVE),
-            lambda: sheet_ops.remove_link(self.sheet, *active),
+            self.protected_range(ProtectedCells.SELECTION),
+            lambda: sheet_ops.remove_links(self.sheet, self.selection.ranges),
         )
 
-    def delete_note(self) -> None:
+    def delete_notes(self) -> None:
         self._run_operation(
             Operation.NOTE,
             None,
-            lambda: sheet_ops.set_note(self.sheet, *self.selection.active, ""),
+            lambda: sheet_ops.delete_notes(self.sheet, self.selection.ranges),
         )
 
     # ------------------------------------------------- list validation

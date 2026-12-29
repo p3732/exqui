@@ -553,6 +553,32 @@ def context_menu_entries(ctx):
     expect("link and note", "A7", both, [protect], [lines(1, 1)])
     undo(win)
 
+    # several cells: links and notes can only be removed, those of all cells
+    run(sheet_ops.set_link(sheet, 7, 1, "https://www.gnome.org", "GNOME"))
+    run(SetNotes(sheet, {(7, 2): Note("1"), (8, 0): Note("2"), (8, 2): Note("3")}))
+    remove = count("Remove Lin_k", "Remove {count} Lin_ks", 2)
+    delete = count("Delete Not_e", "Delete {count} Not_es", 3)
+    expect(
+        "links and notes in a range",
+        "A7:C9",
+        [remove, delete],
+        [table, merge, protect],
+        [lines(3, 3), sort()],
+    )
+    mark = undo_mark(win)
+    win.activate_action("win.remove-links", None)
+    win.activate_action("win.delete-notes", None)
+    check(not sheet.links and not sheet.notes, "all links and notes of the range removed")
+    check_eq(undo_mark(win), mark + 2, "one undo step each")
+    undo(win, 2)
+
+    def cells_with_links():
+        select.set(6, 0)
+        select.add(7, 1)
+
+    expect("links in several ranges", cells_with_links, [remove, protect])
+    undo(win, 2)
+
     run(sheet_ops.toggle_filter(sheet, Range.parse("A1:D4"), (0, 0))[0])
     area = filters.area_at(sheet, 0, 0)
     run(sheet_ops.set_criterion(sheet, area, 1, Criterion(1, "values", ("3",))))
@@ -629,8 +655,9 @@ def context_menu_entries(ctx):
 
     expect("several ranges", two_cells, [protect])
     expect("several rows", two_rows, [hide_rows(2), protect])
-    # except adding what is there already
-    check_keys("a cell with everything", [sorted(together - {merge, table, note})])
+    # except adding what is there already and the entries of several links and notes
+    never = {merge, table, note, remove, delete}
+    check_keys("a cell with everything", [sorted(together - never)])
     yield
 
 

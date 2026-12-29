@@ -69,7 +69,7 @@ def test_add_edit_remove_with_style_and_undo():
     wb.execute(command)
     assert sheet.raw(0, 0) == "GNOME" and sheet.links[(0, 0)].tooltip == "Home page"
     assert sheet_ops.set_link(sheet, 0, 0, "https://gnome.org", "GNOME", "Home page") is None
-    wb.execute(sheet_ops.remove_link(sheet, 0, 0))
+    wb.execute(sheet_ops.remove_links(sheet, R("A1")))
     assert sheet.links == {} and not sheet.style(0, 0).underline and sheet.style(0, 0).fg is None
     assert sheet.raw(0, 0) == "GNOME"
     wb.undo()
@@ -81,7 +81,25 @@ def test_add_edit_remove_with_style_and_undo():
     assert sheet.raw(2, 0) == "B1"
     wb.execute(sheet_ops.set_link(sheet, 3, 0, "https://x.org", "=1+1"))
     assert sheet.raw(3, 0) == "'=1+1" and sheet.value(3, 0) == "=1+1"
-    assert sheet_ops.remove_link(sheet, 9, 9) is None
+    assert sheet_ops.remove_links(sheet, R("J10")) is None
+
+
+def test_remove_links_of_ranges():
+    wb, sheet = make({"A1": "a", "A2": "b", "C5": "c", "D9": "d"})
+    for name in ("A1", "A2", "C5", "D9"):
+        rng = R(name)
+        wb.execute(sheet_ops.set_link(sheet, rng.top, rng.left, "https://gnome.org"))
+    assert sheet_ops.remove_links(sheet, R("A1:B1")).label == "Remove Link"
+    command = sheet_ops.remove_links(sheet, [R("A1:B3"), R("C5")])
+    assert command.label == "Remove Links"
+    wb.execute(command)
+    assert list(sheet.links) == [(8, 3)]
+    assert [sheet.style(r, c).underline for r, c in ((0, 0), (1, 0), (4, 2), (8, 3))] == [
+        False, False, False, True,
+    ]  # fmt: skip
+    assert [sheet.raw(r, 0) for r in (0, 1)] == ["a", "b"]
+    wb.undo()
+    assert len(sheet.links) == 4 and sheet.style(0, 0).underline
 
 
 def test_hyperlink_formula_is_a_link():

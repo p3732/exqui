@@ -15,7 +15,7 @@ from ..base.values import format_general, is_number
 from ..features import filters, validation
 from ..features.linking import with_link_look
 from ..formula import ParseError, defaults, excel_compat, parse_formula, to_formula
-from ..model import tables
+from ..model import positions, tables
 from ..model.borders import DIAGONALS, SIDES, style_key
 from ..model.filter_state import AutoFilter
 from ..model.hyperlink import Hyperlink
@@ -389,6 +389,14 @@ def set_note(sheet: Sheet, r: int, c: int, text: str, author: str = "") -> Comma
     return SetNotes(sheet, notes, "Edit Note" if old is not None else "Add Note")
 
 
+def delete_notes(sheet: Sheet, rng: Ranges) -> Command | None:
+    found = positions.inside(sheet.notes, as_ranges(rng))
+    if not found:
+        return None
+    notes = {pos: note for pos, note in sheet.notes.items() if pos not in found}
+    return SetNotes(sheet, notes, "Delete Note" if len(found) == 1 else "Delete Notes")
+
+
 def toggle_note_visible(sheet: Sheet, r: int, c: int) -> Command | None:
     """Toggle a note between always shown and shown on hover."""
     from dataclasses import replace as replaced
@@ -406,7 +414,7 @@ def set_link(
     """`text` replaces the content if given, else an empty cell shows the
     target. Applies hyperlink look."""
     if not target:
-        return remove_link(sheet, r, c)
+        return remove_links(sheet, Range.cell(r, c))
     old = sheet.links.get((r, c))
     links = dict(sheet.links)
     links[(r, c)] = Hyperlink(target, tooltip)
@@ -425,17 +433,21 @@ def set_link(
     return Transaction(commands, "Edit Link" if old is not None else "Add Link")
 
 
-def remove_link(sheet: Sheet, r: int, c: int) -> Command | None:
+def remove_links(sheet: Sheet, rng: Ranges) -> Command | None:
     """Text stays, hyperlink look goes."""
-    if (r, c) not in sheet.links:
+    found = positions.inside(sheet.links, as_ranges(rng))
+    if not found:
         return None
-    links = dict(sheet.links)
-    del links[(r, c)]
+    links = {pos: link for pos, link in sheet.links.items() if pos not in found}
     commands: list[Command] = [SetLinks(sheet, links)]
-    style = with_link_look(sheet.style(r, c), False)
-    if style != sheet.style(r, c):
-        commands.append(SetCells(sheet, {(r, c): Content(sheet.raw(r, c), style)}))
-    return Transaction(commands, "Remove Link")
+    cells = {}
+    for pos in found:
+        style = with_link_look(sheet.style(*pos), False)
+        if style != sheet.style(*pos):
+            cells[pos] = Content(sheet.raw(*pos), style)
+    if cells:
+        commands.append(SetCells(sheet, cells))
+    return Transaction(commands, "Remove Link" if len(found) == 1 else "Remove Links")
 
 
 def pick_item(sheet: Sheet, r: int, c: int, item: validation.Item) -> Command | None:
