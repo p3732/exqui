@@ -684,6 +684,8 @@ def sort_and_filter(ctx):
     )
     yield from frames(2)
     yield from shot(win, "22b-filtered")
+    from exqui.ui.dialog.sort_dialog import SortDialog
+
     # the active cell in the base table
     mark = undo_mark(win)
     grid.select_range(Range.parse("A2"))
@@ -699,9 +701,23 @@ def sort_and_filter(ctx):
         "sorting from the popover sorts its data, not the data around the active cell",
     )
     undo_to(win, mark)
+    for name, column in (("A2", 18), ("R3", 18), ("S3", 17)):
+        grid.select_range(Range.parse(name))
+        grid._open_filter(1, column)
+        yield
+        pop.on_custom_sort()
+        yield
+        dialog = win.get_visible_dialog()
+        check(
+            isinstance(dialog, SortDialog)
+            and not pop.get_visible()
+            and dialog.target.autofilter
+            and [level.item.column for level in dialog.level_items] == [column - 17],
+            f"custom sort from the popover starts with its column, active cell {name}",
+        )
+        dialog.close()
+        yield
     # Sort dialog: by name, A–Z
-    from exqui.ui.dialog.sort_dialog import SortDialog
-
     grid.select_range(Range.parse("R3"))
     win.activate_action("win.sort-dialog", None)
     yield
