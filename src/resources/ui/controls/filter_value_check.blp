@@ -4,7 +4,14 @@ using Gtk 4.0;
 // one value of the filtered column; checked values stay shown. Toggling goes back to the
 // item in on_toggled (bindings through `template.item` are one-way)
 template $ExquiFilterValueCheck: CheckButton {
-  label: bind template.item as <$ExquiFilterValue>.label;
   active: bind template.item as <$ExquiFilterValue>.shown;
   toggled => $on_toggled();
+  // ellipsized, a long value would widen the popover
+  child: Label {
+    label: bind template.item as <$ExquiFilterValue>.label;
+    ellipsize: end;
+    xalign: 0;
+    has-tooltip: true;
+    query-tooltip => $on_query_tooltip();
+  };
 }

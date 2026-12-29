@@ -759,6 +759,7 @@ def filter_popover_layout(ctx):
 
     grid = ctx.grid
     texts = ["Name", *(f"Value {i:02}" for i in range(1, 31))]
+    texts[15] += " with a text too long for the popover"
     cells = {(r, 6): (text, DEFAULT_STYLE) for r, text in enumerate(texts)}
     ctx.win.document.execute(SetCells(ctx.sheet, cells))
     grid.select_range(Range.parse("G2"))
@@ -787,6 +788,12 @@ def filter_popover_layout(ctx):
         and pop.values_window.has_css_class("undershoot-bottom"),
         "scrolled off edges are marked",
     )
+    shortened = set()
+    for row in direct_children(pop.values_list):
+        value_check = row.get_first_child()
+        if value_check.get_child().emit("query-tooltip", 0, 0, False, Gtk.Tooltip()):
+            shortened.add(value_check.item.text)
+    check_eq(shortened, {texts[15]}, "only a shortened value has a tooltip")
     adjustment = pop.values_window.get_vadjustment()
     end = adjustment.get_upper() - adjustment.get_page_size()
     check(end > 0, "a long value list scrolls")

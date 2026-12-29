@@ -56,6 +56,11 @@ class FilterValueCheck(Gtk.CheckButton):
             item.shown = active
             self.get_ancestor(FilterPopover).update_filter()
 
+    @Gtk.Template.Callback()
+    def on_query_tooltip(self, label, _x, _y, _keyboard, tooltip) -> bool:
+        tooltip.set_text(label.get_text())
+        return label.get_layout().is_ellipsized()
+
 
 def _value_check(item: FilterValue) -> FilterValueCheck:
     return FilterValueCheck(item=item)
