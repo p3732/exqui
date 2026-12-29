@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: exqui\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 02:39+0100\n"
+"POT-Creation-Date: 2026-12-29 02:40+0100\n"
 "PO-Revision-Date: 2026-12-01 03:30+0100\n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -72,7 +72,10 @@ msgstr "Notizen beim Auswählen von Zellen anzeigen"
 msgid ""
 "When off, selecting a cell does not show its note. Hovering over the cell "
 "still does, and notes set to be shown stay visible."
-msgstr "Wenn deaktiviert, wird die Notiz einer Zelle nicht beim Auswählen angezeigt. Beim Überfahren der Zelle mit dem Mauszeiger erscheint sie weiterhin, und eingeblendete Notizen bleiben sichtbar."
+msgstr ""
+"Wenn deaktiviert, wird die Notiz einer Zelle nicht beim Auswählen angezeigt. "
+"Beim Überfahren der Zelle mit dem Mauszeiger erscheint sie weiterhin, und "
+"eingeblendete Notizen bleiben sichtbar."
 
 #: data/io.github.p3732.exqui.metainfo.xml.in
 msgid ""
@@ -1070,20 +1073,6 @@ msgstr "Werte durchsuchen"
 msgid "(Select All)"
 msgstr "(Alle auswählen)"
 
-#: src/resources/ui/controls/filter_popover.blp
-msgid "_Clear Filter"
-msgstr "Filter _löschen"
-
-#: src/resources/ui/controls/filter_popover.blp
-#: src/resources/ui/dialog/crop_dialog.blp
-#: src/resources/ui/dialog/custom_format_dialog.blp
-#: src/resources/ui/dialog/link_dialog.blp
-#: src/resources/ui/dialog/picture_border_dialog.blp
-#: src/resources/ui/dialog/table_options_dialog.blp
-#: src/resources/ui/dialog/validation_dialog.blp
-msgid "_Apply"
-msgstr "_Anwenden"
-
 #: src/resources/ui/controls/formula_bar.blp
 msgid "Cell Reference – type e.g. B5 or A1:C10 and press Enter"
 msgstr ""
@@ -1702,6 +1691,15 @@ msgstr "_Unten"
 #: src/resources/ui/dialog/crop_dialog.blp
 msgid "Remove _Cropping"
 msgstr "_Zuschnitt entfernen"
+
+#: src/resources/ui/dialog/crop_dialog.blp
+#: src/resources/ui/dialog/custom_format_dialog.blp
+#: src/resources/ui/dialog/link_dialog.blp
+#: src/resources/ui/dialog/picture_border_dialog.blp
+#: src/resources/ui/dialog/table_options_dialog.blp
+#: src/resources/ui/dialog/validation_dialog.blp
+msgid "_Apply"
+msgstr "_Anwenden"
 
 #: src/resources/ui/dialog/csv_save_dialog.blp
 msgid "Save as CSV?"
@@ -4190,6 +4188,11 @@ msgstr[1] ""
 msgid "Deleted sheet “{name}” (Ctrl+Z to undo)"
 msgstr "Tabellenblatt „{name}“ gelöscht (Strg+Z zum Rückgängigmachen)"
 
+#. it still shows the dropped filter
+#: src/ui/window/window.py
+msgid "Change dropped because of another user's edit"
+msgstr "Änderung wegen einer Bearbeitung durch andere verworfen"
+
 #: src/ui/window/window.py
 #, python-brace-format
 msgid "Defined name “{name}” for {target}"
@@ -4276,6 +4279,9 @@ msgstr[1] "{count} verknüpfte Arbeitsmappen aktualisiert"
 #, python-brace-format
 msgid "Open “{name}”"
 msgstr "„{name}“ öffnen"
+
+#~ msgid "_Clear Filter"
+#~ msgstr "Filter _löschen"
 
 #~ msgid "Do not show notes when selecting cells"
 #~ msgstr "Notizen beim Auswählen von Zellen nicht anzeigen"
