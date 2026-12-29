@@ -103,6 +103,31 @@ def test_discard(styled, applied):
     assert not doc.history.can_undo and not doc.history.modified
 
 
+def test_count_of_updates(styled):
+    """For commands adding to the current value."""
+    doc, sheet = styled
+
+    def add(direction):
+        doc.preview.show(
+            lambda: sheet_ops.step_values(
+                sheet, Range.parse("A1:A2"), direction * doc.preview.count
+            ),
+            ("values", direction),
+        )
+        return val(sheet, "A1"), val(sheet, "A2"), val(sheet, "B1")
+
+    assert [add(1), add(1), add(1)] == [(2, 3, 4), (3, 4, 6), (4, 5, 8)]
+    assert [add(-1), add(-1)] == [(3, 4, 6), (2, 3, 4)]
+    assert steps(doc) == ["Increase Value"]
+    doc.preview.confirm()
+    assert add(-1) == (1, 2, 2)  # counts from the start again
+    doc.undo()
+    doc.undo()
+    assert val(sheet, "A1") == 4
+    doc.undo()
+    assert val(sheet, "A1") == 1 and steps(doc) == []
+
+
 def test_another_key_confirms(styled):
     doc, sheet = styled
     resize(doc, sheet, 14, "A1")

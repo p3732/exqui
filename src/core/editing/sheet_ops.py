@@ -310,17 +310,17 @@ def value_step(number_format: str) -> float:
     return 0.01 if "%" in plain else 1.0
 
 
-def step_values(sheet: Sheet, rng: Ranges, direction: int) -> Command | None:
-    """Add `direction` (1/-1) units (value_step) to typed numbers; formulas,
-    text and empty cells stay. None if no numbers."""
+def step_values(sheet: Sheet, rng: Ranges, steps: int) -> Command | None:
+    """Add `steps` units (value_step) to typed numbers; formulas, text and empty
+    cells stay. None if no numbers."""
     out = {}
     for r, c, cell in _used_cells(sheet, rng):
         if cell.formula is not None or not is_number(cell.value) or isinstance(cell.value, bool):
             continue
-        value = cell.value + direction * value_step(cell.style.number_format)
+        value = cell.value + steps * value_step(cell.style.number_format)
         # 15 significant digits: no float noise like 0.060000000000000005
         out[(r, c)] = Content(format_general(float(f"{value:.15g}")), cell.style)
-    label = "Increase Value" if direction > 0 else "Decrease Value"
+    label = "Increase Value" if steps > 0 else "Decrease Value"
     return _set_cells(sheet, out, label)
 
 

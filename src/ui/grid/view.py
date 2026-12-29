@@ -19,6 +19,7 @@ from ...core.editing import guards, navigation, sheet_ops
 from ...core.editing.clipboard import ClipboardState, clip_to_used, copy_block
 from ...core.editing.commands import Command, SetSizes
 from ...core.editing.document import ChangeSet, Document
+from ...core.editing.preview import PREVIEW_TIMEOUT
 from ...core.editing.selection import Selection, SelectionMode
 from ...core.editing.sorting import SortKey
 from ...core.features import (
@@ -983,11 +984,14 @@ class GridView(
         self.apply_style(**{attr: not current})
 
     def step_values(self, direction: int) -> None:
-        """Step the selected numbers up or down by one unit."""
+        """Step the selected numbers up or down by one unit, one undo step per direction."""
+        ranges, preview = self.selection.ranges, self.doc.preview
+        key = (self.sheet, "values", ranges, direction)
         self._run_operation(
             Operation.EDIT,
             self.protected_range(ProtectedCells.SELECTION),
-            lambda: sheet_ops.step_values(self.sheet, self.selection.ranges, direction),
+            lambda: sheet_ops.step_values(self.sheet, ranges, direction * preview.count),
+            lambda build: preview.show(build, key, PREVIEW_TIMEOUT),
         )
 
     def clear_contents(self) -> None:

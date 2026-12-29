@@ -226,6 +226,8 @@ def test_step_values():
     wb.execute(sheet_ops.step_values(sheet, Range.parse("A1:A8"), -1))
     assert [val(sheet, f"A{i}") for i in (1, 4, 5, 6, 7)] == [5, 0.05, -0.5, 46095, 0.5]
     assert sheet_ops.step_values(sheet, Range.parse("A3"), 1) is None  # text only
+    wb.execute(sheet_ops.step_values(sheet, Range.parse("A1:A8"), 24))
+    assert [val(sheet, f"A{i}") for i in (1, 4, 5, 6, 7)] == [29, 0.29, 23.5, 46119, 1.5]
 
 
 @pytest.mark.parametrize(
