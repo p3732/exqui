@@ -645,6 +645,123 @@ def font_menu(ctx):
     yield from shot(font, "28l-font-icons-again")
 
 
+def font_size_steps(ctx):
+    """Stepping through sizes is one undo step."""
+    import os
+
+    from exqui.core.model.protection import (
+        ActionProtection,
+        EditRange,
+        Password,
+        SheetProtection,
+    )
+    from exqui.ui.dialog.dialogs import SaveChangesDialog
+    from exqui.ui.window import format as window_format
+    from gi.repository import Gio
+
+    win, grid, sheet = ctx.win, ctx.grid, ctx.sheet
+    history, preview = ctx.doc.history, ctx.doc.preview
+    _expand_sections(win)
+    spin, group = win.toolbar.font.font_size, win.toolbar.font_group
+
+    def size(cell=(1, 1)):
+        return sheet.style(*cell).font_size
+
+    def undo_steps():
+        return [label for _id, label, _inverse in history._undo]
+
+    timeout, window_format.PREVIEW_TIMEOUT = window_format.PREVIEW_TIMEOUT, 100
+    try:
+        grid.select_range(Range.parse("B2"))
+        yield
+        for points in (20, 21, 22):
+            spin.set_value(points)
+        check(
+            size() == 22 and undo_steps() == [] and _button(win, "win.undo").get_sensitive(),
+            "font size steps apply at once, are no undo steps yet, but can be undone",
+        )
+        check(win.get_focus() is grid, "changing the font size returns the focus to the grid")
+        yield from until(undo_steps, 300)
+        check_eq(undo_steps(), ["Font Size"], "font size steps are one undo step after a while")
+
+        spin.set_value(30)
+        spin.set_value(31)
+        undo(win)
+        check(size() == 22 and history.can_redo, "undo during the steps takes back all of them")
+        win.activate_action("win.redo", None)
+        check_eq(size(), 31, "redo brings the last size back")
+        undo(win, 2)
+        check(size() is None and undo_steps() == [], "nothing left to undo")
+
+        for points in (20, 21, 19, 18):
+            spin.set_value(points)
+        check_eq(undo_steps(), ["Font Size"], "smaller sizes after larger ones: another undo step")
+        undo(win)
+        check_eq(size(), 21, "undo takes back the smaller sizes only")
+        undo(win)
+
+        spin.set_value(20)
+        grid.select_range(Range.parse("B3"))
+        spin.set_value(24)
+        check(
+            size() == 20 and size((2, 1)) == 24 and undo_steps() == ["Font Size"],
+            "font size of another cell is another undo step",
+        )
+        undo(win, 2)
+
+        grid.select_range(Range.parse("B2"))
+        yield
+        history.mark_saved()
+        spin.set_value(20)
+        win.close()
+        yield
+        dialog = win.get_visible_dialog()
+        check(isinstance(dialog, SaveChangesDialog), "closing asks to save a size just changed")
+        dialog.force_close()
+        yield
+        win.file = Gio.File.new_for_path(os.path.join(ctx.outdir, "font-size.exqui"))
+        spin.set_value(21)
+        win.save()
+        check(
+            not history.modified and undo_steps()[-1:] == ["Font Size"],
+            "saving a size just changed leaves nothing unsaved",
+        )
+
+        win.activate_action("win.collapse-font-buttons", None)
+        yield from frames(3)
+        group.summary.popup()
+        yield from frames(3)
+        before = undo_steps()
+        spin.set_value(26)
+        spin.set_value(27)
+        check(
+            not preview._timer.added and undo_steps() == before and group.popover.get_visible(),
+            "font menu: no undo step while it is open",
+        )
+        group.popover.popdown()
+        check_eq(undo_steps(), [*before, "Font Size"], "closing the font menu adds the undo step")
+
+        sheet.protection = SheetProtection(allowed=frozenset({ActionProtection.FORMAT_CELLS}))
+        sheet.edit_ranges = [EditRange("Secret", (Range.parse("B2"),), Password.make("pw"))]
+        group.summary.popup()
+        yield from frames(3)
+        spin.set_value(33)
+        yield
+        alert = win.get_visible_dialog()
+        check(size() == 27 and alert is not None, "a password range asks before changing the size")
+        alert.emit("response", "edit")
+        alert.force_close()
+        check(
+            size() == 33 and preview._timer.added,
+            "confirmed: the size becomes an undo step by itself, as the menu was closed",
+        )
+        sheet.protection, sheet.edit_ranges = None, []
+        win.activate_action("win.collapse-font-buttons", None)
+        yield from frames(3)
+    finally:
+        window_format.PREVIEW_TIMEOUT = timeout
+
+
 def numbers_menu(ctx):
     win, sheet = ctx.win, ctx.sheet
     ctx.grid.select_range(Range.parse("B2"))

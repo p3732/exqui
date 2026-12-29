@@ -116,6 +116,7 @@ STEPS = [
     toolbar.redo_button,
     toolbar.collapsible_sections,
     toolbar.font_menu,
+    toolbar.font_size_steps,
     toolbar.numbers_menu,
     toolbar.cells_menu,
     toolbar.data_menu,
