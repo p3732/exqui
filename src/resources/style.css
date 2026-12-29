@@ -258,3 +258,25 @@ popover.menu.exqui-cell-type-menu list.navigation-sidebar > row {
 popover.menu.exqui-cell-type-menu separator {
   margin: 3px 0;
 }
+
+/* filter popover: the values reach the edges and are clickable up to them */
+popover.exqui-filter-popover > contents {
+  padding: 0;
+}
+
+.exqui-filter-popover scrolledwindow {
+  border-radius: 0 0 15px 15px;
+}
+
+.exqui-filter-popover scrolledwindow list {
+  background: none;
+  padding-bottom: 6px;
+}
+
+.exqui-filter-popover scrolledwindow list > row {
+  padding: 0;
+}
+
+.exqui-filter-popover checkbutton {
+  padding: 5px 12px;
+}

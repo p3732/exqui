@@ -94,6 +94,7 @@ STEPS = [
     data.data_validation,
     data.tables,
     data.sort_and_filter,
+    data.filter_popover_layout,
     annotations.links,
     annotations.notes,
     search.find_and_replace,
