@@ -830,6 +830,9 @@ def filter_popover_layout(ctx):
     ctx.win.set_focus_visible(True)
     yield from frames(2)
     yield from shot(pop, "22c-filter-popover-focus")
+    pop.child_focus(Gtk.DirectionType.TAB_FORWARD)
+    focus = pop.get_root().get_focus()
+    check(focus is None or not focus.is_ancestor(pop.values_list), "Tab leaves the value list")
     pop.condition_dropdown.set_selected(7)  # between
     yield from frames(3)
     yield from shot(pop, "22c-filter-popover-condition")

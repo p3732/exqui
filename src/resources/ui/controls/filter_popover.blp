@@ -130,6 +130,8 @@ template $ExquiFilterPopover: Popover {
         max-content-height: 240;
 
         ListView values_list {
+          tab-behavior: item; // arrow keys move between values
+
           model: NoSelection {
             model: found_values;
           };
