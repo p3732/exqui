@@ -137,7 +137,7 @@ def links(ctx):
         {_("Edit _Link…"), _("Open Li_nk"), _("Remove Lin_k")} <= set(labels),
         "context menu: edit/open/remove link",
     )
-    win.activate_action("win.remove-link", None)
+    win.activate_action("win.remove-links", None)
     check((1, 9) not in sheet.links and not sheet.style(1, 9).underline, "remove link")
     undo(win, 3)  # remove, internal link, web link
     check(sheet.links == {} and sheet.raw(1, 9) == "", "undo links")
@@ -254,7 +254,7 @@ def notes(ctx):
     )
     key(grid, Gdk.KEY_Delete)  # clear contents keeps the note
     check((2, 1) in sheet.notes, "Delete key keeps the note")
-    win.activate_action("win.delete-note", None)
+    win.activate_action("win.delete-notes", None)
     check((2, 1) not in sheet.notes, "delete note")
     undo(win, 3)  # delete note, clear contents, add note
     check_eq(sheet.notes, {}, "undo notes")

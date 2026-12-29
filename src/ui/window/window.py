@@ -181,9 +181,9 @@ GUARDED = {
             "chart-to-sheet",
         )
     },
-    "delete-note": (Operation.NOTE, None),
+    "delete-notes": (Operation.NOTE, None),
     "edit-link": (Operation.LINK, ProtectedCells.ACTIVE),
-    "remove-link": (Operation.LINK, ProtectedCells.ACTIVE),
+    "remove-links": (Operation.LINK, ProtectedCells.SELECTION),
     "create-table": (Operation.TABLE, ProtectedCells.SELECTION),
     "table-options": (Operation.TABLE, ProtectedCells.SELECTION),
     "filter": (Operation.FILTER_BUTTONS, ProtectedCells.SELECTION),
@@ -525,7 +525,7 @@ class ExquiWindow(
         add("pivot-table", lambda *_: self._pivot_dialog())
         add("choose-from-list", on_grid(lambda g: g.show_list()))
         add("edit-note", open_dialog(NoteDialog))
-        add("delete-note", on_grid(lambda g: g.delete_note()))
+        add("delete-notes", on_grid(lambda g: g.delete_notes()))
         add("edit-link", open_dialog(LinkDialog))
         add("open-link", lambda *_: self._open_active_link())
         add("create-table", lambda *_: self._create_table())
@@ -546,7 +546,7 @@ class ExquiWindow(
             on_grid(lambda g: g.execute_command(sheet_ops.reapply_filters(g.sheet))),
         )
         add("table-options", lambda *_: self._table_options())
-        add("remove-link", on_grid(lambda g: g.remove_link()))
+        add("remove-links", on_grid(lambda g: g.remove_links()))
         add(
             "search",
             lambda a, _p: self.set_search(not a.get_state().get_boolean()),

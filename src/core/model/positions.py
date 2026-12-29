@@ -13,6 +13,11 @@ from typing import Any
 from ..base.address import Axis, Range
 
 
+def inside(items: dict, ranges: list[Range]) -> set[tuple[int, int]]:
+    """Positions of items within any of ranges."""
+    return {pos for pos in items if any(rng.contains(*pos) for rng in ranges)}
+
+
 def insert_lines(items: dict, axis: Axis, index: int, count: int) -> dict:
     """Entries at or after `index` move by `count` (dropped past the sheet end)."""
     out: dict = {}
