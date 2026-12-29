@@ -6,6 +6,7 @@
 import pytest
 from exqui.core.base.address import MAX_COLS, MAX_ROWS, Axis, Range
 from exqui.core.base.values import NAME
+from exqui.core.editing import sheet_ops, table_ops
 from exqui.core.editing.commands import (
     AddSheet,
     InsertLines,
@@ -19,6 +20,8 @@ from exqui.core.editing.commands import (
     SetSizes,
 )
 from exqui.core.evaluation import engine as calc
+from exqui.core.features import filters
+from exqui.core.model.filter_state import Criterion
 from exqui.core.model.sheet import DEFAULT_STYLE, Content, Sheet
 from helpers import make, put, ref_target, val
 
@@ -109,6 +112,18 @@ def test_layout_changes_do_not_recalculate(command, evaluations):
     assert changes[-1].structure and not changes[-1].cells
     wb.undo()
     assert evaluations == []
+
+
+def test_table_filters_recalculate_only_subtotals(evaluations):
+    wb, sheet = make({"A1": "Qty", "A2": "1", "A3": "2", "B2": "=Table1[Qty]*2"})
+    wb.execute(table_ops.create_table(wb.workbook, sheet, Range.parse("A1:A3"))[0])
+    put(wb, sheet, {"C1": "=SUBTOTAL(9,Table1[Qty])"})
+    evaluations.clear()
+    criterion = Criterion(0, "values", ("1",))
+    wb.execute(sheet_ops.set_criterion(sheet, filters.area_at(sheet, 0, 0), 0, criterion))
+    assert val(sheet, "C1") == 1 and evaluations == [(0, 2)]
+    wb.execute(table_ops.set_table_options(sheet, sheet.tables[0], "Sales", True, False))
+    assert sheet.raw(1, 1) == "=Sales[Qty]*2" and (1, 1) in evaluations
 
 
 def test_hidden_rows_recalculate_subtotals(evaluations):
