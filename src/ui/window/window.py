@@ -187,6 +187,7 @@ GUARDED = {
     "create-table": (Operation.TABLE, ProtectedCells.SELECTION),
     "table-options": (Operation.TABLE, ProtectedCells.SELECTION),
     "filter": (Operation.FILTER_BUTTONS, ProtectedCells.SELECTION),
+    "toggle-filter": (Operation.FILTER_BUTTONS, ProtectedCells.SELECTION),
     "sort-ascending": (Operation.SORT, ProtectedCells.SORT),
     "sort-descending": (Operation.SORT, ProtectedCells.SORT),
     "sort-dialog": (Operation.SORT, ProtectedCells.SORT),
@@ -233,6 +234,7 @@ SINGLE_RANGE = frozenset(
         "sort-descending",
         "sort-dialog",
         "filter",
+        "toggle-filter",
         "insert-chart",
     )
 )
@@ -493,8 +495,9 @@ class ExquiWindow(
             lambda *_: self._toggle_merge(),
             state=GLib.Variant.new_boolean(False),
         )
-        # stateless variant (menu labels follow the state)
+        # stateless variants (menu labels follow the state)
         add("toggle-merge", lambda *_: self._toggle_merge())
+        add("toggle-filter", lambda *_: self._toggle_filter())
         add("unavailable", lambda *_: None).set_enabled(False)  # insensitive menu entries
         for name, axis, hide in (
             ("hide-rows", Axis.ROW, True),

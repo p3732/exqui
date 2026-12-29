@@ -712,7 +712,7 @@ def sort_and_filter(ctx):
         ),
         "data group in the toolbar",
     )
-    win.activate_action("win.filter", None)  # off again
+    win.activate_action("win.toggle-filter", None)  # off again, as from the context menu
     check(sheet.autofilter is None and not sheet.rows.filtered, "filter removed")
     # without a filter, the header switch decides the column names
     grid.select_range(Range.parse("R3"))
