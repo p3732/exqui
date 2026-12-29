@@ -566,6 +566,11 @@ def insert_lines(sheet: Sheet, axis: Axis, sel: Range, after: bool) -> Command:
 
 
 def delete_lines(sheet: Sheet, axis: Axis, sel: Range) -> Command:
+    """Delete the lines sel spans, but never all of them."""
+    if axis == Axis.ROW and sel.is_full_cols:
+        raise OperationError(_("Cannot delete all rows"))
+    if axis == Axis.COL and sel.is_full_rows:
+        raise OperationError(_("Cannot delete all columns"))
     first, last = axis.span(sel)
     return DeleteLines(sheet, axis, first, last - first + 1)
 
