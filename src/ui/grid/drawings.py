@@ -382,8 +382,12 @@ class GridDrawingsMixin:
         if not self.allowed(Operation.DRAWING):
             return
 
-        def build() -> SetDrawings:
+        def build() -> SetDrawings | None:
             d = self.sheet.drawings[index]
+            old = anchoring.rect(self.sheet, d.anchor)
+            # moving back and forth may not restore fractions exactly
+            if all(abs(a - b) < 0.01 for a, b in zip(rect, old, strict=True)):
+                return None
             x, y, w, h = rect
             new = anchoring.anchored(self.sheet, x, y, w, h, d.anchor.behavior)
             if d.anchor.end is None:  # one-cell anchor: a size, no end cell
@@ -394,8 +398,8 @@ class GridDrawingsMixin:
 
         if preview:
             self.doc.preview.show(build, (self.sheet, "drawing", index), PREVIEW_TIMEOUT)
-        else:
-            self.doc.execute(build())
+        elif (command := build()) is not None:
+            self.doc.execute(command)
 
     def drawing_key(self, keyval: int, state) -> bool:
         """Keys while a picture is selected: arrows nudge (Ctrl: 10 px), Delete removes,
