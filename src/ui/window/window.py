@@ -493,9 +493,9 @@ class ExquiWindow(
             lambda *_: self._toggle_merge(),
             state=GLib.Variant.new_boolean(False),
         )
-        # stateless variants (menu labels follow the state)
-        add("toggle-freeze", on_grid(lambda g: g.toggle_freeze()))
+        # stateless variant (menu labels follow the state)
         add("toggle-merge", lambda *_: self._toggle_merge())
+        add("unavailable", lambda *_: None).set_enabled(False)  # insensitive menu entries
         for name, axis, hide in (
             ("hide-rows", Axis.ROW, True),
             ("show-rows", Axis.ROW, False),

@@ -228,6 +228,7 @@ template $ExquiGridView: Widget {
   }
 }
 
+// cells, rows or columns of one range, filled in Python
 menu grid_menu {
   section {
     display-hint: "horizontal-buttons";
@@ -257,107 +258,92 @@ menu grid_menu {
     }
   }
 
-  // labels double as tooltips
-  section {
+  // insert, hide and delete rows and columns, or the same in lines_menu
+  section insert_section {
     display-hint: "horizontal-buttons";
-
-    item {
-      label: _("Insert Rows Above");
-      action: "win.insert-rows-above";
-      verb-icon: "exqui-insert-rows-above-symbolic";
-    }
-
-    item {
-      label: _("Insert Rows Below");
-      action: "win.insert-rows-below";
-      verb-icon: "exqui-insert-rows-below-symbolic";
-    }
-
-    item {
-      label: _("Insert Columns Left");
-      action: "win.insert-cols-left";
-      verb-icon: "exqui-insert-cols-left-symbolic";
-    }
-
-    item {
-      label: _("Insert Columns Right");
-      action: "win.insert-cols-right";
-      verb-icon: "exqui-insert-cols-right-symbolic";
-    }
   }
 
-  // hide/show rows or columns, filled in Python
   section lines_section {}
 
+  // what the cells have: link, filter, …
+  section cell_section {}
+
+  // create table, merge, protect
+  section range_section {}
+
+  // submenus, add note
+  section general_section {}
+}
+
+menu lines_menu {
+  section lines_menu_insert {
+    display-hint: "horizontal-buttons";
+  }
+
+  section lines_menu_section {}
+}
+
+menu sort_menu {}
+
+// several ranges
+menu ranges_menu {
   section {
+    display-hint: "horizontal-buttons";
+    // insensitive: only for one range
     item {
-      label: _("_Delete Rows");
-      action: "win.delete-rows";
+      label: _("Cut");
+      action: "win.unavailable";
+      verb-icon: "edit-cut-symbolic";
     }
 
     item {
-      label: _("D_elete Columns");
-      action: "win.delete-cols";
+      label: _("Copy");
+      action: "win.unavailable";
+      verb-icon: "edit-copy-symbolic";
+    }
+
+    item {
+      label: _("Paste");
+      action: "win.unavailable";
+      verb-icon: "edit-paste-symbolic";
+    }
+
+    item {
+      label: _("Clear Contents");
+      action: "win.clear";
+      verb-icon: "edit-clear-symbolic";
     }
   }
 
-  // only with protected cells selected, filled in Python
-  section protection_section {}
+  section ranges_section {}
+}
 
-  // filled in Python
-  section table_section {}
+// copied into the insert sections, labels double as tooltips
+menu insert_rows_buttons {
+  item {
+    label: _("Insert Rows Above");
+    action: "win.insert-rows-above";
+    verb-icon: "exqui-insert-rows-above-symbolic";
+  }
 
-  // labels follow the state (set in Python); plain items keep text left-aligned
-  section state_section {
-    item {
-      label: _("_Merge Cells");
-      action: "win.toggle-merge";
-    }
+  item {
+    label: _("Insert Rows Below");
+    action: "win.insert-rows-below";
+    verb-icon: "exqui-insert-rows-below-symbolic";
+  }
+}
 
-    item {
-      label: _("Cond_itional Formatting…");
-      action: "win.conditional";
-    }
+menu insert_cols_buttons {
+  item {
+    label: _("Insert Columns Left");
+    action: "win.insert-cols-left";
+    verb-icon: "exqui-insert-cols-left-symbolic";
+  }
 
-    item {
-      label: _("Data _Validation…");
-      action: "win.validation";
-    }
-
-    // filled like state_section
-    submenu sort_menu {
-      label: _("Sort and _Filter");
-
-      item {
-        label: _("Sort _A–Z");
-        action: "win.sort-ascending";
-      }
-    }
-
-    // filled like state_section
-    submenu more_menu {
-      label: _("_More");
-
-      item {
-        label: _("Add _Link…");
-        action: "win.edit-link";
-      }
-
-      item {
-        label: _("Add N_ote…");
-        action: "win.edit-note";
-      }
-
-      item {
-        label: _("Define _Name…");
-        action: "win.names";
-      }
-
-      item {
-        label: _("_Freeze Panes");
-        action: "win.toggle-freeze";
-      }
-    }
+  item {
+    label: _("Insert Columns Right");
+    action: "win.insert-cols-right";
+    verb-icon: "exqui-insert-cols-right-symbolic";
   }
 }
 

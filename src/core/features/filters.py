@@ -36,6 +36,12 @@ class Area:
     table: object = None  # model.tables.Table; None: the sheet's AutoFilter
     buttons: bool = True
 
+    @property
+    def range(self) -> Range:
+        """Data rows with the header."""
+        top = self.header if self.header is not None else self.data.top
+        return Range(top, self.data.left, self.data.bottom, self.data.right)
+
     def criterion(self, column: int) -> Criterion | None:
         for c in self.criteria:
             if c.column == column:
@@ -66,10 +72,20 @@ def areas(sheet) -> list[Area]:
 
 def area_at(sheet, row: int, col: int) -> Area | None:
     for area in areas(sheet):
-        top = area.header if area.header is not None else area.data.top
-        if top <= row <= area.data.bottom and area.data.left <= col <= area.data.right:
+        if area.range.contains(row, col):
             return area
     return None
+
+
+def is_filtered(sheet, rng: Range) -> bool:
+    """Whether rng touches an area with criteria."""
+    return any(area.criteria and area.range.intersect(rng) is not None for area in areas(sheet))
+
+
+def is_orphaned(sheet) -> bool:
+    """Whether rows are still filtered without any criteria, e.g. after deleting the column that
+    had them or converting the table."""
+    return bool(sheet.rows.filtered) and not any(area.criteria for area in areas(sheet))
 
 
 # ------------------------------------------------------------ matching

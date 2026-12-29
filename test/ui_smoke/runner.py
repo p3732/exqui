@@ -81,6 +81,7 @@ STEPS = [
     grid.multi_selection,
     grid.header_context_menu,
     grid.context_menu,
+    grid.context_menu_entries,
     structure.close_sheet_tab,
     formatting.toolbar_styles,
     files.pdf_export,

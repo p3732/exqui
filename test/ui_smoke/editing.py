@@ -143,7 +143,9 @@ def selection_menu(ctx):
     button.popup()
     yield from frames(3)
     check(
-        menu.get_visible() and entry(_("_Delete Rows")) and not entry(_("_Merge Cells")),
+        menu.get_visible()
+        and entry(ngettext("_Delete Row", "_Delete {count} Rows", 1))
+        and not entry(_("_Merge Cells")),
         "one cell selected: the grid's context menu without merging",
     )
     button.popdown()

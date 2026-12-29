@@ -282,6 +282,23 @@ def test_row_counts_of_filtered_area():
     assert filters.row_counts(sheet, area) == (3, 5)
 
 
+def test_filtered_ranges_and_orphaned_rows():
+    wb, sheet = people()
+    wb.execute(sheet_ops.toggle_filter(sheet, R("B3"), (2, 1))[0])  # A1:D6
+    assert not filters.is_filtered(sheet, R("A1"))  # only buttons
+    area = filters.area_at(sheet, 0, 0)
+    wb.execute(sheet_ops.set_criterion(sheet, area, 2, Criterion(2, "values", ("Bonn",))))
+    inside = ("A1", "D6", "A1:Z9", "D6:F8")  # header, last cell, around, overlapping
+    outside = ("E1", "A7", "E1:F9")
+    assert [filters.is_filtered(sheet, R(rng)) for rng in inside] == [True] * len(inside)
+    assert [filters.is_filtered(sheet, R(rng)) for rng in outside] == [False] * len(outside)
+    assert not filters.is_orphaned(sheet)
+    wb.execute(DeleteLines(sheet, Axis.COL, 2, 1))  # the filtered column
+    assert sheet.rows.filtered and filters.is_orphaned(sheet)
+    wb.execute(sheet_ops.clear_filters(sheet))
+    assert not sheet.rows.filtered and not filters.is_orphaned(sheet)
+
+
 def test_clear_filters_of_two_tables():
     wb, sheet = make({"A1": "h", "A2": "1", "A3": "2", "C1": "h", "C2": "1", "C3": "2"})
     for rng in ("A1:A3", "C1:C3"):

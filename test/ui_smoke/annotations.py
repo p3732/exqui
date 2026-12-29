@@ -28,12 +28,9 @@ def links(ctx):
     from exqui.ui.dialog.link_dialog import LinkDialog
 
     grid.select_range(Range.parse("J2"))
-    grid._rebuild_context_menu()
     labels = context_labels(grid)
-    check(
-        _("Add _Link…") in labels and _("Open Li_nk") not in labels,
-        f"context menu offers Add Link ({labels})",
-    )
+    links = {_("Open Li_nk"), _("Edit _Link…"), _("Remove Lin_k")}
+    check(not links & set(labels), f"no link entries in the context menu ({labels})")
     check(
         "<Control>k"
         in [
@@ -135,7 +132,6 @@ def links(ctx):
         f"other links are not opened ({toasts})",
     )
     grid.select_range(Range.parse("J2"))
-    grid._rebuild_context_menu()
     labels = context_labels(grid)
     check(
         {_("Edit _Link…"), _("Open Li_nk"), _("Remove Lin_k")} <= set(labels),
@@ -155,7 +151,6 @@ def notes(ctx):
     from exqui.ui.dialog.note_dialog import NoteDialog
 
     grid.select_range(Range.parse("B3"))
-    grid._rebuild_context_menu()
     labels = context_labels(grid)
     check(
         _("Add N_ote…") in labels and _("Delete Not_e") not in labels,
@@ -252,7 +247,6 @@ def notes(ctx):
         "setting on: the selected cell's note shown again",
     )
     grid.select_range(Range.parse("B3"))
-    grid._rebuild_context_menu()
     labels = context_labels(grid)
     check(
         _("Edit N_ote…") in labels and _("Delete Not_e") in labels,
