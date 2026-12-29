@@ -6,7 +6,7 @@
 from exqui.core.base.address import Range
 from exqui.core.model.operations import Operation
 from exqui.core.model.protection import ActionProtection
-from gi.repository import Adw, Gio, Gtk
+from gi.repository import Adw, Gtk
 
 from .util import (
     check,
@@ -84,41 +84,24 @@ def cells_sheet_workbook(ctx):
     yield from shot(win, "24a-locked-cell")
 
     def lock_entries(rng):
+        """Protection entries of the context menu."""
         grid.select_range(Range.parse(rng))
-        labels = context_labels(grid)
-        section = grid.protection_section
-        shown = [
-            section.get_item_attribute_value(i, "label", None).get_string()
-            for i in range(section.get_n_items())
-        ]
-        return shown, _("_Protect Cells") in labels
+        wanted = [_("_Unprotect Cells"), _("_Protect Cells")]
+        return [label for label in context_labels(grid) if label in wanted]
 
     # T2:U3: the active cell is not locked
     check_eq(
         {rng: lock_entries(rng) for rng in ("U2", "T2:U3", "T2")},
         {
-            "U2": ([_("_Unprotect Cells")], False),
-            "T2:U3": ([_("_Unprotect Cells"), _("_Protect Cells")], False),
-            "T2": ([], True),
+            "U2": [_("_Unprotect Cells")],
+            "T2:U3": [_("_Unprotect Cells"), _("_Protect Cells")],
+            "T2": [_("_Protect Cells")],
         },
         "context menu: Unprotect Cells for locked cells, both entries for mixed ones",
     )
-    more = grid.more_menu
-    actions = [
-        more.get_item_attribute_value(i, "action", None).get_string()
-        for i in range(more.get_n_items())
-    ]
     check(
-        "win.lock-cells" in actions and win.lookup_action("lock-cells").get_state_type() is None,
-        "context menu: Protect Cells in the submenu without a checkmark",
-    )
-    menu = grid.grid_menu
-    sections = [menu.get_item_link(i, Gio.MENU_LINK_SECTION) for i in range(menu.get_n_items())]
-    before = sections[sections.index(grid.protection_section) - 1]
-    check_eq(
-        before.get_item_attribute_value(1, "label", None).get_string(),
-        _("D_elete Columns"),
-        "context menu: Unprotect Cells right below the delete entries",
+        win.lookup_action("lock-cells").get_state_type() is None,
+        "context menu: Protect Cells without a checkmark",
     )
     mark = undo_mark(win)
     lock_entries("T2:U3")
@@ -173,7 +156,7 @@ def cells_sheet_workbook(ctx):
         all(sheet.style(r, c).locked is True for r in (1, 2) for c in (20, 21)),
         "Protect Cells locks all selected cells",
     )
-    check_eq(lock_entries("U2:V3"), ([_("_Unprotect Cells")], False), "all locked: one entry")
+    check_eq(lock_entries("U2:V3"), [_("_Unprotect Cells")], "all locked: one entry")
     undo_to(win, mark)
     grid.select_range(Range.parse("U2"))
     yield
@@ -316,12 +299,9 @@ def cells_sheet_workbook(ctx):
     )
     # Sheet Protection: Active switch and permissions, no password
     grid.select_range(Range.parse("V2"))
-    grid._rebuild_context_menu()
     labels = context_labels(grid)
     check(
-        "_Sheet Protection…" not in labels
-        and _("_Protect Cells") in labels
-        and _("_Freeze Panes") not in labels,
+        "_Sheet Protection…" not in labels and _("_Protect Cells") in labels,
         f"context menu entries ({labels})",
     )
     win.activate_action("win.sheet-protection", None)

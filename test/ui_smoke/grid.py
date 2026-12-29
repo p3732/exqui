@@ -5,7 +5,7 @@
 
 from dataclasses import replace
 
-from exqui.core.base.address import Range, parse_cell
+from exqui.core.base.address import Axis, Range, parse_cell
 from exqui.core.editing.commands import SetCells
 from exqui.core.model.sheet import DEFAULT_STYLE
 from exqui.core.text.formatting import cell_type_format
@@ -20,7 +20,9 @@ from .util import (
     check_eq,
     click,
     drag,
+    frames,
     key,
+    menu_groups,
     put,
     shot,
     type_text,
@@ -355,9 +357,11 @@ def header_context_menu(ctx):
             sec.get_item_attribute_value(i, "action", GLib.VariantType.new("s")).get_string()
             for i in range(sec.get_n_items())
         ]
-        wanted = ["win.hide-cols"] if name.startswith("column") else ["win.hide-rows"]
-        check(
-            entries == wanted, f"{name} header menu offers hiding the selection's lines ({entries})"
+        axis = "cols" if name.startswith("column") else "rows"
+        check_eq(
+            entries,
+            [f"win.hide-{axis}", f"win.delete-{axis}"],
+            f"{name} header menu offers hiding and deleting the selection's lines only",
         )
         grid.context_menu.popdown()
     grid._on_context_menu(None, 1, (grid.col_x(1) + 5) * z, HEADER_HEIGHT / 2 * z)
@@ -374,6 +378,246 @@ def header_context_menu(ctx):
         "right-click on another column header selects that column",
     )
     grid.context_menu.popdown()
+    yield
+
+
+def context_menu_entries(ctx):
+    """Which entries the context menu has for a selection."""
+    from exqui.core.editing import sheet_ops, table_ops
+    from exqui.core.editing.commands import SetNotes, SetValidation
+    from exqui.core.features import filters
+    from exqui.core.model.filter_state import Criterion
+    from exqui.core.model.notes import Note
+    from exqui.core.model.validation_rule import ValidationRule
+
+    win, grid, sheet, run = ctx.win, ctx.grid, ctx.sheet, ctx.win.document.execute
+    counted = {}  # English label with a number: translated
+
+    def count(one, several, n):
+        label = (one if n == 1 else several).format(count=n)
+        counted[label] = ngettext(one, several, n).format(count=n)
+        return label
+
+    def rows(n):
+        return count("_Delete Row", "_Delete {count} Rows", n)
+
+    def cols(n):
+        return count("D_elete Column", "D_elete {count} Columns", n)
+
+    def hide_rows(n):
+        return count("_Hide Row", "_Hide Rows", n)
+
+    def hide_cols(n):
+        return count("_Hide Column", "_Hide Columns", n)
+
+    clipboard = ["Cut", "Copy", "Paste", "Clear Contents"]
+    insert_rows = ["Insert Rows Above", "Insert Rows Below"]
+    insert_cols = ["Insert Columns Left", "Insert Columns Right"]
+    note, protect = "Add N_ote…", "_Protect Cells"
+
+    def lines(n_rows, n_cols):
+        return "Row_s and Columns", [insert_rows + insert_cols, [rows(n_rows), cols(n_cols)]]
+
+    def sort(toggle="Add _Filter"):
+        entries = ["Sort _A–Z", "Sort _Z–A", "_Custom Sort…", toggle]
+        return "Sort and _Filter", [entries]
+
+    def text(label):
+        return counted.get(label) or _(label)
+
+    def translated(groups):
+        return [
+            [(text(e[0]), translated(e[1])) if isinstance(e, tuple) else text(e) for e in group]
+            for group in groups
+        ]
+
+    def same_keys(groups):
+        """Access keys used twice in a menu or one of its submenus."""
+        entries = [e for group in groups for e in group]
+        labels = [e[0] if isinstance(e, tuple) else e for e in entries]
+        keys = [label[label.index("_") + 1].upper() for label in labels if "_" in label]
+        twice = [key for key in keys if keys.count(key) > 1]
+        return twice + [k for e in entries if isinstance(e, tuple) for k in same_keys(e[1])]
+
+    def is_translated(groups):
+        """Whether no text is left in English (else translated and English keys are mixed)."""
+        entries = [e if isinstance(e, tuple) else (e, []) for group in groups for e in group]
+        return all(text(label) != label and is_translated(sub) for label, sub in entries)
+
+    def check_keys(title, groups):
+        languages = [groups, translated(groups)] if is_translated(groups) else [groups]
+        check_eq([k for x in languages for k in same_keys(x)], [], f"access keys: {title}")
+
+    together = set()  # entries of single cells and ranges, which can have all of them
+
+    def expect(title, select, *groups, kind="cell"):
+        if isinstance(select, str):
+            grid.select_range(Range.parse(select))
+        else:
+            select()
+        expected = [clipboard, *groups]
+        shown = menu_groups(grid.selection_menu(kind))
+        check_eq(shown, translated(expected), f"context menu: {title}")
+        check_keys(title, expected)
+        labels = [e[0] if isinstance(e, tuple) else e for group in groups for e in group]
+        if "Row_s and Columns" in labels:
+            together.update(labels)
+
+    all_buttons = insert_rows + insert_cols
+    select = grid.selection
+    expect("one cell", "J9", all_buttons, [rows(1), cols(1)], [protect], [note])
+    table = "Create _Table…"
+    merge = "_Merge Cells"
+    expect("range", "B2:D5", [table, merge, protect], [lines(4, 3), sort()])
+    expect("range in one row: no sorting", "B2:D2", [merge, protect], [lines(1, 3)])
+    expect("range in one column", "B2:B5", [merge, protect], [lines(4, 1), sort()])
+    expect(
+        "whole row",
+        lambda: select.select_rows(2),
+        insert_rows,
+        [hide_rows(1), rows(1)],
+        [protect],
+    )
+    expect(
+        "whole rows: no sorting",
+        lambda: select.select_rows(2, 3),
+        insert_rows,
+        [hide_rows(2), rows(2)],
+        [protect],
+    )
+    expect(
+        "whole column",
+        lambda: select.select_cols(1),
+        insert_cols,
+        [hide_cols(1), cols(1)],
+        [protect],
+        [sort()],
+    )
+    expect(
+        "column header of a range",
+        "B2:C3",
+        insert_cols,
+        [hide_cols(2), cols(2)],
+        [protect],
+        [sort()],
+        kind="col",
+    )
+    expect(
+        "row header of a range",
+        "B2:C3",
+        insert_rows,
+        [hide_rows(2), rows(2)],
+        [protect],
+        kind="row",
+    )
+    expect("everything", select.select_all, [protect], [sort()])
+    expect("everything, row header", select.select_all, [protect], kind="row")
+    run(sheet_ops.hide_lines(sheet, Axis.ROW, Range.parse("A7"), True))
+    show_rows = "_Show Hidden Rows"
+    expect(
+        "rows around a hidden one",
+        lambda: select.select_rows(5, 7),
+        insert_rows,
+        [show_rows, hide_rows(3), rows(3)],
+        [protect],
+    )
+    expect("all rows, one hidden", select.select_all, [show_rows], [protect], kind="row")
+    undo(win)
+
+    # what a cell has is in the menu itself, rows and columns move to a submenu
+    run(sheet_ops.set_link(sheet, 6, 0, "https://www.gnome.org", "GNOME"))
+    put(win.document, sheet, {"A8": '=HYPERLINK("https://www.gnome.org","x")'})
+    run(SetNotes(sheet, {(8, 0): Note("a note", "me")}))
+    run(SetValidation(sheet, [ValidationRule((Range.parse("A10"),), "list", values=("a", "b"))]))
+    link_entries = ["Open Li_nk", "Edit _Link…", "Remove Lin_k"]
+    expect("link", "A7", link_entries, [protect], [lines(1, 1), note])
+    expect("HYPERLINK()", "A8", link_entries[:1], [protect], [lines(1, 1), note])
+    note_entries = ["Edit N_ote…", "Sho_w Note", "Delete Not_e"]
+    expect("note", "A9", note_entries, [protect], [lines(1, 1)])
+    expect("list", "A10", ["_Choose from List…"], [protect], [lines(1, 1), note])
+    run(SetNotes(sheet, {(6, 0): Note("a note", "me")}))
+    both = link_entries + note_entries
+    expect("link and note", "A7", both, [protect], [lines(1, 1)])
+    undo(win)
+
+    run(sheet_ops.toggle_filter(sheet, Range.parse("A1:D4"), (0, 0))[0])
+    area = filters.area_at(sheet, 0, 0)
+    run(sheet_ops.set_criterion(sheet, area, 1, Criterion(1, "values", ("3",))))
+    filter_entries = ["Cle_ar Filters", "Reappl_y Filters"]
+    expect("filtered cell", "A4", filter_entries, [protect], [lines(1, 1), note])
+    expect(
+        "filtered column",
+        lambda: select.select_cols(0),
+        insert_cols,
+        [hide_cols(1), cols(1)],
+        filter_entries,
+        [protect],
+        [sort("Remove _Filter")],
+    )
+    expect(
+        "filtered rows",
+        lambda: select.select_rows(1, 2),
+        insert_rows,
+        [hide_rows(2), rows(2)],
+        [protect],
+    )
+    expect("cell outside the filter", "J9", all_buttons, [rows(1), cols(1)], [protect], [note])
+    run(sheet_ops.delete_lines(sheet, Axis.COL, Range.parse("B1")))
+    check(sheet.rows.filtered == {1, 2}, "rows stay filtered after deleting the filter's column")
+    expect("rows without their filter", "J9", filter_entries, [protect], [lines(1, 1), note])
+    expect(
+        "row without its filter",
+        lambda: select.select_rows(0),
+        insert_rows,
+        [hide_rows(1), rows(1)],
+        filter_entries,
+        [protect],
+    )
+    win.activate_action("win.clear-filters", None)
+    check(not sheet.rows.filtered, "Clear Filters shows them again")
+    undo(win, 4)
+
+    run(sheet_ops.toggle_merge(sheet, Range.parse("F12:G13"))[0])
+    unmerge = "Un_merge Cells"
+    expect("merged cell", "F12", [unmerge, protect], [lines(2, 2), note])
+    expect("range with a merge", "F12:H14", [unmerge, protect], [lines(3, 3), sort()])
+    run(table_ops.create_table(win.workbook, sheet, Range.parse("A1:D4"))[0])
+    options = "_Table Options…"
+    expect("cell in a table", "B2", [options], [protect], [lines(1, 1), note])
+    expect(
+        "range in a table",
+        "B2:C3",
+        [options],
+        [merge, protect],
+        [lines(2, 2), sort("Remove _Filter")],
+    )
+
+    grid.select_range(Range.parse("F16"))
+    win.activate_action("win.lock-cells", None)
+    unprotect = "_Unprotect Cells"
+    expect("protected cell", "F16", [unprotect], [lines(1, 1), note])
+    run(sheet_ops.set_link(sheet, 15, 5, "https://www.gnome.org", "GNOME"))
+    expect("protected cell with a link", "F16", link_entries, [unprotect], [lines(1, 1), note])
+    undo(win)
+    expect(
+        "partly protected range",
+        "F16:G17",
+        [table, merge, unprotect, protect],
+        [lines(2, 2), sort()],
+    )
+
+    def two_cells():
+        select.set(20, 10)
+        select.add(22, 12)
+
+    def two_rows():
+        select.select_rows(20)
+        select.add(23, 0, "rows")
+
+    expect("several ranges", two_cells, [protect])
+    expect("several rows", two_rows, [hide_rows(2), protect])
+    # except adding what is there already
+    check_keys("a cell with everything", [sorted(together - {merge, table, note})])
     yield
 
 
@@ -429,6 +673,45 @@ def context_menu(ctx):
     yield
     check(not grid.context_menu.get_visible(), "insert item closes the context menu")
     check_eq(sheet.extent()[0], rows_before + 1, "insert item inserts a row")
+    undo(win)
+
+    def icon_buttons():
+        """Shown icon buttons by tooltip."""
+        buttons = (w for w in descendants(grid.context_menu) if w.get_css_name() == "button")
+        return {b.get_tooltip_text(): b for b in buttons if b.get_mapped() and b.get_tooltip_text()}
+
+    grid.select_range(Range.parse("B2:C3"))
+    grid._on_context_menu(None, 1, x, y)
+    yield from frames(2)
+    yield from shot(grid.context_menu, "05c-context-menu-range")
+    insert = _("Insert Rows Below")
+    check(insert not in icon_buttons(), "a range: rows and columns not in the menu itself")
+    grid.context_menu.set_property("visible-submenu", _("Row_s and Columns"))
+    yield from frames(2)
+    yield from shot(grid.context_menu, "05d-context-menu-lines")
+    buttons = icon_buttons()
+    check(insert in buttons, f"but icon buttons in the submenu ({list(buttons)})")
+    if insert in buttons:
+        buttons[insert].emit("clicked")
+    yield
+    check_eq(sheet.extent()[0], rows_before + 2, "as many rows inserted as selected")
+    undo(win)
+
+    # several ranges: only what works on all of them can be used
+    grid.select_range(Range.parse("B2"))
+    grid.selection.add(2, 2)
+    grid._on_context_menu(None, 1, x, y)
+    yield from frames(2)
+    yield from shot(grid.context_menu, "05e-context-menu-ranges")
+    buttons = icon_buttons()
+    check_eq(
+        {label: button.get_sensitive() for label, button in buttons.items()},
+        {_("Cut"): False, _("Copy"): False, _("Paste"): False, _("Clear Contents"): True},
+        "several ranges: cut, copy and paste insensitive",
+    )
+    buttons[_("Clear Contents")].emit("clicked")
+    yield
+    check(sheet.raw(1, 1) == sheet.raw(2, 2) == "", "Clear Contents empties all ranges")
     undo(win)
     grid.context_menu.popdown()
 

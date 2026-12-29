@@ -419,16 +419,10 @@ def tables(ctx):
     for rng in ("N3", "M2:N3"):
         grid.select_range(Range.parse(rng))
         labels = context_labels(grid)
-        section = grid.table_section
-        check_eq(
-            [
-                section.get_item_attribute_value(i, "label", None).get_string()
-                for i in range(section.get_n_items())
-            ],
-            [_("_Table Options…")],
+        check(
+            labels.count(_("_Table Options…")) == 1 and _("Create _Table…") not in labels,
             f"context menu in a table ({rng}): options instead of Create Table",
         )
-        check(_("_Table Options…") not in labels, "table options not in the More submenu too")
     grid.select_range(Range.parse("N3"))
     win.activate_action("win.table-options", None)
     yield

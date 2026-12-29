@@ -176,29 +176,32 @@ def find_buttons(widget, out):
     return out
 
 
-def context_menu_parts(grid):
-    """State-section labels, {submenu label: entry labels}."""
-    section = grid.state_section
-    main = [
-        section.get_item_attribute_value(i, "label", None).get_string()
-        for i in range(section.get_n_items())
-    ]
-    subs = {}
-    for i in range(section.get_n_items()):
-        sub = section.get_item_link(i, Gio.MENU_LINK_SUBMENU)
-        if sub is not None:
-            subs[main[i]] = [
-                sub.get_item_attribute_value(j, "label", None).get_string()
-                for j in range(sub.get_n_items())
-            ]
-    return main, subs
+def menu_groups(menu):
+    """Labels of a menu model per section, a submenu as (label, its groups)."""
+    groups, entries = [], []
+    for i in range(menu.get_n_items()):
+        section = menu.get_item_link(i, Gio.MENU_LINK_SECTION)
+        if section is not None:
+            groups += menu_groups(section)
+            continue
+        label = menu.get_item_attribute_value(i, "label", None).get_string()
+        submenu = menu.get_item_link(i, Gio.MENU_LINK_SUBMENU)
+        entries.append(label if submenu is None else (label, menu_groups(submenu)))
+    return groups + ([entries] if entries else [])
 
 
 def context_labels(grid):
-    """State-section labels incl. submenu entries, after a rebuild."""
-    grid._rebuild_context_menu()
-    main, subs = context_menu_parts(grid)
-    return main + [label for entries in subs.values() for label in entries]
+    """All labels of the context menu for the selection, incl. submenus."""
+
+    def labels(groups):
+        for entry in (entry for group in groups for entry in group):
+            if isinstance(entry, tuple):
+                yield entry[0]
+                yield from labels(entry[1])
+            else:
+                yield entry
+
+    return list(labels(menu_groups(grid.selection_menu())))
 
 
 def type_text(grid, text):

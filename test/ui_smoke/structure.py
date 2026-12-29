@@ -12,7 +12,6 @@ from .util import (
     check_eq,
     click,
     context_labels,
-    context_menu_parts,
     direct_children,
     frames,
     key,
@@ -169,58 +168,6 @@ def merged_cells(ctx):
     win.activate_action("win.redo", None)
     check_eq(sheet.merges, [Range.parse("B12:C13")], "redo merge")
     grid.select_range(Range.parse("B12"))
-    grid._rebuild_context_menu()
-    labels = context_labels(grid)
-    main, subs = context_menu_parts(grid)
-    check(
-        main[0] == _("Un_merge Cells")
-        and main[-2:] == [_("Sort and _Filter"), _("_More")]
-        and subs[_("_More")]
-        == [
-            _("Add _Link…"),
-            _("Add N_ote…"),
-            _("Define _Name…"),
-            _("Insert _Picture…"),
-            _("Insert C_hart…"),
-            _("_Protect Cells"),
-        ]
-        and subs[_("Sort and _Filter")][:4]
-        == [_("Sort _A–Z"), _("Sort _Z–A"), _("_Custom Sort…"), _("Add _Filter")],
-        f"context menu: state labels and the Sort and Filter / More submenus ({main}, {subs})",
-    )
-
-    def menu_labels(rng):
-        grid.select_range(Range.parse(rng))
-        grid._rebuild_context_menu()
-        return context_labels(grid)
-
-    labels = menu_labels("E20")
-    check(
-        _("_Merge Cells") not in labels and _("Un_merge Cells") not in labels,
-        f"no merge entry for a single cell ({labels})",
-    )
-    labels = menu_labels("E20:F21")
-    check(_("_Merge Cells") in labels, f"merge entry for several cells ({labels})")
-
-    def table_labels(rng):
-        menu_labels(rng)
-        section = grid.table_section
-        return [
-            section.get_item_attribute_value(i, "label", None).get_string()
-            for i in range(section.get_n_items())
-        ]
-
-    check_eq(
-        {rng: table_labels(rng) for rng in ("E20", "E20:E22", "E20:G20", "B12", "E20:F21")},
-        {
-            "E20": [],
-            "E20:E22": [],
-            "E20:G20": [],
-            "B12": [],  # merged
-            "E20:F21": [_("Create _Table…")],
-        },
-        "Create Table entry only for at least 2x2 cells",
-    )
     grid.select_range(Range.parse("F2:G3"))
     grid._on_context_menu(None, 1, *center(grid, "F2"))
     yield from frames(2)
@@ -280,35 +227,13 @@ def hidden(ctx):
     yield
     yield from shot(win, "16-hidden")
     grid.select_all()
-    grid._rebuild_context_menu()
-    labels = [
-        grid.lines_section.get_item_attribute_value(i, "label", None).get_string()
-        for i in range(grid.lines_section.get_n_items())
-    ]
-    check_eq(labels, [], "no hide entries for a cell selection")
+    show = {_("_Show Hidden Rows"), _("_Show Hidden Columns")}
+    check(not show & set(context_labels(grid)), "no show entries for a cell selection")
     grid.selection.select_rows(0, 5)
-    grid._rebuild_context_menu()
-    labels = [
-        grid.lines_section.get_item_attribute_value(i, "label", None).get_string()
-        for i in range(grid.lines_section.get_n_items())
-    ]
-    check_eq(labels, [_("_Show Hidden Rows"), _("_Hide Rows")], "hide/show entries for rows")
+    check_eq(show & set(context_labels(grid)), {_("_Show Hidden Rows")}, "show entry for rows")
     grid.selection.select_cols(2, 4)
-    grid._rebuild_context_menu()
-    labels = [
-        grid.lines_section.get_item_attribute_value(i, "label", None).get_string()
-        for i in range(grid.lines_section.get_n_items())
-    ]
     check_eq(
-        labels, [_("_Show Hidden Columns"), _("_Hide Columns")], "hide/show entries for columns"
-    )
-    menu = grid.grid_menu
-    sections = [menu.get_item_link(i, Gio.MENU_LINK_SECTION) for i in range(menu.get_n_items())]
-    after = sections[sections.index(grid.lines_section) + 1]
-    check_eq(
-        after.get_item_attribute_value(0, "label", None).get_string(),
-        _("_Delete Rows"),
-        "context menu: hide entries right above the delete entries",
+        show & set(context_labels(grid)), {_("_Show Hidden Columns")}, "show entry for columns"
     )
     grid.context_menu.set_pointing_to(grid.to_widget(100, 100))
     grid.context_menu.popup()

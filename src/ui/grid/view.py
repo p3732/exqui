@@ -69,6 +69,24 @@ SHIFTED_SHORTCUTS: dict[int, tuple[str, str | None]] = {
 }
 
 
+type MenuEntries = list[tuple[str, str]]  # label, action
+
+
+def _fill(menu: Gio.Menu, entries: MenuEntries) -> None:
+    """Replace the entries of menu."""
+    menu.remove_all()
+    for label, action in entries:
+        menu.append(label, action)
+
+
+def _fill_buttons(menu: Gio.Menu, sources: list[Gio.Menu]) -> None:
+    """Replace the entries of menu by copies of those in sources."""
+    menu.remove_all()
+    for source in sources:
+        for i in range(source.get_n_items()):
+            menu.append_item(Gio.MenuItem.new_from_model(source, i))
+
+
 @Gtk.Template(resource_path="/io/github/p3732/exqui/ui/grid_view.ui")
 class GridView(
     GridGeometryMixin,
@@ -139,15 +157,22 @@ class GridView(
     filter_popover = Gtk.Template.Child()
     list_scroll: Gtk.ScrolledWindow = Gtk.Template.Child()
     list_box: Gtk.ListBox = Gtk.Template.Child()
-    state_section: Gio.Menu = Gtk.Template.Child()
-    more_menu: Gio.Menu = Gtk.Template.Child()
     grid_menu: Gio.Menu = Gtk.Template.Child()
+    insert_section: Gio.Menu = Gtk.Template.Child()
+    lines_section: Gio.Menu = Gtk.Template.Child()
+    cell_section: Gio.Menu = Gtk.Template.Child()
+    range_section: Gio.Menu = Gtk.Template.Child()
+    general_section: Gio.Menu = Gtk.Template.Child()
+    lines_menu: Gio.Menu = Gtk.Template.Child()
+    lines_menu_insert: Gio.Menu = Gtk.Template.Child()
+    lines_menu_section: Gio.Menu = Gtk.Template.Child()
+    sort_menu: Gio.Menu = Gtk.Template.Child()
+    ranges_menu: Gio.Menu = Gtk.Template.Child()
+    ranges_section: Gio.Menu = Gtk.Template.Child()
+    insert_rows_buttons: Gio.Menu = Gtk.Template.Child()
+    insert_cols_buttons: Gio.Menu = Gtk.Template.Child()
     drawing_menu: Gio.Menu = Gtk.Template.Child()
     chart_menu: Gio.Menu = Gtk.Template.Child()
-    sort_menu: Gio.Menu = Gtk.Template.Child()
-    protection_section: Gio.Menu = Gtk.Template.Child()
-    table_section: Gio.Menu = Gtk.Template.Child()
-    lines_section: Gio.Menu = Gtk.Template.Child()
 
     def __init__(self, **kwargs):
         self._hadj = None
@@ -563,7 +588,6 @@ class GridView(
             self.context_menu.popup()
             return
         self.select_drawing(None)
-        self.context_menu.set_menu_model(self.grid_menu)
         ranges = self.selection.ranges
         if kind == "cell" and not self.selection.contains(r, c):
             self.selection.set(r, c)
@@ -576,100 +600,132 @@ class GridView(
             self.selection.select_rows(r)
             self._selection_changed(scroll=False)
         self.grab_focus()
-        self._rebuild_context_menu(header=kind if kind in ("row", "col") else None)
+        self.context_menu.set_menu_model(self.selection_menu(kind))
         self.context_menu.set_pointing_to(self.to_widget(x, y))
         self.context_menu.popup()
 
-    def selection_menu(self) -> Gio.Menu:
-        """Context menu of the selected picture or chart, else of the selected cells."""
+    def selection_menu(self, kind: str = "cell") -> Gio.Menu:
+        """Context menu of the selected picture or chart, else of the selected cells. Opened on a
+        header (kind "row" or "col" of hit()) it is for their rows or columns."""
         drawing = self.selected_drawing()
         if drawing is not None:
             return self.chart_menu if drawing.chart is not None else self.drawing_menu
-        self._rebuild_context_menu()
-        return self.grid_menu
+        header, mode = kind in ("row", "col"), self.selection.mode
+        rows = kind == "row" if header else mode == SelectionMode.ROWS
+        cols = kind == "col" if header else mode == SelectionMode.COLS
+        if not self.selection.is_multiple:
+            self._fill_grid_menu(rows, cols)
+            return self.grid_menu
+        entries = self._hide_entries(rows, cols)
+        _fill(self.ranges_section, entries + self._protection_entries())
+        return self.ranges_menu
 
-    def _rebuild_context_menu(self, header: str | None = None) -> None:
-        """Refresh the context menu's dynamic items; header: "row"/"col" if opened on that
-        header. Toggles use action labels, not check marks, so labels stay left-aligned."""
-        sheet = self.sheet
-        frozen, merged = self.frozen_and_merged()
-        table = tables.table_at(sheet, *self.selection.active)
-        locked, unlocked = self.locked_and_unlocked()
-        self.protection_section.remove_all()
-        if locked:
-            self.protection_section.append(_("_Unprotect Cells"), "win.unlock-cells")
-            if unlocked:
-                self.protection_section.append(_("_Protect Cells"), "win.lock-cells")
-        self.table_section.remove_all()
-        rng = self.selection.range
-        if table is not None:
-            self.table_section.append(_("_Table Options…"), "win.table-options")
-        elif not (self.selection.is_multiple or merged or 1 in (rng.rows, rng.cols)):
-            self.table_section.append(_("Create _Table…"), "win.create-table")
-        section = self.state_section
+    def _fill_grid_menu(self, rows: bool, cols: bool) -> None:
+        """Entries for the selected range, or for its rows or columns. Toggles use action labels,
+        not check marks, so labels stay left-aligned."""
+        sheet, rng = self.sheet, self.selection.range
+        cells = not (rows or cols)
+        one_cell = rng.is_cell or rng == sheet.merge_at(*self.selection.active)
+        has = self._cell_entries(rows, cols)
+        merged = cells and bool(sheet.merges_in(rng))
+        locked = self.locked_and_unlocked()[0]
+        buttons, lines = [], self._hide_entries(rows, cols)
+        if not (cols or rng.is_full_cols):
+            buttons.append(self.insert_rows_buttons)
+            label = ngettext("_Delete Row", "_Delete {count} Rows", rng.rows)
+            lines.append((label.format(count=rng.rows), "win.delete-rows"))
+        if not (rows or rng.is_full_rows):
+            buttons.append(self.insert_cols_buttons)
+            label = ngettext("D_elete Column", "D_elete {count} Columns", rng.cols)
+            lines.append((label.format(count=rng.cols), "win.delete-cols"))
+        # ranges and cells with own entries: rows and columns in a submenu
+        submenu = cells and (bool(has) or merged or locked or not one_cell)
+        _fill_buttons(self.insert_section, [] if submenu else buttons)
+        _fill(self.lines_section, [] if submenu else lines)
+        _fill_buttons(self.lines_menu_insert, buttons)
+        _fill(self.lines_menu_section, lines)
+        _fill(self.cell_section, has)
+        sort_entries = [
+            (_("Sort _A–Z"), "win.sort-ascending"),
+            (_("Sort _Z–A"), "win.sort-descending"),
+            (_("_Custom Sort…"), "win.sort-dialog"),
+            (_("Remove _Filter") if self.filter_shown() else _("Add _Filter"), "win.filter"),
+        ]
+        _fill(self.sort_menu, sort_entries)
+        range_entries = []
+        if merged:
+            range_entries.append((_("Un_merge Cells"), "win.toggle-merge"))
+        elif cells and not (one_cell or rng.is_full_rows or rng.is_full_cols):
+            table = tables.table_at(sheet, *self.selection.active)
+            if table is None and 1 not in (rng.rows, rng.cols):
+                range_entries.append((_("Create _Table…"), "win.create-table"))
+            range_entries.append((_("_Merge Cells"), "win.toggle-merge"))
+        _fill(self.range_section, range_entries + self._protection_entries())
+        section = self.general_section
         section.remove_all()
-        # merging needs several cells (of one range); a selected merge counts as several
-        if not self.selection.is_multiple and (merged or not self.selection.range.is_cell):
-            section.append(_("Un_merge Cells") if merged else _("_Merge Cells"), "win.toggle-merge")
-        section.append(_("Cond_itional Formatting…"), "win.conditional")
-        section.append(_("Data _Validation…"), "win.validation")
-        if self.list_rule() is not None:
-            section.append(_("_Choose from List…"), "win.choose-from-list")
-        sort_menu = self.sort_menu
-        sort_menu.remove_all()
-        sort_menu.append(_("Sort _A–Z"), "win.sort-ascending")
-        sort_menu.append(_("Sort _Z–A"), "win.sort-descending")
-        sort_menu.append(_("_Custom Sort…"), "win.sort-dialog")
-        sort_menu.append(
-            _("Remove _Filter") if self.filter_shown() else _("Add _Filter"),
-            "win.filter",
-        )
-        if sheet.rows.filtered or any(a.criteria for a in filters.areas(sheet)):
-            sort_menu.append(_("_Clear Filters"), "win.clear-filters")
-            sort_menu.append(_("_Reapply Filters"), "win.reapply-filters")
-        section.append_submenu(_("Sort and _Filter"), sort_menu)
-        more = self.more_menu
-        more.remove_all()
-        active = self.selection.active
-        if active in sheet.links:
-            more.append(_("Edit _Link…"), "win.edit-link")
-            more.append(_("Open Li_nk"), "win.open-link")
-            more.append(_("Remove Lin_k"), "win.remove-link")
-        else:
-            if linking.link_at(self.wb, sheet, *active) is not None:  # HYPERLINK()
-                more.append(_("Open Li_nk"), "win.open-link")
-            more.append(_("Add _Link…"), "win.edit-link")
-        if active in sheet.notes:
-            more.append(_("Edit N_ote…"), "win.edit-note")
-            visible = sheet.notes[active].visible
-            more.append(
-                _("Hide No_te") if visible else _("Show No_te"),
-                "win.toggle-note-visible",
-            )
-            more.append(_("Delete Not_e"), "win.delete-note")
-        else:
-            more.append(_("Add N_ote…"), "win.edit-note")
-        more.append(_("Define _Name…"), "win.names")
-        more.append(_("Insert _Picture…"), "win.insert-image")
-        more.append(_("Insert C_hart…"), "win.insert-chart")
-        if not locked:
-            more.append(_("_Protect Cells"), "win.lock-cells")
-        section.append_submenu(_("_More"), more)
-        # hide / show the selection's rows/columns: those of the header the menu opened on,
-        # else of whole selected lines
-        lines = self.lines_section
-        lines.remove_all()
-        ranges, mode = self.selection.ranges, self.selection.mode
-        rows = header == "row" if header else mode == SelectionMode.ROWS
-        cols = header == "col" if header else mode == SelectionMode.COLS
+        if submenu and lines:
+            section.append_submenu(_("Row_s and Columns"), self.lines_menu)
+        whole_rows = rows or (rng.is_full_rows and not rng.is_full_cols)
+        if rng.rows > 1 and not (one_cell or whole_rows):
+            section.append_submenu(_("Sort and _Filter"), self.sort_menu)
+        if cells and one_cell and self.selection.active not in sheet.notes:
+            section.append(_("Add N_ote…"), "win.edit-note")
+
+    def _hide_entries(self, rows: bool, cols: bool) -> MenuEntries:
+        """Hide the selected rows or columns, show hidden ones in between."""
+        sheet, ranges = self.sheet, self.selection.ranges
+        entries = []
         if rows:
             if any(s.top <= i <= s.bottom for s in ranges for i in sheet.rows.hidden):
-                lines.append(_("_Show Hidden Rows"), "win.show-rows")
-            lines.append(_("_Hide Rows"), "win.hide-rows")
+                entries.append((_("_Show Hidden Rows"), "win.show-rows"))
+            if not ranges[-1].is_full_cols:
+                count = sum(s.rows for s in ranges)
+                entries.append((ngettext("_Hide Row", "_Hide Rows", count), "win.hide-rows"))
         if cols:
             if any(s.left <= i <= s.right for s in ranges for i in sheet.cols.hidden):
-                lines.append(_("_Show Hidden Columns"), "win.show-cols")
-            lines.append(_("_Hide Columns"), "win.hide-cols")
+                entries.append((_("_Show Hidden Columns"), "win.show-cols"))
+            if not ranges[-1].is_full_rows:
+                count = sum(s.cols for s in ranges)
+                entries.append((ngettext("_Hide Column", "_Hide Columns", count), "win.hide-cols"))
+        return entries
+
+    def _protection_entries(self) -> MenuEntries:
+        """Both for cells of which only some are protected."""
+        locked, unlocked = self.locked_and_unlocked()
+        entries = []
+        if locked:
+            entries.append((_("_Unprotect Cells"), "win.unlock-cells"))
+        if unlocked:
+            entries.append((_("_Protect Cells"), "win.lock-cells"))
+        return entries
+
+    def _cell_entries(self, rows: bool, cols: bool) -> MenuEntries:
+        """Entries for what the selected cells have. Links, notes, lists and tables are those of
+        the active cell."""
+        sheet, rng, active = self.sheet, self.selection.range, self.selection.active
+        cells = not (rows or cols)
+        has = []
+        if cells:
+            if linking.link_at(self.wb, sheet, *active) is not None:  # also HYPERLINK()
+                has.append((_("Open Li_nk"), "win.open-link"))
+            if active in sheet.links:
+                has.append((_("Edit _Link…"), "win.edit-link"))
+                has.append((_("Remove Lin_k"), "win.remove-link"))
+            if active in sheet.notes:
+                visible = sheet.notes[active].visible
+                has.append((_("Edit N_ote…"), "win.edit-note"))
+                has.append(
+                    (_("_Hide Note") if visible else _("Sho_w Note"), "win.toggle-note-visible")
+                )
+                has.append((_("Delete Not_e"), "win.delete-note"))
+            if self.list_rule() is not None:
+                has.append((_("_Choose from List…"), "win.choose-from-list"))
+        if filters.is_orphaned(sheet) or (not rows and filters.is_filtered(sheet, rng)):
+            has.append((_("Cle_ar Filters"), "win.clear-filters"))
+            has.append((_("Reappl_y Filters"), "win.reapply-filters"))
+        if cells and tables.table_at(sheet, *active) is not None:
+            has.append((_("_Table Options…"), "win.table-options"))
+        return has
 
     # ---------------------------------------------------- keyboard input
 
