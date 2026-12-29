@@ -7,151 +7,314 @@ using Gio 2.0;
 template $ExquiFilterPopover: Popover {
   position: bottom;
   closed => $on_closed();
+  notify::condition => $on_condition_changed();
 
   styles [
     "exqui-filter-popover",
   ]
 
-  child: Box {
-    orientation: vertical;
-    width-request: 260;
+  child: Adw.NavigationView pages {
+    hhomogeneous: true;
+    vhomogeneous: true;
+    pop-on-escape: false; // Escape closes the popover
 
-    Box {
-      orientation: vertical;
-      spacing: 6;
-      margin-top: 12;
-      margin-bottom: 6;
-      margin-start: 12;
-      margin-end: 12;
+    Adw.NavigationPage {
+      tag: "main";
+      title: _("Filter");
 
-      Box {
-        homogeneous: true;
-        spacing: 6;
+      child: Box {
+        orientation: vertical;
+        width-request: 260;
 
-        Button {
-          focus-on-click: false;
-          clicked => $on_sort_ascending();
+        Box {
+          orientation: vertical;
+          spacing: 6;
+          margin-top: 12;
+          margin-bottom: 6;
+          margin-start: 12;
+          margin-end: 12;
 
-          child: Adw.ButtonContent {
-            icon-name: "view-sort-descending-symbolic";
-            label: _("Sort A–Z");
-          };
+          Box {
+            homogeneous: true;
+            spacing: 6;
 
-          styles [
-            "flat",
-          ]
+            Button {
+              focus-on-click: false;
+              clicked => $on_sort_ascending();
+
+              child: Adw.ButtonContent {
+                icon-name: "view-sort-descending-symbolic";
+                label: _("Sort A–Z");
+              };
+
+              styles [
+                "flat",
+              ]
+            }
+
+            Button {
+              focus-on-click: false;
+              clicked => $on_sort_descending();
+
+              child: Adw.ButtonContent {
+                icon-name: "view-sort-ascending-symbolic";
+                label: _("Sort Z–A");
+              };
+
+              styles [
+                "flat",
+              ]
+            }
+          }
+
+          Separator {}
+
+          // the current condition, opens the page listing all
+          Button condition_button {
+            clicked => $on_condition_clicked();
+
+            accessibility {
+              description: _("Filter Condition");
+            }
+
+            child: Box {
+              spacing: 6;
+
+              Label {
+                label: bind template.condition as <$ExquiFilterConditionRow>.title;
+                hexpand: true;
+                ellipsize: end;
+                xalign: 0;
+              }
+
+              Image {
+                icon-name: "document-edit-symbolic";
+                accessible-role: presentation;
+              }
+            };
+          }
+
+          Box condition_box {
+            spacing: 6;
+            margin-bottom: 6;
+            visible: false;
+
+            Entry operand_entry {
+              hexpand: true;
+              changed => $update_filter();
+              activate => $on_operand_activate();
+            }
+
+            Entry operand2_entry {
+              hexpand: true;
+              placeholder-text: _("and");
+              changed => $update_filter();
+              activate => $on_operand_activate();
+            }
+          }
         }
 
-        Button {
-          focus-on-click: false;
-          clicked => $on_sort_descending();
+        Box values_box {
+          orientation: vertical;
+          spacing: 6;
 
-          child: Adw.ButtonContent {
-            icon-name: "view-sort-ascending-symbolic";
-            label: _("Sort Z–A");
-          };
+          SearchEntry search_entry {
+            margin-start: 12;
+            margin-end: 12;
+            placeholder-text: _("Search Values");
+          }
 
-          styles [
-            "flat",
-          ]
+          // checked while every value the search shows is
+          CheckButton all_check {
+            label: _("(Select All)");
+            active: bind $all_shown(found_values.n-items, shown_values.n-items) as <bool>;
+            toggled => $on_all_toggled();
+          }
+
+          // from edge to edge, clipped to the popover's round corners
+          ScrolledWindow values_window {
+            overflow: hidden;
+            hscrollbar-policy: never;
+            propagate-natural-height: true;
+            max-content-height: 240;
+
+            ListView values_list {
+              tab-behavior: item; // arrow keys move between values
+
+              model: NoSelection {
+                model: found_values;
+              };
+
+              factory: BuilderListItemFactory {
+                template ListItem {
+                  activatable: false;
+
+                  child: $ExquiFilterValueCheck {
+                    item: bind template.item;
+                  };
+                }
+              };
+            }
+
+            styles [
+              "undershoot-top",
+              "undershoot-bottom",
+            ]
+          }
         }
-      }
-
-      Separator {}
-
-      // order must match CONDITIONS in filter_popover.py
-      DropDown condition_dropdown {
-        notify::selected => $on_condition_changed();
-
-        model: StringList {
-          strings [
-            _("Filter by Values"),
-            _("Equals"),
-            _("Does Not Equal"),
-            _("Greater Than"),
-            _("Greater Than or Equal To"),
-            _("Less Than"),
-            _("Less Than or Equal To"),
-            _("Between"),
-            _("Contains"),
-            _("Does Not Contain"),
-            _("Begins With"),
-            _("Ends With"),
-            _("Top Items"),
-            _("Bottom Items"),
-            _("Top Percent"),
-            _("Bottom Percent"),
-          ]
-        };
-      }
-
-      Box condition_box {
-        spacing: 6;
-        margin-bottom: 6;
-        visible: false;
-
-        Entry operand_entry {
-          hexpand: true;
-          changed => $update_filter();
-          activate => $on_operand_activate();
-        }
-
-        Entry operand2_entry {
-          hexpand: true;
-          placeholder-text: _("and");
-          changed => $update_filter();
-          activate => $on_operand_activate();
-        }
-      }
+      };
     }
 
-    Box values_box {
-      orientation: vertical;
-      spacing: 6;
+    Adw.NavigationPage {
+      tag: "conditions";
+      title: _("Filter Condition");
 
-      SearchEntry search_entry {
-        margin-start: 12;
-        margin-end: 12;
-        placeholder-text: _("Search Values");
-      }
+      child: Box {
+        orientation: vertical;
 
-      // checked while every value the search shows is
-      CheckButton all_check {
-        label: _("(Select All)");
-        active: bind $all_shown(found_values.n-items, shown_values.n-items) as <bool>;
-        toggled => $on_all_toggled();
-      }
+        CenterBox {
+          margin-top: 6;
+          margin-start: 6;
+          margin-end: 6;
 
-      // from edge to edge, clipped to the popover's round corners
-      ScrolledWindow values_window {
-        overflow: hidden;
-        hscrollbar-policy: never;
-        propagate-natural-height: true;
-        max-content-height: 240;
+          [start]
+          Button {
+            icon-name: "go-previous-symbolic";
+            tooltip-text: _("Back");
+            action-name: "navigation.pop";
 
-        ListView values_list {
-          tab-behavior: item; // arrow keys move between values
+            styles [
+              "flat",
+            ]
+          }
 
-          model: NoSelection {
-            model: found_values;
-          };
+          [center]
+          Label {
+            label: _("Filter Condition");
 
-          factory: BuilderListItemFactory {
-            template ListItem {
-              activatable: false;
+            styles [
+              "heading",
+            ]
+          }
+        }
 
-              child: $ExquiFilterValueCheck {
-                item: bind template.item;
-              };
+        ScrolledWindow {
+          overflow: hidden;
+          hscrollbar-policy: never;
+          vexpand: true;
+
+          styles [
+            "undershoot-top",
+            "undershoot-bottom",
+          ]
+
+          child: ListBox conditions_list {
+            selection-mode: none;
+            row-activated => $on_condition_activated();
+
+            styles [
+              "navigation-sidebar",
+            ]
+
+            $ExquiFilterConditionRow {
+              title: _("Filter by Values");
+              kind: "values";
+            }
+
+            $ExquiFilterConditionRow {
+              title: _("Equals");
+              kind: "condition";
+              operator: "=";
+            }
+
+            $ExquiFilterConditionRow {
+              title: _("Does Not Equal");
+              kind: "condition";
+              operator: "<>";
+            }
+
+            $ExquiFilterConditionRow {
+              title: _("Greater Than");
+              kind: "condition";
+              operator: ">";
+            }
+
+            $ExquiFilterConditionRow {
+              title: _("Greater Than or Equal To");
+              kind: "condition";
+              operator: ">=";
+            }
+
+            $ExquiFilterConditionRow {
+              title: _("Less Than");
+              kind: "condition";
+              operator: "<";
+            }
+
+            $ExquiFilterConditionRow {
+              title: _("Less Than or Equal To");
+              kind: "condition";
+              operator: "<=";
+            }
+
+            $ExquiFilterConditionRow {
+              title: _("Between");
+              kind: "condition";
+              operator: "between";
+            }
+
+            $ExquiFilterConditionRow {
+              title: _("Contains");
+              kind: "condition";
+              operator: "contains";
+            }
+
+            $ExquiFilterConditionRow {
+              title: _("Does Not Contain");
+              kind: "condition";
+              operator: "notContains";
+            }
+
+            $ExquiFilterConditionRow {
+              title: _("Begins With");
+              kind: "condition";
+              operator: "beginsWith";
+            }
+
+            $ExquiFilterConditionRow {
+              title: _("Ends With");
+              kind: "condition";
+              operator: "endsWith";
+            }
+
+            $ExquiFilterConditionRow {
+              title: _("Top Items");
+              kind: "top";
+              operator: "top";
+            }
+
+            $ExquiFilterConditionRow {
+              title: _("Bottom Items");
+              kind: "top";
+              operator: "bottom";
+            }
+
+            $ExquiFilterConditionRow {
+              title: _("Top Percent");
+              kind: "top";
+              operator: "top";
+              percent: true;
+            }
+
+            $ExquiFilterConditionRow {
+              title: _("Bottom Percent");
+              kind: "top";
+              operator: "bottom";
+              percent: true;
             }
           };
         }
-
-        styles [
-          "undershoot-top",
-          "undershoot-bottom",
-        ]
-      }
+      };
     }
   };
 }

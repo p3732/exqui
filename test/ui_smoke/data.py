@@ -4,12 +4,14 @@
 """Smoke steps: scenarios, pivot tables, validation, tables, sort and filter."""
 
 from exqui.core.base.address import MAX_COLS, MAX_ROWS, Range
+from exqui.core.model.filter_state import CONDITIONS
 from gi.repository import Adw, Gdk, Gtk
 
 from .util import (
     FakeGesture,
     check,
     check_eq,
+    choose_condition,
     context_labels,
     direct_children,
     find_buttons_in,
@@ -598,15 +600,31 @@ def sort_and_filter(ctx):
     )
     grid._on_pressed(FakeGesture(bx + bw / 2, by + bh / 2), 1, bx + bw / 2, by + bh / 2)
     yield
-    pop.condition_dropdown.set_selected(3)  # greater than
+    choose_condition(pop, ">")
+    check(
+        pop.pages.get_visible_page().get_tag() == "main"
+        and pop.condition.title == _("Greater Than")
+        and pop.get_root().get_focus().is_ancestor(pop.operand_entry),
+        "choosing a condition leads back, to its value",
+    )
     check(not sheet.rows.filtered, "a condition without a value shows all rows")
     pop.operand_entry.set_text("2")
     first = set(sheet.rows.filtered)
     pop.operand_entry.set_text("20")
     check_eq((first, sheet.rows.filtered), (set(), {3, 5}), "filtered by a condition as typed")
-    pop.condition_dropdown.set_selected(0)
+    pop.condition_button.emit("clicked")
+    yield
+    check(
+        pop.pages.get_visible_page().get_tag() == "conditions"
+        and [c.title for c in pop.conditions() if c.current] == [_("Greater Than")]
+        and pop.get_root().get_focus() is pop.condition,
+        "the condition button lists all conditions, the current one checked and focused",
+    )
+    pop.pages.pop()
+    check_eq(sheet.rows.filtered, {3, 5}, "going back keeps the condition")
+    choose_condition(pop, "")
     values_checked = all(v.shown for v in pop.values()), set(sheet.rows.filtered)
-    pop.condition_dropdown.set_selected(3)
+    choose_condition(pop, ">")
     check_eq(
         (values_checked, sheet.rows.filtered),
         ((False, {3}), {3, 5}),
@@ -628,8 +646,32 @@ def sort_and_filter(ctx):
             pop.get_visible() and sheet.rows.filtered == {3, 5} and not win.document.preview._step,
             "opening the popover changes nothing",
         )
+        check(
+            pop.pages.get_visible_page().get_tag() == "main"
+            and pop.condition.operator == ("" if column == 17 else ">"),
+            "the popover opens with the column's condition, not with the list of all",
+        )
+        pop.condition_button.emit("clicked")
         pop.popdown()
     check_eq(len(history._undo), mark + 2, "closing it without changes adds no undo step")
+    kinds = [(c.kind, c.operator, c.percent) for c in pop.conditions()]
+    check_eq(
+        kinds,
+        [
+            ("values", "", False),
+            *(("condition", operator, False) for operator in CONDITIONS),
+            *(("top", end, percent) for percent in (False, True) for end in ("top", "bottom")),
+        ],
+        "every condition is offered",
+    )
+    for percent, title in ((False, _("Top Items")), (True, _("Top Percent"))):
+        grid._open_filter(1, 18)
+        choose_condition(pop, "top", percent)
+        pop.popdown()
+        grid._open_filter(1, 18)
+        check_eq(pop.condition.title, title, "the popover opens again with the condition chosen")
+        pop.popdown()
+        undo(win)
     grid._on_pressed(FakeGesture(bx + bw / 2, by + bh / 2), 1, bx + bw / 2, by + bh / 2)
     yield
     pop.on_sort_descending()
@@ -827,7 +869,23 @@ def filter_popover_layout(ctx):
     pop.child_focus(Gtk.DirectionType.TAB_FORWARD)
     focus = pop.get_root().get_focus()
     check(focus is None or not focus.is_ancestor(pop.values_list), "Tab leaves the value list")
-    pop.condition_dropdown.set_selected(7)  # between
-    yield from frames(3)
-    yield from shot(pop, "22c-filter-popover-condition")
+    for name, operator in (("", ""), ("-short", "between")):
+        choose_condition(pop, operator)
+        yield from frames(3)
+        yield from shot(pop, f"22c-filter-popover-main{name}")
+        size = pop.get_width(), pop.get_height()
+        pop.condition_button.emit("clicked")
+        yield from frames(3)
+        check_eq(
+            (pop.get_width(), pop.get_height()), size, "the conditions are as large as the filter"
+        )
+        check(pop.get_root().get_focus() is pop.condition, "the current condition has the focus")
+        scrolled = pop.conditions_list.get_ancestor(Gtk.ScrolledWindow)
+        row = pop.condition.compute_bounds(scrolled)[1]
+        check(
+            row.get_y() >= 0 and row.get_y() + row.get_height() <= scrolled.get_height(),
+            "the current condition is scrolled into view",
+        )
+        yield from shot(pop, f"22c-filter-popover-conditions{name}")
+        pop.pages.pop()
     pop.popdown()

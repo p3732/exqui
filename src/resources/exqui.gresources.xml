@@ -19,6 +19,7 @@
     <file>ui/editable_range_row.ui</file>
     <file>ui/external_links_dialog.ui</file>
     <file>ui/file_changed_dialog.ui</file>
+    <file>ui/filter_condition_row.ui</file>
     <file>ui/filter_popover.ui</file>
     <file>ui/filter_value_check.ui</file>
     <file>ui/format_rule_row.ui</file>

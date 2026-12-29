@@ -7,6 +7,7 @@ ui_blueprint_groups = {
     'controls': [
         'cell_type_button',
         'cell_type_row',
+        'filter_condition_row',
         'filter_popover',
         'filter_value_check',
         'formula_bar',

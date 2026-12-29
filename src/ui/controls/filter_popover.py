@@ -4,33 +4,13 @@
 """Filter popover: sort by the column, or filter it by a condition or a value checklist.
 Changes show at once and become one undo step when the popover closes."""
 
-from gi.repository import Gio, GObject, Gtk
+from gi.repository import Adw, Gio, GLib, GObject, Gtk
 
 from ...core.base.values import is_number
 from ...core.editing import sheet_ops
 from ...core.features import filters
 from ...core.model.filter_state import Criterion
 from ...core.text.formatting import GENERAL, canonical_number, parse_input
-
-# (kind, operator, percent) per entry of condition_dropdown; None: values
-CONDITIONS = [
-    None,
-    ("condition", "=", False),
-    ("condition", "<>", False),
-    ("condition", ">", False),
-    ("condition", ">=", False),
-    ("condition", "<", False),
-    ("condition", "<=", False),
-    ("condition", "between", False),
-    ("condition", "contains", False),
-    ("condition", "notContains", False),
-    ("condition", "beginsWith", False),
-    ("condition", "endsWith", False),
-    ("top", "top", False),
-    ("top", "bottom", False),
-    ("top", "top", True),
-    ("top", "bottom", True),
-]
 
 
 class FilterValue(GObject.Object):
@@ -62,22 +42,43 @@ class FilterValueCheck(Gtk.CheckButton):
         return label.get_layout().is_ellipsized()
 
 
+@Gtk.Template(resource_path="/io/github/p3732/exqui/ui/filter_condition_row.ui")
+class FilterConditionRow(Gtk.ListBoxRow):
+    """A way to filter, `kind`, `operator` and `percent` as in `Criterion`."""
+
+    __gtype_name__ = "ExquiFilterConditionRow"
+
+    title = GObject.Property(type=str, default="")
+    kind = GObject.Property(type=str, default="values")
+    operator = GObject.Property(type=str, default="")
+    percent = GObject.Property(type=bool, default=False)
+    current = GObject.Property(type=bool, default=False)  # checked
+
+    @Gtk.Template.Callback()
+    def check_opacity(self, _image, current: bool) -> float:
+        return 1.0 if current else 0.0
+
+
 @Gtk.Template(resource_path="/io/github/p3732/exqui/ui/filter_popover.ui")
 class FilterPopover(Gtk.Popover):
     __gtype_name__ = "ExquiFilterPopover"
 
-    condition_dropdown: Gtk.DropDown = Gtk.Template.Child()
+    pages: Adw.NavigationView = Gtk.Template.Child()
+    condition_button: Gtk.Button = Gtk.Template.Child()
     condition_box: Gtk.Box = Gtk.Template.Child()
     operand_entry: Gtk.Entry = Gtk.Template.Child()
     operand2_entry: Gtk.Entry = Gtk.Template.Child()
     values_box: Gtk.Box = Gtk.Template.Child()
     search_entry: Gtk.SearchEntry = Gtk.Template.Child()
     all_check: Gtk.CheckButton = Gtk.Template.Child()
+    conditions_list: Gtk.ListBox = Gtk.Template.Child()
     values_window: Gtk.ScrolledWindow = Gtk.Template.Child()
     values_list: Gtk.ListView = Gtk.Template.Child()
     value_entries: Gio.ListStore = Gtk.Template.Child()
     found_values: Gtk.FilterListModel = Gtk.Template.Child()
     shown_values: Gtk.FilterListModel = Gtk.Template.Child()
+
+    condition = GObject.Property(type=FilterConditionRow)
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -95,23 +96,21 @@ class FilterPopover(Gtk.Popover):
         self.header = (area.header, area.data.left + column)
         sheet, loc = grid.sheet, grid.locale
         current = area.criterion(column)
-        index = 0
+        conditions = self.conditions()
+        condition = conditions[0]  # values
         if current is not None and current.kind != "values":
-            for i, entry in enumerate(CONDITIONS):
-                if (
-                    entry
-                    and entry[:2] == (current.kind, current.operator)
-                    and (entry[2] == current.percent)
-                ):
-                    index = i
+            wanted = (current.kind, current.operator, current.percent)
+            for row in conditions:
+                if (row.kind, row.operator, row.percent) == wanted:
+                    condition = row
             operands = [self._shown_operand(o, loc) for o in current.operands]
             self.operand_entry.set_text(operands[0] if operands else "")
             self.operand2_entry.set_text(operands[1] if len(operands) > 1 else "")
         else:
             self.operand_entry.set_text("")
             self.operand2_entry.set_text("")
-        self.condition_dropdown.set_selected(index)
-        self.on_condition_changed()
+        self.condition = condition
+        self.pages.pop_to_tag("main")
         allowed = None
         if current is not None and current.kind == "values":
             allowed = {v.casefold() for v in current.values}
@@ -155,13 +154,44 @@ class FilterPopover(Gtk.Popover):
             value.shown = active
         self.update_filter()
 
+    # -------------------------------------------------------- condition
+
+    def conditions(self) -> list[FilterConditionRow]:
+        return list(self.conditions_list.observe_children())
+
+    @Gtk.Template.Callback()
+    def on_condition_clicked(self, *_args):
+        self.pages.push_by_tag("conditions")
+        current = self.condition
+        current.grab_focus()
+        ticks = 0
+
+        def scroll_to_current(viewport, _clock) -> bool:
+            nonlocal ticks
+            ticks += 1
+            if ticks == 1:  # before the layout, the list still has the size it was last shown with
+                return GLib.SOURCE_CONTINUE
+            viewport.scroll_to(current)
+            return GLib.SOURCE_REMOVE
+
+        self.conditions_list.get_parent().add_tick_callback(scroll_to_current)
+
+    @Gtk.Template.Callback()
+    def on_condition_activated(self, _list, row):
+        self.condition = row
+        self.pages.pop()
+        if self.condition_box.get_visible():
+            self.operand_entry.grab_focus()
+
     @Gtk.Template.Callback()
     def on_condition_changed(self, *_args):
-        entry = CONDITIONS[self.condition_dropdown.get_selected()]
-        self.values_box.set_visible(entry is None)
-        self.condition_box.set_visible(entry is not None)
-        self.operand2_entry.set_visible(entry is not None and entry[1] == "between")
-        if entry is not None and entry[0] == "top" and not self.operand_entry.get_text():
+        condition = self.condition
+        for row in self.conditions():
+            row.current = row is condition
+        self.values_box.set_visible(condition.kind == "values")
+        self.condition_box.set_visible(condition.kind != "values")
+        self.operand2_entry.set_visible(condition.operator == "between")
+        if condition.kind == "top" and not self.operand_entry.get_text():
             self.operand_entry.set_text("10")
         self.update_filter()
 
@@ -184,21 +214,25 @@ class FilterPopover(Gtk.Popover):
         return text
 
     def _criterion(self) -> Criterion | None:
-        entry = CONDITIONS[self.condition_dropdown.get_selected()]
-        if entry is None:
+        condition = self.condition
+        if condition.kind == "values":
             values = self.values()
             checked = tuple(v.text for v in values if v.shown)
             if len(checked) == len(values):
                 return None  # everything shown
             return Criterion(self.column, "values", checked)
-        kind, operator, percent = entry
         operands = [self.operand_entry.get_text()]
-        if operator == "between":
+        if condition.operator == "between":
             operands.append(self.operand2_entry.get_text())
         if any(not o.strip() for o in operands):
             return None
         return Criterion(
-            self.column, kind, (), operator, tuple(self._operand(o) for o in operands), percent
+            self.column,
+            condition.kind,
+            (),
+            condition.operator,
+            tuple(self._operand(o) for o in operands),
+            condition.percent,
         )
 
     @Gtk.Template.Callback()

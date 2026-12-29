@@ -24,6 +24,7 @@ src/core/formula/parser.py
 src/core/model/tables.py
 src/core/model/workbook.py
 src/resources/ui/controls/cell_type_button.blp
+src/resources/ui/controls/filter_condition_row.blp
 src/resources/ui/controls/filter_popover.blp
 src/resources/ui/controls/filter_value_check.blp
 src/resources/ui/controls/formula_bar.blp
