@@ -98,6 +98,14 @@ def first_value_check(filter_popover):
     return filter_popover.values_list.get_first_child().get_first_child()
 
 
+def choose_condition(filter_popover, operator, percent=False):
+    """Choose a condition ("": by values) on the page of a filter popover."""
+    filter_popover.condition_button.emit("clicked")
+    for row in filter_popover.conditions():
+        if (row.operator, row.percent) == (operator, percent):
+            row.activate()
+
+
 class FakeGesture:
     def __init__(self, x=0, y=0, state=0):
         self.x, self.y, self.state = x, y, state

@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The Exqui Contributors
+using Gtk 4.0;
+// filter popover entry: check, name of the condition
+template $ExquiFilterConditionRow: ListBoxRow {
+  child: Box {
+    spacing: 12;
+    // the current condition, hidden by opacity to keep its room
+    Image {
+      icon-name: "object-select-symbolic";
+      opacity: bind $check_opacity(template.current) as <double>;
+      accessible-role: presentation;
+    }
+
+    Label {
+      label: bind template.title;
+      xalign: 0;
+    }
+  };
+}

@@ -293,3 +293,10 @@ popover.exqui-filter-popover > contents {
 .exqui-filter-popover checkbutton {
   padding: 5px 12px;
 }
+
+/* its conditions: as high as menu items, without gaps */
+.exqui-filter-popover list.navigation-sidebar > row {
+  min-height: 32px;
+  margin-top: 0;
+  margin-bottom: 0;
+}
