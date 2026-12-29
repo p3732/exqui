@@ -91,6 +91,8 @@ template $ExquiFontSection: $ExquiMenuSection {
       };
 
       value-changed => $on_font_size();
+      activate => $on_font_size();
+      change-value => $on_font_size_key() after;
 
       styles [
         "exqui-compact-spin",

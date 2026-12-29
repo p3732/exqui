@@ -711,6 +711,21 @@ def font_size_steps(ctx):
 
         grid.select_range(Range.parse("B2"))
         yield
+        start = spin.get_value()
+        spin.grab_focus()
+        for _ in range(2):
+            spin.emit("change-value", Gtk.ScrollType.STEP_UP)
+        check(
+            size() == start + 2 and win.get_focus().is_ancestor(spin),
+            "Up in the font size field keeps the focus there",
+        )
+        spin.emit("activate")
+        check(
+            size() == start + 2 and win.get_focus() is grid,
+            "Enter in the font size field returns the focus to the grid",
+        )
+        undo(win)
+
         history.mark_saved()
         spin.set_value(20)
         win.close()
