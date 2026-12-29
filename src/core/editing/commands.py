@@ -26,6 +26,13 @@ if TYPE_CHECKING:
 class Command:
     label = ""
 
+    def __eq__(self, other) -> bool:
+        """Does the same; private attributes are state set by `apply`."""
+        return type(self) is type(other) and self._parameters() == other._parameters()
+
+    def _parameters(self) -> dict:
+        return {name: value for name, value in vars(self).items() if name[0] != "_"}
+
     def apply(self, doc: Document) -> Command:  # pragma: no cover - interface
         raise NotImplementedError
 

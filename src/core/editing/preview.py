@@ -112,8 +112,7 @@ class Preview:
         """False: dropped because of a conflict."""
         if not doc.workbook.changes.rebuild:
             inverse = step.command.apply(doc)
-            # equal: it replaces the same content as before
-            if type(inverse) is type(step.inverse) and vars(inverse) == vars(step.inverse):
+            if inverse == step.inverse:  # it replaces the same content as before
                 self._step = step
                 return True
             inverse.apply(doc)

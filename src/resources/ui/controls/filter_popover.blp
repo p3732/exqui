@@ -6,6 +6,7 @@ using Gio 2.0;
 // filter button popover: sort, condition, value checklist
 template $ExquiFilterPopover: Popover {
   position: bottom;
+  closed => $on_closed();
 
   child: Box {
     orientation: vertical;
@@ -83,13 +84,15 @@ template $ExquiFilterPopover: Popover {
 
       Entry operand_entry {
         hexpand: true;
-        activate => $on_apply();
+        changed => $update_filter();
+        activate => $on_operand_activate();
       }
 
       Entry operand2_entry {
         hexpand: true;
         placeholder-text: _("and");
-        activate => $on_apply();
+        changed => $update_filter();
+        activate => $on_operand_activate();
       }
     }
 
@@ -116,27 +119,6 @@ template $ExquiFilterPopover: Popover {
         ListBox values_list {
           selection-mode: none;
         }
-      }
-    }
-
-    Box {
-      spacing: 6;
-      halign: end;
-
-      Button clear_button {
-        label: _("_Clear Filter");
-        use-underline: true;
-        clicked => $on_clear();
-      }
-
-      Button {
-        label: _("_Apply");
-        use-underline: true;
-        clicked => $on_apply();
-
-        styles [
-          "suggested-action",
-        ]
       }
     }
   };

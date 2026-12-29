@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 The Exqui Contributors
 
-"""Filter popover: sort by the column, or filter it by a condition or a value checklist."""
+"""Filter popover: sort by the column, or filter it by a condition or a value checklist.
+Changes show at once and become one undo step when the popover closes."""
 
 from gi.repository import Gio, GObject, Gtk
 
@@ -53,6 +54,7 @@ class FilterValueCheck(Gtk.CheckButton):
         item, active = self.item, self.get_active()
         if item is not None and item.shown != active:  # a Python property notifies any set
             item.shown = active
+            self.get_ancestor(FilterPopover).update_filter()
 
 
 def _value_check(item: FilterValue) -> FilterValueCheck:
@@ -71,7 +73,6 @@ class FilterPopover(Gtk.Popover):
     search_entry: Gtk.SearchEntry = Gtk.Template.Child()
     all_check: Gtk.CheckButton = Gtk.Template.Child()
     values_list: Gtk.ListBox = Gtk.Template.Child()
-    clear_button: Gtk.Button = Gtk.Template.Child()
     value_entries: Gio.ListStore = Gtk.Template.Child()
     found_values: Gtk.FilterListModel = Gtk.Template.Child()
     shown_values: Gtk.FilterListModel = Gtk.Template.Child()
@@ -79,18 +80,20 @@ class FilterPopover(Gtk.Popover):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.grid = None
-        self.area = None
+        self.header = (0, 0)  # cell of the filter button
         self.column = 0
+        self._opening = False
         self.values_list.bind_model(self.found_values, _value_check)
 
     # ---------------------------------------------------------- opening
 
     def open_for(self, grid, area, column: int, rect) -> None:
         """Show the filter of column (offset in area) pointing at rect."""
-        self.grid, self.area, self.column = grid, area, column
+        self._opening = True
+        self.grid, self.column = grid, column
+        self.header = (area.header, area.data.left + column)
         sheet, loc = grid.sheet, grid.locale
         current = area.criterion(column)
-        self.clear_button.set_sensitive(current is not None)
         index = 0
         if current is not None and current.kind != "values":
             for i, entry in enumerate(CONDITIONS):
@@ -121,6 +124,7 @@ class FilterPopover(Gtk.Popover):
             for text in filters.column_values(sheet, area, column)
         ]
         self.value_entries.splice(0, self.value_entries.get_n_items(), entries)
+        self._opening = False
         self.set_pointing_to(rect)
         self.popup()
 
@@ -148,6 +152,7 @@ class FilterPopover(Gtk.Popover):
             return  # the binding showing the values' state, not a click
         for value in list(self.found_values):
             value.shown = active
+        self.update_filter()
 
     @Gtk.Template.Callback()
     def on_condition_changed(self, *_args):
@@ -157,6 +162,11 @@ class FilterPopover(Gtk.Popover):
         self.operand2_entry.set_visible(entry is not None and entry[1] == "between")
         if entry is not None and entry[0] == "top" and not self.operand_entry.get_text():
             self.operand_entry.set_text("10")
+        self.update_filter()
+
+    @Gtk.Template.Callback()
+    def on_operand_activate(self, *_args):
+        self.popdown()
 
     # ---------------------------------------------------------- actions
 
@@ -191,24 +201,27 @@ class FilterPopover(Gtk.Popover):
         )
 
     @Gtk.Template.Callback()
-    def on_apply(self, *_args):
-        command = sheet_ops.set_criterion(
-            self.grid.sheet, self.area, self.column, self._criterion()
-        )
-        self.popdown()
-        if command is not None:
-            self.grid.doc.execute(command)
+    def update_filter(self, *_args) -> None:
+        """Preview the filter as set in the popover."""
+        if self._opening:
+            return
+        grid, criterion = self.grid, self._criterion()
+
+        def build():
+            area = grid.filter_area_at_header(*self.header)
+            if area is None:
+                return None
+            return sheet_ops.set_criterion(grid.sheet, area, self.column, criterion)
+
+        grid.doc.preview.show(build, (grid.sheet, "filter", self.header))
 
     @Gtk.Template.Callback()
-    def on_clear(self, *_args):
-        command = sheet_ops.set_criterion(self.grid.sheet, self.area, self.column, None)
-        self.popdown()
-        if command is not None:
-            self.grid.doc.execute(command)
+    def on_closed(self, *_args):
+        self.grid.doc.preview.confirm()
 
     def _sort(self, descending: bool) -> None:
         self.popdown()
-        self.grid.sort_by_column(self.area.data.left + self.column, descending)
+        self.grid.sort_by_column(self.header[1], descending)
 
     @Gtk.Template.Callback()
     def on_sort_ascending(self, *_args):
