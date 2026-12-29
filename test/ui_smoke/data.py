@@ -498,6 +498,30 @@ def tables(ctx):
         up == 2 and sheet.value(199, 25) == 1 and any("<Alt>plus" in t for t in triggers),
         f"Alt+Plus/Alt+Minus step the number ({up}, {triggers})",
     )
+    mark = undo_mark(win)
+    for _press in range(3):
+        win.activate_action("win.increase-value", None)
+    check(
+        sheet.value(199, 25) == 4
+        and len(win.document.history._undo) == mark
+        and win.document.preview._timer.added,
+        "Alt+Plus three times adds three, no undo step until the keys pause",
+    )
+    for _press in range(2):
+        win.activate_action("win.decrease-value", None)
+    check(
+        sheet.value(199, 25) == 2 and undo_mark(win) == mark + 2,
+        "stepping back down is another undo step",
+    )
+    grid.start_edit("7")
+    win.activate_action("win.increase-value", None)
+    check(sheet.value(199, 25) == 8, "Alt+Plus while editing adds to the new number")
+    undo(win, 2)
+    check_eq(sheet.value(199, 25), 2, "undo takes back the step and the edit")
+    undo(win)
+    check_eq(sheet.value(199, 25), 4, "undo takes back the steps down")
+    undo(win)
+    check_eq(sheet.value(199, 25), 1, "undo takes back the steps up")
     undo(win, 3)
     grid.select_range(Range.parse("K1"))
     grid.scroll_to(1, 16)

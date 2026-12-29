@@ -35,6 +35,7 @@ class Preview:
         self._document = weakref.ref(document)
         self._step: _Step | None = None
         self._timer = SourceId()
+        self.count = 0  # updates of the running preview, including the one being built
 
     def show(
         self, build: Callable[[], Command | None], key, timeout: int | None = None
@@ -45,8 +46,10 @@ class Preview:
         the state before it. Formula results are only up to date there after `Document.settle`.
         The preview is auto-confirmed after `timeout` ms, which restarts with each update."""
         doc = self._document()
-        if self._step is not None and self._step.key != key:
+        if self._step is None or self._step.key != key:
             self.confirm()
+            self.count = 0
+        self.count += 1
         changed = self._take_back(doc)
         try:
             command = build()
