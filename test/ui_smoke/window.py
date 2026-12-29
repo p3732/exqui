@@ -20,6 +20,7 @@ from .util import (
     check,
     check_eq,
     find_buttons_in,
+    first_value_check,
     frames,
     iter_children,
     shot,
@@ -521,7 +522,7 @@ def preview_dropped(ctx):
     yield
     grid._open_filter(0, 0)
     yield
-    pop.values_list.get_row_at_index(0).get_child().set_active(False)
+    first_value_check(pop).set_active(False)
     filtered = set(sheet.rows.filtered)
     doc.apply_remote(InsertLines(sheet, Axis.ROW, 0, 1))
     check(

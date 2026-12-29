@@ -268,12 +268,11 @@ popover.exqui-filter-popover > contents {
   border-radius: 0 0 15px 15px;
 }
 
-.exqui-filter-popover scrolledwindow list {
+.exqui-filter-popover listview {
   background: none;
-  padding-bottom: 6px;
 }
 
-.exqui-filter-popover scrolledwindow list > row {
+.exqui-filter-popover listview > row {
   padding: 0;
 }
 

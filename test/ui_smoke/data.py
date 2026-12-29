@@ -13,6 +13,7 @@ from .util import (
     context_labels,
     direct_children,
     find_buttons_in,
+    first_value_check,
     frames,
     iter_controllers,
     key,
@@ -568,7 +569,7 @@ def sort_and_filter(ctx):
     )
     yield from shot(pop, "22-filter-popover")
     mark = undo_mark(win)
-    pop.values_list.get_row_at_index(0).get_child().set_active(False)  # hide 12
+    first_value_check(pop).set_active(False)  # hide 12
     check(not pop.all_check.get_active(), "select all follows the checklist")
     check(
         sheet.rows.filtered == {3}
@@ -586,7 +587,7 @@ def sort_and_filter(ctx):
     )
     check(not sheet.rows.filtered, "all values checked: all rows shown")
     pop.search_entry.set_text("")
-    pop.values_list.get_row_at_index(0).get_child().set_active(False)  # hide 12 again
+    first_value_check(pop).set_active(False)  # hide 12 again
     pop.popdown()
     check_eq(len(history._undo), mark + 1, "closing the popover: one undo step for all changes")
     yield
@@ -753,13 +754,13 @@ def sort_and_filter(ctx):
 
 
 def filter_popover_layout(ctx):
-    """The value list reaches the popover's edges and marks those with more values."""
+    """Value list of the filter popover: edges, scrolling, long values, keyboard."""
     from exqui.core.editing.commands import SetCells
     from exqui.core.model.sheet import DEFAULT_STYLE
 
     grid = ctx.grid
-    texts = ["Name", *(f"Value {i:02}" for i in range(1, 31))]
-    texts[15] += " with a text too long for the popover"
+    texts = ["Name", *(f"Value {i:04}" for i in range(1, 1001))]
+    texts[500] += " with a text too long for the popover"
     cells = {(r, 6): (text, DEFAULT_STYLE) for r, text in enumerate(texts)}
     ctx.win.document.execute(SetCells(ctx.sheet, cells))
     grid.select_range(Range.parse("G2"))
@@ -776,7 +777,7 @@ def filter_popover_layout(ctx):
         (outer.get_x(), outer.get_width(), outer.get_y() + outer.get_height()),
         "the value list reaches the side and bottom edges",
     )
-    value_check = pop.values_list.get_row_at_index(0).get_child()
+    value_check = first_value_check(pop)
     row = value_check.compute_bounds(contents)[1]
     check_eq(
         (row.get_x(), row.get_width()),
@@ -788,19 +789,47 @@ def filter_popover_layout(ctx):
         and pop.values_window.has_css_class("undershoot-bottom"),
         "scrolled off edges are marked",
     )
-    shortened = set()
-    for row in direct_children(pop.values_list):
-        value_check = row.get_first_child()
-        if value_check.get_child().emit("query-tooltip", 0, 0, False, Gtk.Tooltip()):
-            shortened.add(value_check.item.text)
-    check_eq(shortened, {texts[15]}, "only a shortened value has a tooltip")
+
+    def value_checks():
+        rows = direct_children(pop.values_list)
+        return [row.get_first_child() for row in rows if row.get_child_visible()]
+
+    for value in list(pop.values())[::3]:
+        value.shown = False
+    states = [value.shown for value in pop.values()]
     adjustment = pop.values_window.get_vadjustment()
     end = adjustment.get_upper() - adjustment.get_page_size()
     check(end > 0, "a long value list scrolls")
+    widths, seen, wrong, shortened = set(), set(), [], set()
     for name, value in (("top", 0), ("middle", end / 2), ("bottom", end)):
         adjustment.set_value(value)
         yield from frames(2)
+        widths.add(contents.get_width())
+        for value_check in value_checks():
+            item, label = value_check.item, value_check.get_child()
+            seen.add(item.text)
+            if (label.get_text(), value_check.get_active()) != (item.label, item.shown):
+                wrong.append(item.text)
+            if label.emit("query-tooltip", 0, 0, False, Gtk.Tooltip()):
+                shortened.add(item.text)
         yield from shot(pop, f"22c-filter-popover-{name}")
+    check({texts[1], texts[500], texts[1000]} <= seen, "scrolling shows the other values")
+    check_eq(wrong, [], "reused rows show their value")
+    check_eq([v.shown for v in pop.values()], states, "scrolling checks no values")
+    check_eq(len(widths), 1, "a long value does not widen the popover while scrolling")
+    check_eq(shortened, {texts[500]}, "only a shortened value has a tooltip")
+    adjustment.set_value(0)
+    yield from frames(2)
+    pop.all_check.grab_focus()
+    pop.child_focus(Gtk.DirectionType.TAB_FORWARD)
+    pop.child_focus(Gtk.DirectionType.DOWN)
+    focus = pop.get_root().get_focus()
+    check_eq(focus.item and focus.item.text, texts[2], "arrow keys move between the values")
+    focus.activate()
+    check_eq(pop.values()[1].shown, not states[1], "a focused value can be toggled")
+    ctx.win.set_focus_visible(True)
+    yield from frames(2)
+    yield from shot(pop, "22c-filter-popover-focus")
     pop.condition_dropdown.set_selected(7)  # between
     yield from frames(3)
     yield from shot(pop, "22c-filter-popover-condition")
