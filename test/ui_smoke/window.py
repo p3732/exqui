@@ -488,6 +488,35 @@ def toasts_replace(ctx):
     check(win._last_toast is None, "dismissed toast is forgotten")
 
 
+def preview_dropped(ctx):
+    """Another user edits a cell while its font size is being changed."""
+    from exqui.core.editing.commands import SetCells
+    from exqui.core.model.sheet import DEFAULT_STYLE
+
+    win, doc, sheet = ctx.win, ctx.doc, ctx.sheet
+    spin = win.toolbar.font.font_size
+    ctx.grid.select_range(Range.parse("B2"))
+    yield
+    spin.set_value(24)
+    doc.apply_remote(SetCells(sheet, {(5, 5): ("elsewhere", DEFAULT_STYLE)}))
+    check(
+        win._last_toast is None and sheet.style(1, 1).font_size == 24,
+        "another user's edit elsewhere leaves the font size, no toast",
+    )
+    doc.apply_remote(SetCells(sheet, {(1, 1): ("9", DEFAULT_STYLE.with_(font_size=40))}))
+    check(
+        sheet.raw(1, 1) == "9" and spin.get_value() == 40 and not doc.history.can_undo,
+        "another user's edit of the cell replaces the font size, nothing to undo",
+    )
+    title = GLib.markup_escape_text(_("Change dropped because of another user's edit"))
+    check(
+        win._last_toast is not None and win._last_toast.get_title() == title,
+        "a toast tells that the change was dropped",
+    )
+    yield from frames(3)
+    yield from shot(win, "31-preview-dropped")
+
+
 def zoom(ctx):
     """Menu levels, zoom steps."""
     win = ctx.win
