@@ -32,6 +32,17 @@ def insert_rows(ctx):
     check_eq(sheet.raw(4, 3), "=SUM(D2:D4)", "undo insert")
     win.activate_action("win.redo", None)
     undo(win)
+    toasts, toast = [], win.toast
+    win.toast = toasts.append
+    for select, action in (
+        (grid.selection.select_rows, "cols"),
+        (grid.selection.select_cols, "rows"),
+    ):
+        select(1)
+        win.activate_action(f"win.delete-{action}", None)
+    win.toast = toast
+    check_eq(toasts, [_("Cannot delete all columns"), _("Cannot delete all rows")], "refused")
+    check_eq(sheet.raw(4, 3), "=SUM(D2:D4)", "whole rows or columns selected: sheet not emptied")
 
 
 def sheets(ctx):

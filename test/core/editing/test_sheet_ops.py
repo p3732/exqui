@@ -6,7 +6,7 @@
 from dataclasses import replace
 
 import pytest
-from exqui.core.base.address import MAX_ROWS, Axis, Range
+from exqui.core.base.address import MAX_COLS, MAX_ROWS, Axis, Range
 from exqui.core.editing import navigation, sheet_ops
 from exqui.core.editing.clipboard import copy_block
 from exqui.core.editing.commands import SetCells, SetMerges
@@ -129,6 +129,21 @@ def test_insert_and_delete_lines():
         sheet_ops.insert_lines(sheet, Axis.ROW, Range(0, 0, MAX_ROWS - 1, 0), after=False)
     wb.execute(sheet_ops.delete_lines(sheet, Axis.ROW, R("A1")))
     assert raw(sheet, "A2") == "=A1"
+
+
+@pytest.mark.parametrize(
+    ("axis", "whole_lines"),
+    [
+        (Axis.ROW, Range(0, 1, MAX_ROWS - 1, 1)),  # column B: spans all rows
+        (Axis.COL, Range(1, 0, 1, MAX_COLS - 1)),  # row 2
+    ],
+)
+def test_all_lines_cannot_be_deleted(axis, whole_lines):
+    wb, sheet = make({"A1": "1", "B2": "2"})
+    with pytest.raises(sheet_ops.OperationError):
+        sheet_ops.delete_lines(sheet, axis, whole_lines)
+    wb.execute(sheet_ops.delete_lines(sheet, axis.other, whole_lines))  # the column or row itself
+    assert raw(sheet, "A1") == "1" and raw(sheet, "B2") == ""
 
 
 def test_paste_text_and_block():
