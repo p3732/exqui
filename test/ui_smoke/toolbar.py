@@ -95,7 +95,15 @@ def layout(ctx):
     insert_actions = [b.get_action_name() for b in find_buttons_in(tb.insert_group.content)]
     check(
         rules_actions
-        == ["win.validation", "win.conditional", "win.circle-invalid", "win.scenarios"]
+        == [
+            "win.validation",
+            "win.conditional",
+            "win.circle-invalid",
+            "win.scenarios",
+            "win.unlock-cells",
+            "win.lock-cells",
+            "win.protect-sheet",
+        ]
         and insert_actions
         == [
             "win.insert-chart",
@@ -103,7 +111,7 @@ def layout(ctx):
             "win.edit-link",
             "win.edit-note",
         ],
-        f"conditional formatting, validation, scenarios in the rules section, chart and image section ({rules_actions}, {insert_actions})",
+        f"conditional formatting, validation, scenarios, protection in the rules section, chart and image section ({rules_actions}, {insert_actions})",
     )
     main = next(
         b.get_popover().get_menu_model()
@@ -136,11 +144,8 @@ def layout(ctx):
         == [
             "win.freeze",
             "win.merge",
-            "win.unlock-cells",
-            "win.lock-cells",
-            "win.protect-sheet",
         ],
-        f"cells section: last used + borders menu (linked), freeze, merge, unlock, lock, protect ({following})",
+        f"cells section: last used + borders menu (linked), freeze, merge ({following})",
     )
     yield
 
@@ -835,7 +840,7 @@ def cells_menu(ctx):
     check(
         group.popover is cells.borders_popover
         and all(b.get_mapped() for b in (row, *entries))
-        and [b - a for a, b in zip(tops, tops[1:], strict=False)] == [45, 32, 45, 32],
+        and [b - a for a, b in zip(tops, tops[1:], strict=False)] == [45, 32],
         f"cells menu: borders, line style, then the other entries ({tops})",
     )
     yield from shot(group.popover, "28j-border-menu")
@@ -963,6 +968,16 @@ def table_button(ctx):
 def rules_menu(ctx):
     win, group = ctx.win, ctx.win.toolbar.rules_group
     yield from _section_menu(win, group)
+    before, separator, protection = direct_children(group.content)
+    check(
+        isinstance(separator, Gtk.Separator)
+        and "linked" in protection.get_css_classes()
+        and [b.get_action_name() for b in find_buttons_in(before)][-1] == "win.scenarios"
+        and [b.get_action_name() for b in find_buttons_in(protection)]
+        == ["win.unlock-cells", "win.lock-cells", "win.protect-sheet"],
+        "rules section: protection is a group of its own at the end",
+    )
+    check(not separator.get_visible(), "rules section: separator only in the menu")
     button = next(
         b for b in find_buttons_in(group.content) if b.get_action_name() == "win.circle-invalid"
     )
@@ -975,6 +990,7 @@ def rules_menu(ctx):
         win.grid().circle_invalid and _has_checkmark(button),
         "rules menu: Circle Invalid Data switched on, with a checkmark",
     )
+    check(separator.get_mapped(), "rules menu: separator before the protection")
     yield from shot(group.popover, "28p-rules-menu-circle")
     button.emit("clicked")
     yield
@@ -1000,7 +1016,7 @@ def _has_checkmark(button):
 def _section_menu(win, group):
     _expand_sections(win)
     section = group.props.section
-    buttons = find_buttons_in(group.content)
+    buttons = [b for b in find_buttons_in(group.content) if b.get_visible()]
 
     def texts(button):
         labels = (w for w in direct_children(button.get_child()) if isinstance(w, Gtk.Label))
@@ -1018,7 +1034,9 @@ def _section_menu(win, group):
             for b in buttons
             if b.get_accessible_role() != Gtk.AccessibleRole.BUTTON
         ],
-        {"data": ["win.filter"], "rules": ["win.circle-invalid"]}.get(section, []),
+        {"data": ["win.filter"], "rules": ["win.circle-invalid", "win.protect-sheet"]}.get(
+            section, []
+        ),
         f"{section} section: only actions with a state are toggles for screen readers",
     )
     yield from shot(group.content, f"28k-{section}-icons")

@@ -423,43 +423,5 @@ template $ExquiCellsSection: $ExquiMenuSection {
       action-name: "win.merge";
       in-menu: bind template.collapsed;
     }
-
-    Separator {
-      visible: bind template.collapsed;
-    }
-
-    Box {
-      orientation: bind template.orientation;
-
-      styles [
-        "linked",
-      ]
-
-      // same conditions as in the grid's context menu
-      $ExquiSectionButton {
-        visible: bind template.has-locked;
-        icon: "exqui-unlock-symbolic";
-        title: _("Unprotect Cells");
-        action-name: "win.unlock-cells";
-        in-menu: bind template.collapsed;
-      }
-
-      // also protects the sheet if needed
-      $ExquiSectionButton {
-        visible: bind template.has-unlocked;
-        icon: "exqui-lock-symbolic";
-        title: _("Protect Cells");
-        action-name: "win.lock-cells";
-        in-menu: bind template.collapsed;
-      }
-
-      $ExquiSectionButton {
-        accessible-role: toggle_button;
-        icon: "exqui-protect-sheet-symbolic";
-        title: _("Sheet Protection");
-        action-name: "win.protect-sheet";
-        in-menu: bind template.collapsed;
-      }
-    }
   }
 }

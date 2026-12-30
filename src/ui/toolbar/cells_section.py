@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 The Exqui Contributors
 
-"""Borders, frozen panes, merging, protection."""
+"""Borders, frozen panes, merging."""
 
-from gi.repository import GObject, Gtk
+from gi.repository import Gtk
 
 from ..widgets import border_sample, color_blob, color_button  # noqa: F401  (register types)
 from .menu_section import MenuSection
@@ -13,10 +13,6 @@ from .section_button import SectionButton  # noqa: F401  (used in cells_section.
 @Gtk.Template(resource_path="/io/github/p3732/exqui/ui/cells_section.ui")
 class CellsSection(MenuSection):
     __gtype_name__ = "ExquiCellsSection"
-
-    # of the selected cells
-    has_locked = GObject.Property(type=bool, default=False)
-    has_unlocked = GObject.Property(type=bool, default=True)
 
     last_border_button = Gtk.Template.Child()
     borders_button = Gtk.Template.Child()
