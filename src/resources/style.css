@@ -241,6 +241,10 @@ popover.menu.exqui-button-menu > contents > box > separator {
   margin: 0;
 }
 
+.exqui-selection-slot {
+  min-width: 10.9em;
+}
+
 /* as high as the zoom button, also with sum above average; not bold like other buttons */
 .exqui-selection-button > button {
   min-height: 34px;

@@ -225,6 +225,14 @@ def test_compact_number():
     assert cn(1.5e300) == "1.5E300"
     assert cn(9.99999e9) == "~ 1E10"
     assert cn(2.5, DE) == "2,5"
+    # at most 10 characters, "~ " counts as one
+    assert cn(-1234567) == "~ -1.2346E6"
+    assert cn(-0.0000123456) == "~ -1.235E-5"
+    assert cn(-1.23456e-12) == "~ -1.23E-12"
+    assert cn(-1.23456e-120) == "~ -1.2E-120"
+    assert cn(-1.234e-12) == "-1.234E-12"
+    lengths = {len(cn(s * 1.23456789 * 10.0**e)) for s in (1, -1) for e in range(-300, 300)}
+    assert max(lengths) == 11
 
 
 def test_step_values():

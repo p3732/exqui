@@ -277,7 +277,7 @@ class ExquiWindow(
     names_sidebar: NamesSidebar = Gtk.Template.Child()
     chart_sidebar: ChartSidebar = Gtk.Template.Child()
     tab_view = Gtk.Template.Child()
-    selection_slot: Gtk.Overlay = Gtk.Template.Child()
+    selection_slot: Gtk.Box = Gtk.Template.Child()
     selection_button: Gtk.MenuButton = Gtk.Template.Child()
     selection_menu: Gtk.PopoverMenu = Gtk.Template.Child()
     selection_indicator = Gtk.Template.Child()

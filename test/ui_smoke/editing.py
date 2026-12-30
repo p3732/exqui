@@ -4,6 +4,8 @@
 """Smoke steps: typing, selection indicator, formula bar, committing input."""
 
 from exqui.core.base.address import Range
+from exqui.core.editing.navigation import SelectionStats
+from exqui.core.text.formatting import compact_number
 from gi.repository import Gdk, Gtk
 
 from .util import (
@@ -107,6 +109,26 @@ def selection_indicator(ctx):
             f"{cells}: narrower button, sheet tabs keep their place",
         )
     check_eq(with_sum[2], bounds(win.zoom_button)[2], "same height as the zoom button")
+    status = win.selection_indicator.status_label
+    win.selection_indicator.show_text("12345 of 1048576 rows")
+    yield from frames(2)
+    check(
+        status.get_layout().is_ellipsized() and bounds(win.sheet_switcher) == tabs,
+        "long status text: ellipsized, sheet tabs keep their place",
+    )
+    date = ctx.date_text()
+    for text in (
+        *(compact_number(x, loc) for x in (-1234567.8, -1.23456e12, -1.23456e-12, -1.2345e-120)),
+        date,
+        f"{date} 12:30",
+    ):
+        win.selection_indicator.show_stats(SelectionStats("1048576", None, text))
+        yield from frames(2)
+        check_eq(bounds(win.sheet_switcher), tabs, f"average {text}: sheet tabs keep their place")
+    average = win.selection_indicator.average_label
+    win.selection_indicator.show_stats(SelectionStats("2", None, date))
+    yield from frames(2)
+    check(not average.get_layout().is_ellipsized(), "average date: fits")
     mark = undo_mark(win)
     for row, text in ((49, "1"), (50, "1"), (51, "2")):
         grid.selection.set(row, 25)
