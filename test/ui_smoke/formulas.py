@@ -250,8 +250,14 @@ def named_ranges(ctx):
         not split.get_show_sidebar() and bar.get_bottom_bar_style() == Adw.ToolbarStyle.FLAT,
         "the names are hidden at first",
     )
-    win.activate_action("win.names", None)
+    toggle = win.formula_bar.sidebar_button
+    check(
+        toggle.get_next_sibling() is None and toggle.get_mapped() and not toggle.get_active(),
+        "the formula bar ends with a released sidebar button",
+    )
+    toggle.emit("clicked")
     yield from frames(2)
+    check(toggle.get_active(), "the sidebar button is pressed while the sidebar is shown")
     check(
         split.get_show_sidebar()
         and names_action.get_state().get_boolean()
@@ -376,7 +382,8 @@ def named_ranges(ctx):
     check(
         not split.get_collapsed()
         and not split.get_show_sidebar()
-        and not names_action.get_state().get_boolean(),
+        and not names_action.get_state().get_boolean()
+        and not toggle.get_active(),
         "getting wide does not open the names",
     )
     undo(win)  # edit

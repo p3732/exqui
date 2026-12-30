@@ -57,12 +57,24 @@ class SidebarMixin:
             self.sidebar_stack.set_visible_child(self.names_sidebar)
         names_shown = self._names_open and not self._chart_open
         self.lookup_action("names").set_state(GLib.Variant.new_boolean(names_shown))
-        self.sidebar_split.set_show_sidebar(self._chart_open or self._names_open)
+        shown = self._chart_open or self._names_open
+        self.lookup_action("sidebar").set_state(GLib.Variant.new_boolean(shown))
+        self.sidebar_split.set_show_sidebar(shown)
 
     def _on_sidebar_shown(self) -> None:
         if not self.sidebar_split.get_show_sidebar():  # maybe closed by a click beside it
             self._names_open = self._chart_open = False
             self._update_sidebar()
+
+    def _toggle_sidebar(self) -> None:
+        """Opens with the settings of the current chart, else with the names."""
+        if self._chart_open or self._names_open:
+            self._names_open = self._chart_open = False
+            self._update_sidebar()
+        elif self._current_chart() is not None and not self._blocked_reason("edit-chart"):
+            self._edit_chart()
+        else:
+            self._toggle_names()
 
     # ------------------------------------------------------------- names
 

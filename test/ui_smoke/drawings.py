@@ -548,6 +548,16 @@ def charts(ctx):
     check(not split.get_show_sidebar(), "names hidden")
     grid.select_drawing(len(sheet.drawings) - 1)
     check(not split.get_show_sidebar(), "selecting a chart does not open its settings")
+    toggle = win.formula_bar.sidebar_button
+    toggle.emit("clicked")
+    check(pane_shown() and toggle.get_active(), "sidebar button: settings of a selected chart")
+    win.activate_action("win.names", None)
+    win.activate_action("win.edit-chart", None)
+    toggle.emit("clicked")
+    check(
+        not split.get_show_sidebar() and not toggle.get_active(),
+        "sidebar button: also hides the names below the settings",
+    )
     win.set_default_size(360, 500)
     win.activate_action("win.edit-chart", None)
     yield from frames(4)
@@ -702,6 +712,12 @@ def chart_sheets(ctx):
     check(not split.get_show_sidebar(), "protecting the sheet closes the settings")
     win.activate_action("win.edit-chart", None)
     check(not split.get_show_sidebar(), "they stay closed on a protected sheet")
+    win.activate_action("win.sidebar", None)
+    check(
+        win.sidebar_stack.get_visible_child() is win.names_sidebar and split.get_show_sidebar(),
+        "sidebar button: the names if the chart is protected",
+    )
+    win.activate_action("win.sidebar", None)
     undo(win, 2)  # protection, insert
     win.select_sheet(chart_sheet)
     yield

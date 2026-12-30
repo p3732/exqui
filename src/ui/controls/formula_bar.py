@@ -51,6 +51,7 @@ class FormulaBar(Gtk.Box):
     replace_entry: Gtk.Entry = Gtk.Template.Child()
     replace_button = Gtk.Template.Child()
     search_button: Gtk.ToggleButton = Gtk.Template.Child()
+    sidebar_button: Gtk.ToggleButton = Gtk.Template.Child()
 
     # shown via Blueprint bindings
     editable = GObject.Property(type=bool, default=True)  # the formula entry
@@ -58,7 +59,7 @@ class FormulaBar(Gtk.Box):
     # search bar replaces the formula entry
     searching = GObject.Property(type=bool, default=False)
     replace_visible = GObject.Property(type=bool, default=False)
-    reference_visible = GObject.Property(type=bool, default=True)  # the name box
+    reference_visible = GObject.Property(type=bool, default=True)  # name box, sidebar button
 
     SEARCH_DELAY_MS = 100
 

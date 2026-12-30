@@ -533,6 +533,7 @@ class ExquiWindow(
             GLib.VariantType.new("s"),
             GLib.Variant.new_string("thin"),
         )
+        add("sidebar", lambda *_: self._toggle_sidebar(), state=GLib.Variant.new_boolean(False))
         add("names", lambda *_: self._toggle_names(), state=GLib.Variant.new_boolean(False))
         add("add-name", open_dialog(NameDialog))
         add("conditional", open_dialog(ConditionalDialog))
