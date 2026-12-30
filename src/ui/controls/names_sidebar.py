@@ -45,6 +45,7 @@ class NamesSidebar(Adw.Bin):
         for name in ("go-to", "edit", "delete")
     }
 
+    add_button: Gtk.Button = Gtk.Template.Child()
     names_list: Gtk.ListBox = Gtk.Template.Child()
     name_entries: Gio.ListStore = Gtk.Template.Child()
 
