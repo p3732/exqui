@@ -71,6 +71,23 @@ def test_currency_of_a_format():
     assert currency_symbol('0 "Kč"', NumberLocale(currency_symbol="Kč")) == "Kč"
 
 
+def test_custom_currencies_are_found_as_such():
+    from exqui.core.text.formatting import currency_code, currency_symbol
+
+    for symbol in ("kr", "Kč", "Fr.", "DM", "₺", "Taler", "$"):
+        for accounting in (False, True):
+            for before in (False, True):
+                code = currency_code(GERMAN, 2, symbol, before, accounting)
+                kind = "accounting" if accounting else "currency"
+                assert (cell_type(code, GERMAN), currency_symbol(code, GERMAN)) == (kind, symbol)
+                assert symbol in format_value(1234.5, code, GERMAN)
+    assert currency_code(GERMAN, 2, "kr") == "#,##0.00 [$kr]"
+    assert currency_code(GERMAN, 2, "€") == cell_type_format("currency", GERMAN)
+    # not possible in a tag
+    assert currency_code(GERMAN, 0, "a-b") == '#,##0 "a-b"'
+    assert currency_code(GERMAN, 0, "") == '#,##0 ""'
+
+
 def test_change_decimals():
     from exqui.core.text.formatting import change_decimals
 
