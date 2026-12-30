@@ -4,6 +4,7 @@
 """Smoke steps: scenarios, pivot tables, validation, tables, sort and filter."""
 
 from exqui.core.base.address import MAX_COLS, MAX_ROWS, Range
+from exqui.core.features import filters
 from exqui.core.model.filter_state import CONDITIONS
 from gi.repository import Adw, Gdk, Gtk
 
@@ -19,6 +20,7 @@ from .util import (
     frames,
     iter_controllers,
     key,
+    put,
     shot,
     type_text,
     undo,
@@ -818,6 +820,83 @@ def sort_and_filter(ctx):
     undo_to(win, history_before)
     check(sheet.autofilter is None and sheet.raw(1, 17) == "", "undo sort and filter")
     yield
+
+
+def filters_of_several_columns(ctx):
+    """The checklists of all columns show the same filtered rows."""
+    win, grid, sheet = ctx.win, ctx.grid, ctx.sheet
+    rows = [("City", "Name"), ("Bonn", "a"), ("Köln", "b"), ("Bonn", "c"), ("Köln", "c")]
+    cells = {f"{c}{r}": t for r, row in enumerate(rows, 1) for c, t in zip("GH", row, strict=True)}
+    put(win.document, sheet, cells)
+    grid.select_range(Range.parse("G2"))
+    win.activate_action("win.filter", None)
+    yield
+    pop = grid.filter_popover
+
+    def value_check(text):
+        checks = [row.get_first_child() for row in direct_children(pop.values_list)]
+        return next(c for c in checks if c.get_mapped() and c.item.text == text)
+
+    def checked():
+        return [v.text for v in pop.values() if v.shown]
+
+    def icons():
+        return grid.filtered_columns(filters.area_at(sheet, 0, 6))
+
+    def reopen(column):
+        pop.popdown()
+        grid._open_filter(0, column)
+        yield from frames(3)
+
+    check_eq(icons(), set(), "no filter icon without a filter")
+    yield from reopen(6)
+    value_check("Köln").set_active(False)
+    check_eq((sheet.rows.filtered, icons()), ({2, 4}, {0, 1}), "both columns get the filter icon")
+    put(win.document, sheet, {"H2": "a2"})
+    before = icons()
+    undo(win)
+    check(before is icons(), "an edit does not look for filtered columns again")
+    mark = undo_mark(win)
+    yield from reopen(7)
+    check_eq(checked(), ["a", "c"], "a value whose rows another column hides is unchecked")
+    yield from frames(2)
+    yield from shot(win, "22d-filters-of-several-columns")
+    yield from shot(pop, "22d-filter-popover-of-other-column")
+    value_check("b").set_active(True)
+    check_eq(sheet.rows.filtered, set(), "checking it shows its rows")
+    value_check("b").set_active(False)
+    check_eq(sheet.rows.filtered, {2, 4}, "unchecking it again hides them as before")
+    value_check("a").set_active(False)
+    check_eq(sheet.rows.filtered, {1, 2, 4}, "unchecking another value hides its rows, too")
+    value_check("b").set_active(True)
+    yield from reopen(6)
+    check_eq((checked(), sheet.rows.filtered), (["Bonn", "Köln"], {1}), "the other column follows")
+    undo_to(win, mark)
+    yield from reopen(7)
+    pop.all_check.set_active(True)
+    check_eq((sheet.rows.filtered, icons()), (set(), set()), "checking all shows all rows")
+    undo_to(win, mark)
+    undo(win)
+    # a condition: its hidden rows are left out of the other lists
+    yield from reopen(7)
+    choose_condition(pop, "=")
+    pop.operand_entry.set_text("a")
+    check_eq((sheet.rows.filtered, icons()), ({2, 3, 4}, {1}), "only the condition gets the icon")
+    mark = undo_mark(win)
+    yield from reopen(6)
+    check_eq([v.text for v in pop.values()], ["Bonn"], "values only in its rows are not listed")
+    check(pop.all_check.get_active(), "the listed values are checked")
+    pop.all_check.set_active(False)
+    value_check("Bonn").set_active(True)
+    check_eq(
+        [(c.kind, c.values) for c in filters.area_at(sheet, 0, 6).criteria],
+        [("condition", ()), ("values", ("Bonn",))],
+        "unchecking all covers values not listed, the condition stays",
+    )
+    pop.all_check.set_active(False)
+    pop.all_check.set_active(True)
+    check_eq(icons(), {1}, "checking all removes the column's own filter")
+    pop.popdown()
 
 
 def filter_popover_layout(ctx):
