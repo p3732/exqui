@@ -284,7 +284,7 @@ def redo_button(ctx):
     adjustment = win.toolbar.text_group.get_ancestor(Gtk.ScrolledWindow).get_hadjustment()
     adjustment.set_value(60)
     yield from frames(20)
-    yield from shot(win, "04e-narrow-scrolled")  # border and shadow at both sides
+    yield from shot(win, "04e-narrow-scrolled")  # shadow at both sides, border on the left
     adjustment.set_value(0)
     redo.emit("clicked")
     yield from until(lambda: not redo.get_mapped(), 20)

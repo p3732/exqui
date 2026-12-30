@@ -666,6 +666,13 @@ def narrow_window(ctx):
         < scroller.compute_bounds(toolbar)[1].get_x(),
         "undo stays in front of the scrolled sections",
     )
+    area = scroller.compute_bounds(win)[1]
+    last = toolbar.insert_group.compute_bounds(win)[1]
+    check_eq(
+        (area.get_x() + area.get_width(), last.get_x() + last.get_width()),
+        (win.get_width(), win.get_width() - 6),
+        "toolbar scrolls up to the window edge, with a margin only after the last section",
+    )
     yield from shot(win, "09d-narrow-scrolled")
     adjustment.set_value(0)
     name_group = win.formula_bar.name_group
