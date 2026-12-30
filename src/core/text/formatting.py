@@ -518,14 +518,20 @@ def format_value(
 ROUNDED = "~ "  # prefix of rounded compact numbers
 
 
-def compact_number(x: float, loc: NumberLocale = CANONICAL, digits: int = 6) -> str:
+def compact_number(
+    x: float, loc: NumberLocale = CANONICAL, digits: int = 6, chars: int = 10
+) -> str:
     """x in at most `digits` digits (exponent included), in scientific notation
-    when too large or small; ROUNDED prefix when rounded."""
+    when too large or small; ROUNDED prefix when rounded. Fewer digits if longer than
+    `chars` characters, the prefix counting as one."""
     exact = float(f"{x:.15g}")  # float noise is no rounding
-    text = _fixed(exact, digits) or _scientific(exact, digits)
-    shown = float(text)
+    for n in range(digits, 0, -1):
+        text = _fixed(exact, n) or _scientific(exact, n)
+        rounded = float(text) != exact
+        if len(text) + rounded <= chars:
+            break
     text = text.replace(".", loc.decimal)
-    return text if shown == exact else ROUNDED + text
+    return ROUNDED + text if rounded else text
 
 
 def _trim_zeros(text: str) -> str:
