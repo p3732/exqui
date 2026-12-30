@@ -5,14 +5,16 @@ using Gtk 4.0;
 // example per type (set in Python)
 template $ExquiCellTypeButton: MenuButton {
   always-show-arrow: true;
-  has-frame: false;
-  tooltip-text: _("Cell Type");
-  // a label per type (added in Python), the current one visible: always as wide as the longest
-  child: Stack type_stack {};
+  focus-on-click: false;
+
+  child: $ExquiCellTypeIcon type_icon {
+    wide: true;
+  };
 
   popover: Popover popover {
     styles [
       "menu",
+      "exqui-button-menu",
       "exqui-cell-type-menu",
     ]
 
@@ -143,6 +145,18 @@ template $ExquiCellTypeButton: MenuButton {
             kind: "custom";
             title: _("Custom…");
           }
+        }
+
+        Separator {
+          visible: bind further_entries.visible;
+        }
+
+        // filled by NumbersSection
+        Box further_entries {
+          visible: false;
+          orientation: vertical;
+          margin-start: 6;
+          margin-end: 6;
         }
       };
     };

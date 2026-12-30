@@ -5,8 +5,6 @@
 
 ui_blueprint_groups = {
     'controls': [
-        'cell_type_button',
-        'cell_type_row',
         'chart_axis_row',
         'chart_series_row',
         'chart_sidebar',
@@ -63,6 +61,9 @@ ui_blueprint_groups = {
         'sheet_view',
     ],
     'toolbar': [
+        'cell_type_button',
+        'cell_type_icon',
+        'cell_type_row',
         'cells_section',
         'data_section',
         'font_section',

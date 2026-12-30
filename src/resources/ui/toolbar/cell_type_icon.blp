@@ -1,0 +1,33 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The Exqui Contributors
+using Gtk 4.0;
+using Adw 1;
+
+template $ExquiCellTypeIcon: Adw.Bin {
+  child: Stack {
+    visible-child-name: bind $page(template.kind) as <string>;
+
+    StackPage {
+      name: "icon";
+
+      child: Image {
+        icon-name: bind $icon(template.kind) as <string>;
+        accessible-role: presentation;
+      };
+    }
+
+    StackPage {
+      name: "text";
+
+      child: $ExquiIconText {
+        text: bind $text(template.kind, template.currency) as <string>;
+        wide: bind template.wide;
+        accessible-role: presentation;
+        // as bold as the icons
+        styles [
+          "heading",
+        ]
+      };
+    }
+  };
+}

@@ -3,8 +3,6 @@
   <gresource prefix="/io/github/p3732/exqui">
     <!-- UI files generated from Blueprint -->
     <file>ui/alt_text_dialog.ui</file>
-    <file>ui/cell_type_button.ui</file>
-    <file>ui/cell_type_row.ui</file>
     <file>ui/chart_axis_row.ui</file>
     <file>ui/chart_series_row.ui</file>
     <file>ui/chart_sheet_view.ui</file>
@@ -54,6 +52,9 @@
     <file>ui/table_options_dialog.ui</file>
     <file>ui/text_import_dialog.ui</file>
     <file>ui/border_line_check.ui</file>
+    <file>ui/cell_type_button.ui</file>
+    <file>ui/cell_type_icon.ui</file>
+    <file>ui/cell_type_row.ui</file>
     <file>ui/cells_section.ui</file>
     <file>ui/data_section.ui</file>
     <file>ui/font_section.ui</file>
@@ -78,6 +79,7 @@
     <!-- Aliased upstream icons: themes cannot replace them, updating stays easy -->
     <file preprocess="xml-stripblanks" alias="exqui-calendar-symbolic.svg">calendar-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="exqui-chain-link-symbolic.svg">chain-link-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="exqui-clock-symbolic.svg">clock-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="exqui-comment-symbolic.svg">comment-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="exqui-crop-symbolic.svg">crop-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="exqui-drag-handle-symbolic.svg">draggable-symbolic.svg</file>
@@ -87,10 +89,13 @@
     <file preprocess="xml-stripblanks" alias="exqui-image-symbolic.svg">image-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="exqui-lock-symbolic.svg">padlock-closed-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="exqui-unlock-symbolic.svg">padlock-open-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="exqui-magic-wand-symbolic.svg">magic-wand-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="exqui-money-symbolic.svg">money-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="exqui-round-exclamation-symbolic.svg">round-exclamation-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="exqui-scenarios-symbolic.svg">branch-fork-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="exqui-sort-symbolic.svg">reorder-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="exqui-stopwatch-symbolic.svg">stopwatch-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="exqui-text-t-symbolic.svg">text-t-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="exqui-validation-symbolic.svg">checkbox-symbolic.svg</file>
 
     <!-- Non-upstream or modified icons -->
@@ -130,6 +135,7 @@
     <file preprocess="xml-stripblanks">exqui-protect-sheet-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-range-filled-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-range-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">exqui-scientific-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-section-collapsed-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-section-expanded-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-table-symbolic.svg</file>

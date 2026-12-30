@@ -4,8 +4,10 @@
 """Smoke steps: number formats, styles, borders, table styles, conditional formats."""
 
 import os
+from dataclasses import replace
 
 from exqui.core.base.address import Range
+from exqui.core.text.formatting import cell_type_format
 from gi.repository import Gdk, GLib, Graphene, Gtk
 
 from .util import (
@@ -28,7 +30,8 @@ def number_formats(ctx):
     win.activate_action("win.bold", None)
     check(all(sheet.style(0, c).bold for c in range(4)), "bold applied to header row")
     grid.select_range(Range.parse("B2:B4"))
-    win.formula_bar.number_format.choose("number")
+    button = win.toolbar.numbers.cell_type
+    button.choose("number")
     check_eq(sheet.style(1, 1).number_format, "#,##0.00", "number format applied")
     # cell type follows the cursor, also for non-preset formats
     from exqui.core.editing.commands import SetCells as _Cells
@@ -41,13 +44,23 @@ def number_formats(ctx):
                 (19, 0): ("0.05", _Plain.with_(number_format="0%")),
                 (20, 0): ("0.5", _Plain.with_(number_format="hh:mm")),
                 (21, 0): ("7", _Plain),
+                (22, 0): ("8", _Plain.with_(number_format='#,##0.00 "CHF"')),
+                (23, 0): ("9", _Plain.with_(number_format='"x"')),
             },
         )
     )
 
     def current_type():
-        checked = [r.kind for r in win.formula_bar.number_format.rows() if r.current]
-        return (checked[0] if checked else None), win.formula_bar.number_format.shown_type()
+        checked = [r.kind for r in button.rows() if r.current]
+        return (checked[0] if checked else None), button.get_tooltip_text()
+
+    def tooltip(title):
+        return _("Cell Type: {type}").format(type=title)
+
+    def sign(icon):
+        """Icon name or text shown."""
+        page = icon.get_child().get_visible_child()
+        return page.get_icon_name() if isinstance(page, Gtk.Image) else page.props.text
 
     grid.select_range(Range.parse("A20"))
     shown = [current_type()]
@@ -59,14 +72,14 @@ def number_formats(ctx):
     check_eq(
         shown,
         [
-            ("percent", _("Percent")),
-            ("time", _("Time")),
-            ("automatic", _("Automatic")),
-            ("time", _("Time")),
+            ("percent", tooltip(_("Percent"))),
+            ("time", tooltip(_("Time"))),
+            ("automatic", tooltip(_("Automatic"))),
+            ("time", tooltip(_("Time"))),
         ],
         "cell type follows the cursor",
     )
-    examples = {r.kind: r.example_label.get_label() for r in win.formula_bar.number_format.rows()}
+    examples = {r.kind: r.example_label.get_label() for r in button.rows()}
     date = {"y": "2008", "m": "09", "d": "26"}  # sample date, locale order
     expected = {
         "number": f"1{loc.group}000{loc.decimal}12",
@@ -75,29 +88,73 @@ def number_formats(ctx):
         "date": loc.date_sep.join(date[part] for part in loc.date_order),
     }
     check_eq({kind: examples[kind] for kind in expected}, expected, "examples in the locale")
-    button = win.formula_bar.number_format
-    widths, cut = set(), []
-    for kind in [*(r.kind for r in button.rows() if r.kind != "custom"), None]:
-        button.show_type(kind)
-        yield
-        label = button.type_stack.get_visible_child()
-        widths.add(button.get_width())
-        if label.get_layout().is_ellipsized():
-            cut.append(label.get_label())
-    check(
-        len(widths) == 1 and not cut,
-        f"cell type button always as wide as the longest type ({widths}, cut off: {cut})",
+    signs = {r.kind: sign(r.type_icon) for r in button.rows()}
+    texts = {kind: text for kind, text in signs.items() if not text.endswith("-symbolic")}
+    check_eq(
+        texts,
+        {
+            "percent": "%",
+            **dict.fromkeys(("accounting", "financial", "currency"), loc.currency_symbol),
+        },
+        "cell type menu: signs of percent and the locale's currency as text",
     )
-    win._update_cell_ui()
-    yield from shot(win.formula_bar, "03d-cell-type-button")
-    win.formula_bar.number_format.popup()
-    yield
-    yield from shot(win.formula_bar.number_format.popover, "03b-cell-types")
-    win.formula_bar.number_format.popdown()
+    theme = Gtk.IconTheme.get_for_display(win.get_display())
+    missing = [name for name in signs.values() if name not in texts.values()]
+    missing = [name for name in missing if not theme.has_icon(name)]
+    check(not missing, f"cell type menu: icons exist ({missing})")
+    shown, widths, cut = {}, set(), []
+    for kind in (r.kind for r in button.rows() if r.kind != "custom"):
+        button.show_format(cell_type_format(kind, loc))
+        yield
+        shown[kind] = sign(button.type_icon)
+        widths.add(button.get_width())
+    del signs["custom"]
+    check_eq(shown, signs, "cell type button: same signs as in its menu")
+    for custom in ('0 "CHF"', '0 "MAD$"', "0 [$USD-409]", '"x"', '0.0 "pcs"'):
+        button.show_format(custom)
+        yield
+        widths.add(button.get_width())
+        page = button.type_icon.get_child().get_visible_child()
+        if not isinstance(page, Gtk.Image):
+            needed = page.create_pango_layout(page.props.text).get_pixel_size()[0]
+            if needed > page.get_width():
+                cut.append(page.props.text)
+        if custom == '0 "CHF"':
+            yield from shot(button, "03f-cell-type-chf")
+    check(len(widths) == 1, f"cell type button: as wide for every type and currency ({widths})")
+    check_eq(cut, ["MAD$"], "cell type button: room for three characters, more are scaled down")
+    shown = []
+    for cell in ("A23", "A24"):
+        grid.select_range(Range.parse(cell))
+        shown.append((sign(button.type_icon), button.get_tooltip_text()))
+    check_eq(
+        shown,
+        [
+            ("CHF", tooltip(_("Currency"))),
+            ("document-edit-symbolic", tooltip(_("Custom"))),
+        ],
+        "cell type button: the cell's own currency, an icon for formats of no type",
+    )
+    grid.select_range(Range.parse("B2"))
+    yield from shot(win.toolbar.numbers, "03d-cell-type-button")
+    button.set_locale(replace(loc, currency_symbol="CHF"))
+    button.popup()
+    yield from frames(3)
+    icon_widths = {r.type_icon.get_width() for r in button.rows()}
+    check(
+        icon_widths == {16}, f"cell type menu: a long currency is as wide as icons ({icon_widths})"
+    )
+    yield from shot(button.popover, "03e-cell-types-long-currency")
+    button.popdown()
+    button.set_locale(loc)
+    button.popup()
+    yield from frames(3)
+    yield from shot(button.popover, "03b-cell-types")
+    button.popdown()
     from exqui.ui.dialog.custom_format_dialog import CustomFormatDialog
 
     grid.select_range(Range.parse("A22"))
-    win.formula_bar.number_format.choose("custom")
+    button.choose("custom")
     yield
     dialog = win.get_visible_dialog()
     check(isinstance(dialog, CustomFormatDialog), "Custom… opens its dialog")
@@ -126,8 +183,8 @@ def number_formats(ctx):
     yield
     check(
         sheet.style(21, 0).number_format == '0.0 "pcs"'
-        and win.formula_bar.number_format.shown_type() == _("Number"),
-        f"custom format applied ({win.formula_bar.number_format.shown_type()})",
+        and button.get_tooltip_text() == tooltip(_("Number")),
+        f"custom format applied ({button.get_tooltip_text()})",
     )
     undo(win, 2)
 

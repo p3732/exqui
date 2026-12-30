@@ -108,7 +108,6 @@ template $ExquiWindow: Adw.ApplicationWindow {
       print_button.visible: false;
       // sheets in the tab overview (tab button) instead of the tab bar
       sheet_switcher.visible-child-name: "narrow";
-      formula_bar.narrow: true;
       toolbar.narrow: true;
       // over the sheet, part of it stays visible
       sidebar_split.collapsed: true;
@@ -244,7 +243,7 @@ template $ExquiWindow: Adw.ApplicationWindow {
           color-changed => $on_color();
         }
 
-        // cell reference, formula entry, cell type; the search bar replaces the formula
+        // cell reference, formula entry; the search bar replaces the formula
         // entry while searching, with the replace row below
 
         [top]
@@ -253,7 +252,6 @@ template $ExquiWindow: Adw.ApplicationWindow {
           formula-edited => $on_formula_edited();
           formula-confirmed => $on_formula_confirmed();
           edit-canceled => $on_edit_canceled();
-          cell-type-chosen => $on_cell_type();
           search-changed => $on_search_changed();
           search-next => $on_search_next();
           search-previous => $on_search_previous();

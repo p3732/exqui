@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:gpa="https://www.gtk.org/grappa" gpa:rendering="symbolic" gpa:version="1" width="16" height="16">
+  <!-- 10 to the power of x -->
+  <path fill="none" stroke="rgb(0,0,0)" gpa:stroke="foreground" gpa:fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M1.5 6.5L3 5.5V14M6 8A2 2 0 0 1 10 8V12A2 2 0 0 1 6 12Z"/>
+  <path fill="none" stroke="rgb(0,0,0)" gpa:stroke="foreground" gpa:fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 1.75L15 5.25M15 1.75L12 5.25"/>
+</svg>

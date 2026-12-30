@@ -10,7 +10,7 @@ from .cells_section import CellsSection
 from .data_section import DataSection
 from .font_section import FontSection
 from .insert_section import InsertSection  # noqa: F401  (used in toolbar.blp)
-from .numbers_section import NumbersSection  # noqa: F401  (used in toolbar.blp)
+from .numbers_section import NumbersSection
 from .rules_section import RulesSection
 from .section import ToolbarSection
 from .text_section import TextSection
@@ -41,6 +41,7 @@ class Toolbar(Gtk.Box):
     # section contents
     text: TextSection = Gtk.Template.Child()
     font: FontSection = Gtk.Template.Child()
+    numbers: NumbersSection = Gtk.Template.Child()
     cells: CellsSection = Gtk.Template.Child()
     data: DataSection = Gtk.Template.Child()
     rules: RulesSection = Gtk.Template.Child()
@@ -72,9 +73,10 @@ class Toolbar(Gtk.Box):
         """Show the active cell's settings, also in collapsed sections."""
         self.text.show_valign(style.valign)
         self.font.show_style(style, base_font)
+        self.numbers.cell_type.show_format(style.number_format)
         self.data.props.in_table = in_table
         self.text_group.show_overview(self.text.overview(style), "")
-        self.numbers_group.show_overview([], "exqui-decimals-more-symbolic")
+        self.numbers_group.show_overview(self.numbers.overview(), "")
         self.borders_group.show_overview([], "exqui-borders-symbolic")
         self.data_group.show_overview(
             [("icon", "exqui-filter-symbolic")] if filtered else [], "exqui-table-symbolic"

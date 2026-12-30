@@ -83,7 +83,7 @@ def layout(ctx):
     for rng in ("B2", "A1", "D2", "AN60"):
         grid.select_range(Range.parse(rng))
         yield
-        enabled[rng] = [b.is_sensitive() for b in find_buttons_in(tb.numbers_group.content)]
+        enabled[rng] = [b.is_sensitive() for b in find_buttons_in(tb.numbers.digit_buttons)]
     check_eq(
         enabled,
         {"B2": [True, True], "A1": [False, False], "D2": [False, True], "AN60": [False, False]},
@@ -186,7 +186,17 @@ def focus(ctx):
 
 
 def menu_focus(ctx):
+    from exqui.core.editing.commands import SetSheetAttr
+    from exqui.core.model.protection import SheetProtection
+
     win, grid, tb = ctx.win, ctx.grid, ctx.win.toolbar
+
+    def protect(protected):
+        if protected != (ctx.sheet.protection is not None):
+            protection = SheetProtection() if protected else None
+            win.document.execute(SetSheetAttr(ctx.sheet, "protection", protection))
+
+    grid.select_range(Range.parse("B2"))
     _expand_sections(win)
     for group in tb.sections():
         win.activate_action(f"win.collapse-{group.props.section}-buttons", None)
@@ -194,19 +204,20 @@ def menu_focus(ctx):
     buttons = {group.props.section: group.summary for group in tb.sections()}
     buttons["main"] = win.main_menu_button
     wrong = []
-    for name, button, cell in [
-        *((name, button, "B2") for name, button in buttons.items()),
-        ("number", buttons["number"], "A1"),  # text: all entries disabled
+    for name, button, protected in [
+        *((name, button, False) for name, button in buttons.items()),
+        ("insert", buttons["insert"], True),  # all entries disabled
     ]:
-        grid.select_range(Range.parse(cell))
+        protect(protected)
         grid.grab_focus()
         button.popup()
         yield from frames(3)
-        in_menu = win.get_focus().is_ancestor(button.get_popover()) == (cell == "B2")
+        in_menu = win.get_focus().is_ancestor(button.get_popover()) != protected
         button.popdown()
         yield from frames(3)
         if not in_menu or win.get_focus() is not grid:
             wrong.append(name)
+    protect(False)
     check(not wrong, f"closed toolbar menus return the focus to the grid ({wrong})")
     tb.insert_group.summary.popup()
     yield from frames(3)
@@ -223,15 +234,16 @@ def menu_focus(ctx):
     _expand_sections(win)
     yield from frames(3)
     buttons["borders"], buttons["valign"] = tb.cells.borders_button, tb.text.valign_button
+    buttons["cell type"] = tb.numbers.cell_type
     wrong = []
-    for name, button, cell in [
-        *((name, button, "B2") for name, button in buttons.items()),
-        ("number", buttons["number"], "A1"),
+    for name, button, protected in [
+        *((name, button, False) for name, button in buttons.items()),
+        ("insert", buttons["insert"], True),
     ]:
         section = name in [group.props.section for group in tb.sections()]
         if section:
             win.activate_action(f"win.collapse-{name}-buttons", None)
-        grid.select_range(Range.parse(cell))
+        protect(protected)
         yield from frames(3)
         button.grab_focus()
         yield
@@ -241,9 +253,10 @@ def menu_focus(ctx):
         button.popdown()
         yield from frames(3)
         if not focused or win.get_focus() is not grid:
-            wrong.append((name, cell, focused, win.get_focus()))
+            wrong.append((name, protected, focused, win.get_focus()))
         if section:
             win.activate_action(f"win.collapse-{name}-buttons", None)
+    protect(False)
     check(not wrong, f"menus opened by keyboard return the focus to the grid too ({wrong})")
     tb.cells.borders_button.grab_focus()
     yield from frames(3)
@@ -409,6 +422,7 @@ def collapsible_sections(ctx):
     yield
     yield from shot(win, "28-collapsed-toolbar")
 
+    from exqui.ui.toolbar.cell_type_icon import CellTypeIcon
     from exqui.ui.widgets.color_blob import ColorBlob
 
     def overview(group):
@@ -416,6 +430,8 @@ def collapsible_sections(ctx):
         while child is not None:
             if isinstance(child, Gtk.Image):
                 out.append(child.get_icon_name())
+            elif isinstance(child, CellTypeIcon):
+                out.append((child.props.kind, child.props.currency))
             elif isinstance(child, ColorBlob):
                 out.append((child.icon_name, child.background, child.foreground))
             else:
@@ -797,7 +813,62 @@ def numbers_menu(ctx):
     win, sheet = ctx.win, ctx.sheet
     history, preview = ctx.doc.history, ctx.doc.preview
     ctx.grid.select_range(Range.parse("B2"))
-    yield from _section_menu(win, win.toolbar.numbers_group)
+    _expand_sections(win)
+    group, numbers = win.toolbar.numbers_group, win.toolbar.numbers
+    digits = find_buttons_in(numbers.digit_buttons)
+    yield
+    check(
+        numbers.cell_type.get_mapped()
+        and all(b.get_mapped() and b.get_tooltip_text() for b in digits),
+        "numbers section: cell type and digits",
+    )
+    win.activate_action("win.collapse-number-buttons", None)
+    yield from frames(3)
+    adjustment = group.get_ancestor(Gtk.ScrolledWindow).get_hadjustment()
+    adjustment.set_value(group.compute_bounds(group.get_parent())[1].get_x())
+    yield from frames(3)
+    check(
+        not numbers.get_mapped() and group.summary.get_mapped(), "collapsed: overview button only"
+    )
+    icon = group.overview.get_first_child().props
+    check_eq(icon.kind, "automatic", "collapsed numbers section: the cell's type")
+    widths = {group.summary.get_width()}
+    for number_format in ("0%", '0 "CHF"', '"x"'):
+        numbers.cell_type.show_format(number_format)
+        group.show_overview(numbers.overview(), "")
+        yield from frames(2)
+        widths.add(group.summary.get_width())
+    check(len(widths) == 1, f"collapsed numbers section: same width for all types ({widths})")
+    win._update_cell_ui()
+    group.summary.popup()
+    yield from frames(20)
+    rows = numbers.cell_type.rows()
+    tops = [w.compute_bounds(group.popover)[1].get_y() for w in (rows[-1], *digits)]
+    check(
+        group.popover is numbers.cell_type.popover
+        and all(w.get_mapped() for w in (*rows, *digits))
+        and tops == sorted(tops),
+        f"numbers menu: the types, then the digits ({tops})",
+    )
+    starts = [
+        [
+            w.compute_bounds(group.popover)[1].get_x()
+            for w in list(direct_children(entry.get_child()))[:2]
+        ]
+        for entry in (rows[0], digits[0])
+    ]
+    check(starts[0] == starts[1], f"numbers menu: icons and texts aligned ({starts})")
+    yield from shot(group.popover, "28j-number-menu")
+    for _click in range(3):
+        digits[-1].emit("clicked")
+    yield
+    check(group.popover.get_visible(), "numbers menu: stays open for repeated clicks")
+    check(
+        history._undo == [] and history.can_undo and not preview._timer.added,
+        "numbers menu: no undo step while it is open",
+    )
+    group.popover.popdown()
+    yield
     check_eq(sheet.style(1, 1).number_format, "0.0000", "numbers menu: 1.5 with three more digits")
     check_eq(len(history._undo), 1, "closing the numbers menu adds one undo step for its clicks")
     for _click in range(2):
@@ -818,6 +889,32 @@ def numbers_menu(ctx):
     check_eq(sheet.style(1, 1).number_format, "0.0000", "clicks undone by direction")
     undo(win)
     check_eq(sheet.style(1, 1).number_format, "General", "all clicks in the menu undone at once")
+    group.summary.popup()
+    yield from frames(3)
+    next(r for r in rows if r.kind == "percent").emit("activate")
+    yield from frames(3)
+    check(
+        sheet.style(1, 1).number_format == "0.00%"
+        and not group.popover.get_visible()
+        and win.get_focus() is ctx.grid,
+        "numbers menu: a type is applied, closes the menu and returns the focus to the grid",
+    )
+    undo(win)
+    group.set_sensitive(False)  # as in protected sheets
+    win.activate_action("win.collapse-number-buttons", None)
+    group.set_sensitive(True)
+    yield from frames(3)
+    check(
+        numbers.cell_type.get_popover() is numbers.cell_type.popover
+        and numbers.cell_type.is_sensitive()
+        and numbers.cell_type.popover.is_sensitive()
+        and all(b.get_mapped() for b in digits),
+        "expanded again: the cell type button has its menu back, the digits are beside it",
+    )
+    numbers.cell_type.popup()
+    yield from frames(3)
+    check(rows[0].get_mapped() and not digits[0].is_ancestor(group.popover), "expanded: types only")
+    numbers.cell_type.popdown()
 
 
 def cells_menu(ctx):
@@ -1067,26 +1164,15 @@ def _section_menu(win, group):
     yield from frames(20)
     yield from shot(group.popover, f"28j-{section}-menu")
     buttons[1].unset_state_flags(Gtk.StateFlags.PRELIGHT)
-    if section == "number":
-        for _click in range(3):
-            buttons[-1].emit("clicked")
-        yield
-        check(group.popover.get_visible(), "number menu: stays open for repeated clicks")
-        doc = win.document
-        check(
-            doc.history._undo == [] and doc.history.can_undo and not doc.preview._timer.added,
-            "number menu: no undo step while it is open",
-        )
-    else:
-        buttons[-1].emit("clicked")
-        yield
-        dialog = win.get_visible_dialog()
-        check(
-            dialog is not None and not group.popover.get_visible(),
-            f"{section} menu: an entry runs its action and closes the menu",
-        )
-        if dialog is not None:
-            dialog.close()
+    buttons[-1].emit("clicked")
+    yield
+    dialog = win.get_visible_dialog()
+    check(
+        dialog is not None and not group.popover.get_visible(),
+        f"{section} menu: an entry runs its action and closes the menu",
+    )
+    if dialog is not None:
+        dialog.close()
     yield
     check(not buttons[-1].get_active(), f"{section} menu: an entry without state is not pressed")
     toggle = next((b for b in buttons if b.get_action_name() == "win.filter"), None)

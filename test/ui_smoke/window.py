@@ -608,7 +608,6 @@ def narrow_window(ctx):
     bottom_bar = win.sheet_switcher.get_parent()
     yield from frames(2)
     wide_height = bottom_bar.get_height()
-    check(win.formula_bar.number_format.get_always_show_arrow(), "cell type button with arrow")
     win.window_title.set_subtitle("~/a/folder/whose/path/is/wider/than/the/whole/window")
     win.set_default_size(360, 294)
     yield from frames(2)
@@ -634,10 +633,6 @@ def narrow_window(ctx):
     check(
         not win.print_button.get_visible() and win.save_content.get_label() == "",
         "narrow layout: icon-only header buttons",
-    )
-    check(
-        not win.formula_bar.number_format.get_always_show_arrow(),
-        "narrow layout: cell type button without arrow",
     )
     toolbar = win.toolbar
     scroller = toolbar.text_group.get_ancestor(Gtk.ScrolledWindow)

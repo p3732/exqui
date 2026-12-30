@@ -196,8 +196,7 @@ def cells_sheet_workbook(ctx):
             )
         )
         and not win.toolbar.numbers_group.get_sensitive()
-        and not win.toolbar.font_group.get_sensitive()
-        and not win.formula_bar.number_format.get_sensitive(),
+        and not win.toolbar.font_group.get_sensitive(),
         "locked cell: no style, alignment, border, color, font or number format changes",
     )
     grid.apply_style("Bold", bold=True)
