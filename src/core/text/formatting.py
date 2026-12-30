@@ -14,6 +14,7 @@ import datetime as dt
 import functools
 import math
 import re
+import unicodedata
 from contextlib import suppress
 from dataclasses import dataclass
 
@@ -647,10 +648,17 @@ def currency_symbol(number_format: str, loc: NumberLocale = CANONICAL) -> str | 
     """Symbol or code of a format's currency, None without one."""
     # quoted texts and [$€-407] currency tags
     literals = re.findall(r'"([^"]*)"|\[\$([^\]-]*)', number_format)
-    for literal in (quoted or tag for quoted, tag in literals):
-        if (found := re.search(r"[A-Z]{0,3}[$€£¥₹₽¤]|[A-Z]{3}", literal)) is not None:
-            return found.group()
-        if loc.currency_symbol in literal:
+    for _quoted, tag in literals:
+        if tag.strip():
+            return tag.strip()
+    for quoted, _tag in literals:
+        sign = next((i for i, ch in enumerate(quoted) if unicodedata.category(ch) == "Sc"), None)
+        if sign is not None:
+            letters = re.search(r"[A-Z]{0,3}$", quoted[:sign]).group()  # US$
+            return letters + quoted[sign]
+        if (code := re.search(r"[A-Z]{3}", quoted)) is not None:
+            return code.group()
+        if loc.currency_symbol in quoted:
             return loc.currency_symbol
     return None
 
