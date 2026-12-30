@@ -13,6 +13,8 @@ import weakref
 
 from exqui.core.base.address import Range
 from exqui.core.editing.commands import RenameSheet, SetNotes
+from exqui.core.formula.nodes import Number
+from exqui.core.model.names import DefinedName
 from exqui.core.model.notes import Note
 from gi.repository import Adw, GLib, Gtk
 
@@ -144,7 +146,7 @@ def closed_dialogs_freed(ctx):
     refs = {}
     for group, action in (
         (win, "win.edit-note"),
-        (win, "win.names"),  # a DocumentDialog
+        (win, "win.add-name"),  # a DocumentDialog
         (win, "win.conditional"),
         (win, "win.validation"),
         (win, "win.sort-dialog"),
@@ -178,15 +180,20 @@ def closed_window_freed(ctx):
     app = ctx.app
     win = app.new_window()
     win.present()
+    win.workbook.names["rate"] = DefinedName("Rate", Number(1.0))
+    win.activate_action("win.names", None)
     yield
+    row = win.names_sidebar.names_list.get_row_at_index(0)
+    check(row is not None, "the window lists a name")
     refs = {
         "ExquiWindow": weakref.ref(win),
+        "DefinedNameRow": weakref.ref(row),
         "GridView": weakref.ref(win.grid()),
         "Toolbar": weakref.ref(win.toolbar),
         "Workbook": weakref.ref(win.workbook),
     }
     win.close()  # pristine: closes without asking
-    del win
+    del win, row
 
     def all_freed():
         gc.collect()
@@ -445,7 +452,7 @@ def pane_focus(ctx):
 
     def pane():
         focus = win.get_focus()
-        for name in ("tab_view", "sheet_switcher", "toolbar", "formula_bar"):
+        for name in ("tab_view", "names_sidebar", "sheet_switcher", "toolbar", "formula_bar"):
             if focus is not None and focus.is_ancestor(getattr(win, name)):
                 return name
         return None
@@ -462,6 +469,16 @@ def pane_focus(ctx):
     win.activate_action("win.previous-pane", None)
     yield
     check_eq(pane(), "formula_bar", "Shift+F6 goes backwards")
+    win.activate_action("win.names", None)
+    grid.grab_focus()
+    yield from frames(2)
+    win.activate_action("win.next-pane", None)
+    yield
+    check_eq(pane(), "names_sidebar", "F6 includes the names while they are shown")
+    win.activate_action("win.names", None)
+    grid.grab_focus()
+    win.activate_action("win.previous-pane", None)
+    yield
     win.activate_action("win.next-pane", None)
     yield
     grid.start_edit()

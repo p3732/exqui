@@ -29,7 +29,8 @@
     <file>ui/import_report_dialog.ui</file>
     <file>ui/link_dialog.ui</file>
     <file>ui/linked_file_row.ui</file>
-    <file>ui/names_dialog.ui</file>
+    <file>ui/name_dialog.ui</file>
+    <file>ui/names_sidebar.ui</file>
     <file>ui/network_links_dialog.ui</file>
     <file>ui/note_dialog.ui</file>
     <file>ui/picture_border_dialog.ui</file>

@@ -6,11 +6,13 @@
 import os
 
 from exqui.core.base.address import Range
-from gi.repository import Gio
+from gi.repository import Gio, Gtk
 
 from .util import (
     check,
     check_eq,
+    direct_children,
+    frames,
     shot,
     type_text,
     undo,
@@ -222,81 +224,152 @@ def named_ranges(ctx):
     check_eq(grid.selection.range, Range.parse("B2"), "name box jumps to a sheet-scoped name")
     undo(win)
     grid.select_range(Range.parse("D2:D4"))  # below starts from D2
-    from exqui.ui.dialog.dialogs import NamesDialog
+    from exqui.ui.dialog.name_dialog import NameDialog
+
+    split, sidebar = win.names_split, win.names_sidebar
+    names_action = win.lookup_action("names")
+
+    def rows():
+        return {r.get_title(): r for r in direct_children(sidebar.names_list)}
+
+    def open_dialog(action=None):
+        """Dialog to add a name, or opened by `action`()."""
+        if action is None:
+            win.formula_bar.names_button.emit("clicked")
+        else:
+            action()
+        dialog = win.get_visible_dialog()
+        check(isinstance(dialog, NameDialog), "the name dialog opens")
+        return dialog
 
     saved_names = dict(wb.names)
     wb.names.clear()
-    empty = NamesDialog(win)
+    grid.grab_focus()
+    check(not split.get_show_sidebar(), "the names are hidden at first")
+    win.activate_action("win.names", None)
+    yield from frames(2)
     check(
-        empty.empty_group.get_visible() and not empty.list_group.get_visible(),
-        "names dialog shows status page instead of the list when empty",
+        split.get_show_sidebar()
+        and names_action.get_state().get_boolean()
+        and win.get_focus() is grid
+        and sidebar.names_list.get_ancestor(Gtk.Stack).get_visible_child_name() == "empty",
+        "the names are shown in a sidebar, without names a status page",
     )
-    empty.present(win)
-    yield
+    grid_right = grid.compute_bounds(win)[1].get_x() + grid.get_width()
+    check(grid_right <= sidebar.compute_bounds(win)[1].get_x(), "the names are right of the grid")
     yield from shot(win, "07a-names-empty")
-    empty.close()
     wb.names.update(saved_names)
+    win.activate_action("win.names", None)
+    win.activate_action("win.names", None)
     yield
-    dialog = NamesDialog(win)
-    dialog.present(win)
-    yield
-    check(dialog.names_list.get_row_at_index(0) is not None, "names dialog lists names")
+    check(bool(rows()), "the sidebar lists the names")
+    dialog = open_dialog()
+    check(
+        dialog.ref_row.get_text() == f"={sheet.name}!$D$2:$D$4"
+        and not dialog.save_button.get_sensitive(),
+        f"a new name starts with the selection ({dialog.ref_row.get_text()})",
+    )
+    dialog.name_row.set_text("A1")
+    check(not dialog.save_button.get_sensitive(), "cell-like name rejected")
     dialog.name_row.set_text("Qty")
     dialog.ref_row.set_text("$C$2:$C$4")
-    check(dialog.add_button.get_sensitive(), "define button enabled for valid input")
-    dialog.on_define()
+    check(dialog.save_button.get_sensitive(), "a valid name can be added")
+    yield from frames(3)
+    yield from shot(win, "07b-name-dialog")
+    dialog.on_save()
+    yield
     check_eq(wb.names["qty"].ref_text(), f"{sheet.name}!$C$2:$C$4", "dialog defines name")
-    dialog.name_row.set_text("A1")
-    check(not dialog.add_button.get_sensitive(), "cell-like name rejected")
+    check("Qty" in rows() and win.get_visible_dialog() is None, "it closes, the name is listed")
     # sheet-local constant
+    dialog = open_dialog()
     dialog.name_row.set_text("Rate")
     dialog.ref_row.set_text("=0" + win.locale.decimal + "5")
     dialog.scope_row.set_selected(1 + wb.sheets.index(sheet))
-    check(dialog.add_button.get_sensitive(), "constants are valid definitions")
-    dialog.on_define()
+    check(dialog.save_button.get_sensitive(), "constants are valid definitions")
+    dialog.on_save()
+    yield
     check("rate" in sheet.names and "rate" not in wb.names, "name defined for the sheet only")
-    check(
-        dialog.scope_row.get_selected() == 0 and dialog.ref_row.get_text().startswith("="),
-        "the form starts over after adding",
-    )
+    # relative: the cell left of the user (active cell D2)
+    dialog = open_dialog()
     dialog.name_row.set_text("Rate")
     dialog.scope_row.set_selected(1 + wb.sheets.index(sheet))
-    check(not dialog.add_button.get_sensitive(), "name taken in that scope")
+    check(not dialog.save_button.get_sensitive(), "name taken in that scope")
     dialog.scope_row.set_selected(0)
-    check(dialog.add_button.get_sensitive(), "same name allowed for the workbook")
-    # relative: the cell left of the user (active cell D2)
+    check(dialog.save_button.get_sensitive(), "same name allowed for the workbook")
     dialog.name_row.set_text("LeftCell")
     dialog.ref_row.set_text("=C2")
-    dialog.on_define()
+    dialog.on_save()
     yield
-    subtitles = [dialog.names_list.get_row_at_index(i).get_subtitle() for i in range(4)]
+    details = rows()["Rate"].get_subtitle()
     check(
-        any("→ 0" + win.locale.decimal + "5" in t and sheet.name in t for t in subtitles),
-        f"constant shown with value and scope ({subtitles})",
+        "→ 0" + win.locale.decimal + "5" in details and sheet.name in details,
+        f"constant shown with value and scope ({details})",
     )
+    kept = rows()["Rate"]
     grid.select_range(Range.parse("J1"))
+    check(
+        "I1" in rows()["LeftCell"].get_subtitle() and rows()["Rate"] is kept,
+        "a relative name follows the active cell, other rows stay",
+    )
     type_text(grid, "=Rate*LeftCell")
     grid.select_range(Range.parse("I1"))
     type_text(grid, "8")
     check_eq(sheet.value(0, 9), 4, "local constant and relative name")
-    # rename + new value; formulas follow
-    row = next(i for i in range(4) if dialog.names_list.get_row_at_index(i).get_title() == "Rate")
-    dialog.edit(sheet, sheet.names["rate"])
+    yield
     check(
-        dialog.add_button.get_label() == _("_Save") and dialog.name_row.get_text() == "Rate",
-        f"editing a name (row {row})",
+        rows()["Qty"].get_activatable() and not rows()["Rate"].get_activatable(),
+        "only ranges can be gone to",
+    )
+    rows()["Qty"].emit("activate")
+    check(
+        grid.selection.range == Range.parse("C2:C4")
+        and win.get_focus() is grid
+        and split.get_show_sidebar(),
+        "a click on a name selects its range",
+    )
+    # rename + new value; formulas follow
+    dialog = open_dialog(lambda: rows()["Rate"].emit("edit"))
+    check(
+        dialog.save_button.get_label() == _("_Save")
+        and dialog.name_row.get_text() == "Rate"
+        and dialog.scope_row.get_selected() == 1 + wb.sheets.index(sheet),
+        "editing a name starts with its definition",
     )
     dialog.name_row.set_text("Factor")
     dialog.ref_row.set_text("=2")
-    dialog.on_define()
+    dialog.on_save()
     yield
     check(
         sheet.raw(0, 9) == "=Factor*LeftCell" and sheet.value(0, 9) == 16,
         f"rename rewrites formulas, new value used ({sheet.raw(0, 9)}, {sheet.value(0, 9)})",
     )
-    yield
-    yield from shot(win, "07-names-dialog")
-    dialog.close()
+    rows()["Qty"].emit("delete")
+    check("qty" not in wb.names and "Qty" not in rows(), "a name can be deleted")
+    undo(win)
+    check("qty" in wb.names and "Qty" in rows(), "undo lists the deleted name again")
+    yield from frames(2)
+    yield from shot(win, "07-names")
+    win.set_default_size(360, 500)
+    yield from frames(4)
+    left = sidebar.compute_bounds(win)[1].get_x()
+    check(
+        split.get_collapsed()
+        and split.get_show_sidebar()
+        and left >= 60
+        and grid.compute_bounds(win)[1].get_width() == win.get_width(),
+        f"narrow: the names lie over the sheet, part of it stays visible ({left})",
+    )
+    yield from shot(win, "07c-names-narrow")
+    rows()["Qty"].emit("activate")
+    check(not split.get_show_sidebar(), "narrow: going to a name shows the sheet")
+    win.set_default_size(1000, 640)
+    yield from frames(4)
+    check(
+        not split.get_collapsed()
+        and not split.get_show_sidebar()
+        and not names_action.get_state().get_boolean(),
+        "getting wide does not open the names",
+    )
     undo(win)  # edit
     check(sheet.raw(0, 9) == "=Rate*LeftCell" and sheet.value(0, 9) == 4, "undo edit name")
     undo(win, 5)  # I1, J1, LeftCell, Rate, Qty
