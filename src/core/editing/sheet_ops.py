@@ -779,6 +779,15 @@ def set_criterion(sheet: Sheet, area, column: int, criterion) -> Command | None:
     criteria = tuple(c for c in area.criteria if c.column != column)
     if criterion is not None:
         criteria += (replace(criterion, column=column),)
+    return _set_criteria(sheet, area, criteria)
+
+
+def set_checked_values(sheet: Sheet, area, column: int, checked: set[str]) -> Command | None:
+    """Show the rows with the values `checked` (casefolded) of a column, hide its others."""
+    return _set_criteria(sheet, area, filters.criteria_for_checked(sheet, area, column, checked))
+
+
+def _set_criteria(sheet: Sheet, area, criteria: tuple) -> Command | None:
     if criteria == area.criteria:
         return None
     change = _change_filter(sheet, area.table, criteria=criteria)
