@@ -189,6 +189,15 @@ def number_formats(ctx):
         "custom currency is shown as a currency",
     )
     win._update_cell_ui()
+    symbols = [
+        CustomFormatDialog(code, win.locale).symbol_row.get_text()
+        for code in (dialog.code(), "0.0", '0 "MAI"yyyy')
+    ]
+    check_eq(
+        symbols,
+        ["kr", loc.currency_symbol, loc.currency_symbol],
+        "custom dialog starts with the cell's currency, else the locale's",
+    )
     yield
     check(
         sheet.style(21, 0).number_format == '0.0 "pcs"'
