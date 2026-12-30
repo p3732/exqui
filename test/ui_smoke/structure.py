@@ -4,7 +4,7 @@
 """Smoke steps: rows, sheets, frozen panes, merges, hidden lines and sheets."""
 
 from exqui.core.base.address import Range
-from gi.repository import Adw, Gdk, Gio, GLib, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gtk
 
 from .util import (
     center,
@@ -18,6 +18,7 @@ from .util import (
     shot,
     type_text,
     undo,
+    until,
 )
 
 
@@ -200,6 +201,54 @@ def _descendants(widget):
     yield widget
     for child in direct_children(widget):
         yield from _descendants(child)
+
+
+def _alphas(widget, y):
+    """Opacity (0-255) of the pixels in row `y`."""
+    w, h = widget.get_width(), widget.get_height()
+    snap = Gtk.Snapshot.new()
+    Gtk.WidgetPaintable.new(widget).snapshot(snap, w, h)
+    node = snap.to_node()
+    renderer = widget.get_native().get_renderer()
+    texture = renderer.render_texture(node, Graphene.Rect().init(0, 0, w, h))
+    downloader = Gdk.TextureDownloader.new(texture)
+    downloader.set_format(Gdk.MemoryFormat.R8G8B8A8)
+    data, stride = downloader.download_bytes()
+    return list(data.get_data()[y * stride : y * stride + 4 * w][3::4])
+
+
+def scrolled_tabs(ctx):
+    """Fade and border where the sheet tabs are cut off."""
+    win, bar = ctx.win, ctx.win.sheet_switcher.tab_bar
+    scroller = next(
+        w
+        for w in _descendants(bar)
+        if isinstance(w, Gtk.ScrolledWindow) and not w.has_css_class("pinned")
+    )
+    adjustment = scroller.get_hadjustment()
+    for _i in range(14):
+        win.add_sheet()
+
+    def end():
+        return adjustment.get_upper() - adjustment.get_page_size()
+
+    yield from until(lambda: end() > 200, 60)
+    yield from frames(20)  # new tabs grow
+    sides = {}
+    for name, position in (("start", 0), ("middle", end() / 2), ("end", end())):
+        adjustment.set_value(position)
+        yield from frames(3)
+        alphas = _alphas(scroller, 1)  # above the tabs, nothing else is painted there
+        sides[name] = [
+            edge[0] > edge[1] > edge[12] > edge[40] == 0 for edge in (alphas, alphas[::-1])
+        ]
+        yield from shot(bar, f"16d-scrolled-tabs-{name}")
+    yield from shot(win, "16e-scrolled-tabs")
+    check_eq(
+        sides,
+        {"start": [False, True], "middle": [True, True], "end": [True, False]},
+        "sheet tabs: border and fade only at cut off sides (left, right)",
+    )
 
 
 def hidden(ctx):
