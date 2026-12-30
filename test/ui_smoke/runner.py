@@ -96,6 +96,7 @@ STEPS = [
     data.data_validation,
     data.tables,
     data.sort_and_filter,
+    data.filters_of_several_columns,
     data.filter_popover_layout,
     annotations.links,
     annotations.notes,

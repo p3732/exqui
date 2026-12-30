@@ -90,6 +90,8 @@ class FilterPopover(Gtk.Popover):
         self.header = (0, 0)  # cell of the filter button
         self.column = 0
         self._opening = False
+        # with those not listed as conditions of other columns hide them
+        self._all_values: list[FilterValue] = []
 
     # ---------------------------------------------------------- opening
 
@@ -115,19 +117,19 @@ class FilterPopover(Gtk.Popover):
             self.operand2_entry.set_text("")
         self.condition = condition
         self.pages.pop_to_tag("main")
-        allowed = None
-        if current is not None and current.kind == "values":
-            allowed = {v.casefold() for v in current.values}
+        checked = filters.checked_values(sheet, area, column)
         self.search_entry.set_text("")
-        entries = [
+        self._all_values = [
             FilterValue(
                 text=text,
                 label=text or "(Blanks)",
-                shown=allowed is None or text.casefold() in allowed,
+                shown=text.casefold() in checked,
             )
             for text in filters.column_values(sheet, area, column)
         ]
-        self.value_entries.splice(0, self.value_entries.get_n_items(), entries)
+        texts = {v.casefold() for v in filters.listed_values(sheet, area, column)}
+        listed = [v for v in self._all_values if v.text.casefold() in texts]
+        self.value_entries.splice(0, self.value_entries.get_n_items(), listed)
         self._opening = False
         self.set_pointing_to(rect)
         self.popup()
@@ -154,7 +156,9 @@ class FilterPopover(Gtk.Popover):
         found, shown = self.found_values.get_n_items(), self.shown_values.get_n_items()
         if active == self.all_shown(None, found, shown):
             return  # the binding showing the values' state, not a click
-        for value in list(self.found_values):
+        # without a search also the values not listed
+        searching = self.search_entry.get_text()
+        for value in list(self.found_values) if searching else self._all_values:
             value.shown = active
         self.update_filter()
 
@@ -217,14 +221,8 @@ class FilterPopover(Gtk.Popover):
             return canonical_number(float(parsed.value))
         return text
 
-    def _criterion(self) -> Criterion | None:
+    def _condition_criterion(self) -> Criterion | None:
         condition = self.condition
-        if condition.kind == "values":
-            values = self.values()
-            checked = tuple(v.text for v in values if v.shown)
-            if len(checked) == len(values):
-                return None  # everything shown
-            return Criterion(self.column, "values", checked)
         operands = [self.operand_entry.get_text()]
         if condition.operator == "between":
             operands.append(self.operand2_entry.get_text())
@@ -244,12 +242,17 @@ class FilterPopover(Gtk.Popover):
         """Preview the filter as set in the popover."""
         if self._opening:
             return
-        grid, criterion = self.grid, self._criterion()
+        grid = self.grid
+        by_values = self.condition.kind == "values"
+        checked = {v.text.casefold() for v in self._all_values if v.shown}
+        criterion = None if by_values else self._condition_criterion()
 
         def build():
             area = grid.filter_area_at_header(*self.header)
             if area is None:
                 return None
+            if by_values:
+                return sheet_ops.set_checked_values(grid.sheet, area, self.column, checked)
             return sheet_ops.set_criterion(grid.sheet, area, self.column, criterion)
 
         grid.doc.preview.show(build, (grid.sheet, "filter", self.header))

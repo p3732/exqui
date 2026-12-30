@@ -479,7 +479,7 @@ class GridRenderMixin:
 
     def _draw_filter_button(self, snapshot, fg, area, column: int, cell) -> None:
         x, y, w, h = self.filter_button_rect(cell)
-        filtered = area.criterion(column) is not None
+        filtered = column in self.filtered_columns(area)
         rounded = Gsk.RoundedRect()
         rounded.init_from_rect(_rect(x, y, w, h), 3)
         snapshot.push_rounded_clip(rounded)

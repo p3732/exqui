@@ -205,6 +205,7 @@ class GridView(
         self.cropping: int | None = None  # index of the picture in crop mode
         self.circle_invalid = False  # circle cells breaking their data validation
         self._invalid: set | None = None  # their cache
+        self._filtered_columns: dict[tuple, set[int]] = {}  # cache per filter area
         self.editing = False
         self._edit_pos = (0, 0)
         self._edit_mode = "edit"  # 'enter': typed into cell, arrows commit
@@ -1352,6 +1353,14 @@ class GridView(
 
     # ---------------------------------------------------- sort and filter
 
+    def filtered_columns(self, area: filters.Area) -> set[int]:
+        """Columns of a filter area showing the filter icon (cached until the next layout
+        change). Like the filtered rows, they do not follow every edit."""
+        key = area.header, area.data
+        if key not in self._filtered_columns:
+            self._filtered_columns[key] = filters.filtered_columns(self.sheet, area)
+        return self._filtered_columns[key]
+
     def execute_command(self, command: Command | None) -> None:
         """Commit a running edit, then execute command."""
         self._run_operation(None, None, lambda: command)
@@ -1474,6 +1483,7 @@ class GridView(
         self._invalid = None
         self._keep_drawing_valid()
         if cs.structure:
+            self._filtered_columns.clear()
             self._update_extents()
             self.queue_allocate()
         self.queue_draw()
