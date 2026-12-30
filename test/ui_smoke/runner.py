@@ -64,6 +64,7 @@ STEPS = [
     editing.committing,
     structure.insert_rows,
     structure.sheets,
+    structure.scrolled_tabs,
     clipboard.internal_round_trip,
     files.save_reload,
     files.file_changed,

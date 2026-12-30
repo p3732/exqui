@@ -87,14 +87,21 @@
 
 /* This fade is from Nautilus' path bar. The border is a shadow because a real one would
    not be drawn on top of the gradient. */
-.exqui-toolbar > scrolledwindow undershoot.left {
+.exqui-toolbar > scrolledwindow undershoot.left,
+.exqui-window-bars > .bottom-bar tabbar scrolledwindow undershoot.left {
   background: linear-gradient(to right, var(--headerbar-shade-color) 6px, transparent 24px);
   box-shadow: inset 1px 0 var(--border-color);
 }
 
-.exqui-toolbar > scrolledwindow undershoot.right {
+.exqui-toolbar > scrolledwindow undershoot.right,
+.exqui-window-bars > .bottom-bar tabbar scrolledwindow undershoot.right {
   background: linear-gradient(to left, var(--headerbar-shade-color) 6px, transparent 24px);
-  box-shadow: none; /* already at the window edge */
+  box-shadow: inset -1px 0 var(--border-color);
+}
+
+/* already at the window edge */
+.exqui-toolbar > scrolledwindow undershoot.right {
+  box-shadow: none;
 }
 
 /* toolbar: horizontal scrollbar sits flush with the bottom edge */
