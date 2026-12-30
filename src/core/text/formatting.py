@@ -515,14 +515,17 @@ def format_value(
     return format_text(str(value), number_format, fill)
 
 
+ROUNDED = "~ "  # prefix of rounded compact numbers
+
+
 def compact_number(x: float, loc: NumberLocale = CANONICAL, digits: int = 6) -> str:
     """x in at most `digits` digits (exponent included), in scientific notation
-    when too large or small; '~' prefix when rounded."""
+    when too large or small; ROUNDED prefix when rounded."""
     exact = float(f"{x:.15g}")  # float noise is no rounding
     text = _fixed(exact, digits) or _scientific(exact, digits)
     shown = float(text)
     text = text.replace(".", loc.decimal)
-    return text if shown == exact else "~ " + text
+    return text if shown == exact else ROUNDED + text
 
 
 def _trim_zeros(text: str) -> str:

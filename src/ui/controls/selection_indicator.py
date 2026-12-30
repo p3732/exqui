@@ -6,6 +6,7 @@
 from gi.repository import Gtk
 
 from ...core.editing.navigation import SelectionStats
+from ...core.text.formatting import ROUNDED
 
 
 @Gtk.Template(resource_path="/io/github/p3732/exqui/ui/selection_indicator.ui")
@@ -15,7 +16,11 @@ class SelectionIndicator(Gtk.Stack):
     selection_frame = Gtk.Template.Child()
     count_label = Gtk.Template.Child()
     values_box = Gtk.Template.Child()
+    sum_row = Gtk.Template.Child()
+    sum_rounded = Gtk.Template.Child()
     sum_label = Gtk.Template.Child()
+    average_row = Gtk.Template.Child()
+    average_rounded = Gtk.Template.Child()
     average_label = Gtk.Template.Child()
     status_label = Gtk.Template.Child()
 
@@ -30,11 +35,13 @@ class SelectionIndicator(Gtk.Stack):
         self.count_label.set_text(stats.count if stats is not None else "")
         self.count_label.set_has_tooltip(stats is not None)
         total, average = (stats.sum, stats.average) if stats is not None else (None, None)
-        for label, symbol, value in (
-            (self.sum_label, "Σ", total),
-            (self.average_label, "∅", average),
+        for row, rounded, label, value in (
+            (self.sum_row, self.sum_rounded, self.sum_label, total),
+            (self.average_row, self.average_rounded, self.average_label, average),
         ):
-            label.set_text(f"{symbol} {value}" if value is not None else "")
-            label.set_visible(value is not None)
+            text = value or ""
+            rounded.set_visible(text.startswith(ROUNDED))
+            label.set_text(text.removeprefix(ROUNDED))
+            row.set_visible(value is not None)
         self.values_box.set_visible(total is not None or average is not None)
         self.set_visible_child_name("selection")

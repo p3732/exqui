@@ -94,6 +94,7 @@
     <file preprocess="xml-stripblanks" alias="exqui-validation-symbolic.svg">checkbox-symbolic.svg</file>
 
     <!-- Non-upstream or modified icons -->
+    <file preprocess="xml-stripblanks">exqui-approximate-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-border-all-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-border-bottom-symbolic.svg</file>
     <file preprocess="xml-stripblanks">exqui-border-diagonal-cross-symbolic.svg</file>

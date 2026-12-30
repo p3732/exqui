@@ -16,6 +16,8 @@ from .util import (
     shot,
     type_text,
     undo,
+    undo_mark,
+    undo_to,
 )
 
 
@@ -57,8 +59,8 @@ def selection_indicator(ctx):
     check(
         win.selection_indicator.get_visible_child_name() == "selection"
         and win.selection_indicator.count_label.get_text() == "4"
-        and win.selection_indicator.sum_label.get_text() == "Σ 60"
-        and win.selection_indicator.average_label.get_text().startswith("∅ "),
+        and win.selection_indicator.sum_label.get_text() == "60"
+        and win.selection_indicator.average_label.get_text() == "15",
         f"selection indicator ({win.selection_indicator.count_label.get_text()!r}, {win.selection_indicator.sum_label.get_text()!r}, "
         f"{win.selection_indicator.average_label.get_text()!r})",
     )
@@ -105,6 +107,30 @@ def selection_indicator(ctx):
             f"{cells}: narrower button, sheet tabs keep their place",
         )
     check_eq(with_sum[2], bounds(win.zoom_button)[2], "same height as the zoom button")
+    mark = undo_mark(win)
+    for row, text in ((49, "1"), (50, "1"), (51, "2")):
+        grid.selection.set(row, 25)
+        type_text(grid, text)
+    grid.select_range(Range.parse("Z50:Z52"))
+    yield from frames(2)
+    indicator = win.selection_indicator
+    tilde = indicator.average_label.create_pango_layout("~").get_pixel_size()[0]
+    check(
+        (indicator.sum_label.get_text(), indicator.average_label.get_text())
+        == ("4", ctx.n("1.33333"))
+        and not indicator.sum_rounded.get_visible()
+        and indicator.average_rounded.get_visible(),
+        f"wavy icon before the rounded average only ({indicator.average_label.get_text()!r})",
+    )
+    check(
+        abs(indicator.average_rounded.get_width() - tilde) <= 1
+        and Gtk.IconTheme.get_for_display(win.get_display()).has_icon(
+            indicator.average_rounded.get_icon_name()
+        ),
+        f"icon as wide as a tilde ({indicator.average_rounded.get_width()}, {tilde})",
+    )
+    yield from shot(win, "01e-selection-indicator-rounded")
+    undo_to(win, mark)
     grid.selection.set(5, 0)
     date_text = ctx.date_text()
     type_text(grid, date_text)
@@ -115,8 +141,9 @@ def selection_indicator(ctx):
         type_text(grid, date_text)
     grid.select_range(Range.parse("Z50:Z51"))
     check(
-        not win.selection_indicator.sum_label.get_visible()
-        and win.selection_indicator.average_label.get_text() == "∅ " + date_text,
+        not win.selection_indicator.sum_row.get_visible()
+        and win.selection_indicator.average_row.get_visible()
+        and win.selection_indicator.average_label.get_text() == date_text,
         f"dates: average alone, vertically centered ({win.selection_indicator.average_label.get_text()!r})",
     )
     undo(win, 2)

@@ -253,6 +253,11 @@ popover.menu.exqui-button-menu > contents > box > separator {
   padding: 0 3px;
 }
 
+/* as wide as the font's tilde */
+.exqui-approximate {
+  -gtk-icon-size: 0.58em;
+}
+
 /* text buttons inside menus look like the menu items around them */
 popover.menu button.exqui-menu-text {
   padding: 0 12px;
