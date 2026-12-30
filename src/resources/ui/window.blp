@@ -126,8 +126,14 @@ template $ExquiWindow: Adw.ApplicationWindow {
       enable-new-tab: true;
       create-tab => $on_create_tab();
 
-      child: Adw.ToolbarView {
+      child: Adw.ToolbarView toolbar_view {
         top-bar-style: raised;
+        // the grid's own edge ends at the sidebar
+        bottom-bar-style: bind $bottom_bar_style(sidebar_split.show-sidebar) as <Adw.ToolbarStyle>;
+
+        styles [
+          "exqui-window-bars",
+        ]
 
         [top]
         Adw.HeaderBar header_bar {

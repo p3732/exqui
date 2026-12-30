@@ -300,3 +300,8 @@ popover.exqui-filter-popover > contents {
   margin-top: 0;
   margin-bottom: 0;
 }
+
+/* bar with the sheet tabs: only gets a border beside the sidebar, not another color */
+.exqui-window-bars > .bottom-bar.raised {
+  background-color: var(--window-bg-color);
+}
