@@ -1191,7 +1191,7 @@ class ExquiWindow(
             subtitle = ""
         if hist.modified:
             title = "• " + title
-        self.set_title(_("{title} – Exqui").format(title=title))
+        self.set_title(title)
         where = f" ({subtitle})" if subtitle else ""
         self.save_button.set_tooltip_text(
             _("Save {title}{where} (Ctrl+S)").format(title=title, where=where)

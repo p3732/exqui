@@ -39,7 +39,7 @@ def save_reload(ctx):
     win.file = Gio.File.new_for_path(path)
     win.save()
     check(not win.document.history.modified, "saved state")
-    check("smoke.exqui" in win.get_title(), f"title names the file ({win.get_title()!r})")
+    check_eq(win.get_title(), "smoke.exqui", "title is the file name")
     win2 = app.new_window()
     win2.present()
     check(win2.load_file(path), "reload saved file")
