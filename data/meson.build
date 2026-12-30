@@ -20,7 +20,11 @@ if desktop_utils.found()
 endif
 
 appstream_file = i18n.merge_file(
-    input: 'io.github.p3732.exqui.metainfo.xml.in',
+    input: configure_file(
+        input: 'io.github.p3732.exqui.metainfo.xml.in',
+        output: 'io.github.p3732.exqui.metainfo.xml.in',
+        configuration: {'release-version': meson.project_version()},
+    ),
     output: 'io.github.p3732.exqui.metainfo.xml',
     po_dir: '../po',
     install: true,
