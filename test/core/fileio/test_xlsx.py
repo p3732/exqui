@@ -158,7 +158,13 @@ def test_export_and_reimport(tmp_path):
         )
     )
     wb.execute(
-        SetCells(sheet, {(1, 1): ("46352", DEFAULT_STYLE.with_(number_format="yyyy-mm-dd"))})
+        SetCells(
+            sheet,
+            {
+                (1, 1): ("46352", DEFAULT_STYLE.with_(number_format="yyyy-mm-dd")),
+                (2, 1): ("5", DEFAULT_STYLE.with_(number_format="#,##0.00 [$kr]")),
+            },
+        )
     )
     wb.execute(SetSizes(sheet, "col", {0: 150}))
     wb.execute(SetSizes(sheet, "row", {2: 40}))
@@ -175,6 +181,7 @@ def test_export_and_reimport(tmp_path):
     assert ws["D1"].value == '=_xlfn.CONCAT(A1,"x")'  # future function prefix added
     assert ws["G1"].value == "007" and ws["E1"].value is True
     assert ws["A1"].font.b and ws["A1"].font.strike and ws["A1"].fill.fgColor.rgb.endswith("F6D32D")
+    assert ws["B3"].number_format == "#,##0.00 [$kr]"
     assert ws.freeze_panes == "C2"
     assert sorted(str(m) for m in ws.merged_cells.ranges) == ["A4:B5", "C1:C2"]
     cached = openpyxl.load_workbook(path, data_only=True).active
@@ -191,6 +198,7 @@ def test_export_and_reimport(tmp_path):
             st.wrap, st.font, st.font_size) == (True, True, True, True, "#c01c28", "#f6d32d", "center",
                                                 "top", True, "Monospace", 16)  # fmt: skip
     assert s2.style(1, 1).number_format == "yyyy-mm-dd" and val(s2, "B2") == 46352
+    assert s2.style(2, 1).number_format == "#,##0.00 [$kr]"
     assert s2.cols.size(0) == 150 and s2.rows.size(2) == 40
     # XlsxWriter cannot set a default column width: used columns (at least A-Z) get it explicitly
     assert s2.cols.size(5) == sheet.cols.default and s2.rows.default == sheet.rows.default

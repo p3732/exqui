@@ -609,21 +609,25 @@ def currency_code(
     accounting: bool = False,
 ) -> str:
     """Currency format code; symbol/position default to the locale's, spacing
-    too when at the locale's position."""
+    too when at the locale's position. Other symbols get a [$kr] tag, as quoted
+    they could be any text."""
     symbol = loc.currency_symbol if symbol is None else symbol
     before = loc.currency_before if before is None else before
     if before == loc.currency_before and loc.currency_space is not None:
         space = " " if loc.currency_space else ""
     else:
         space = "" if before else " "
-    quoted = '"' + symbol.replace('"', '""') + '"'
+    if symbol in ("", loc.currency_symbol) or any(ch in symbol for ch in '-[]"'):
+        shown = '"' + symbol.replace('"', '""') + '"'
+    else:
+        shown = f"[${symbol}]"
     number = "#,##0" + ("." + "0" * decimals if decimals > 0 else "")
     if accounting:
         dashes = '"-"' + "?" * decimals
         if before:
-            return f"_({quoted}* {number}_);_({quoted}* ({number});_({quoted}* {dashes}_);_(@_)"
-        return f"_-* {number} {quoted}_-;-* {number} {quoted}_-;_-* {dashes} {quoted}_-;_-@_-"
-    return f"{quoted}{space}{number}" if before else f"{number}{space}{quoted}"
+            return f"_({shown}* {number}_);_({shown}* ({number});_({shown}* {dashes}_);_(@_)"
+        return f"_-* {number} {shown}_-;-* {number} {shown}_-;_-* {dashes} {shown}_-;_-@_-"
+    return f"{shown}{space}{number}" if before else f"{number}{space}{shown}"
 
 
 def cell_type_format(kind: str, loc: NumberLocale = CANONICAL) -> str:

@@ -180,6 +180,15 @@ def number_formats(ctx):
         for code in ("dd.mm.yyyy", '#,##0.00 "€"', "0.0")
     ]
     check_eq(pages, ["datetime", "currency", "number"], "custom dialog opens on the fitting page")
+    dialog = CustomFormatDialog("General", win.locale, page="currency")
+    dialog.symbol_row.set_text("kr")
+    button.show_format(dialog.code())
+    check_eq(
+        (sign(button.type_icon), button.get_tooltip_text()),
+        ("kr", tooltip(_("Currency"))),
+        "custom currency is shown as a currency",
+    )
+    win._update_cell_ui()
     yield
     check(
         sheet.style(21, 0).number_format == '0.0 "pcs"'
