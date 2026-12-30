@@ -8,6 +8,7 @@ import os
 from exqui.core.base.address import Range
 from exqui.core.model.chart import GROUPINGS, LEGENDS, TYPES, Chart
 from exqui.core.model.drawing import Image
+from exqui.core.model.names import DefinedName, target_for_range
 from gi.repository import Adw, Gdk, GLib
 
 from .util import (
@@ -564,6 +565,7 @@ def chart_sheets(ctx):
     """Move a chart to its own sheet, edit and print it there, move it back."""
     win, wb, grid, sheet, outdir = ctx.win, ctx.wb, ctx.grid, ctx.sheet, ctx.outdir
     from exqui.ui.dialog.chart_dialog import ChartDialog
+    from exqui.ui.dialog.name_dialog import NameDialog
     from exqui.ui.pages.chart_sheet import ChartSheetView
 
     grid.select_range(Range.parse("B1:C4"))
@@ -585,6 +587,19 @@ def chart_sheets(ctx):
         and win.grid() is None,
         "a chart moves to its own chart sheet",
     )
+    wb.names["qty"] = DefinedName("Qty", target_for_range(sheet.name, Range.parse("C2:C4")))
+    win.activate_action("win.names", None)
+    row = win.names_sidebar.names_list.get_row_at_index(0)
+    check(
+        row is not None and not win.lookup_action("add-name").get_enabled(),
+        "names are listed next to a chart sheet, adding one needs a cell",
+    )
+    row.emit("edit")
+    check(isinstance(win.get_visible_dialog(), NameDialog), "a name can be edited there")
+    win.get_visible_dialog().close()
+    win.activate_action("win.names", None)
+    del wb.names["qty"]
+    yield
     page = win._pages[chart_sheet]
     check(
         isinstance(page.get_child(), ChartSheetView)

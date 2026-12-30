@@ -40,14 +40,16 @@ from ...core.text.userinput import edit_text
 from ...core.util.image_type import image_type
 from ...core.util.mainloop import SourceId
 from ..controls.formula_bar import FormulaBar  # noqa: F401  (used in window.blp)
+from ..controls.names_sidebar import NamesSidebar
 from ..controls.selection_indicator import SelectionIndicator  # noqa: F401  (used in window.blp)
 from ..controls.sheet_switcher import SheetSwitcher  # noqa: F401  (used in window.blp)
 from ..dialog.alt_text_dialog import AltTextDialog
 from ..dialog.chart_dialog import ChartDialog
 from ..dialog.conditional_dialog import ConditionalDialog
 from ..dialog.crop_dialog import CropDialog
-from ..dialog.dialogs import NamesDialog, RenameDialog
+from ..dialog.dialogs import RenameDialog
 from ..dialog.link_dialog import LinkDialog
+from ..dialog.name_dialog import NameDialog
 from ..dialog.note_dialog import NoteDialog
 from ..dialog.picture_border_dialog import PictureBorderDialog
 from ..dialog.pivot_dialog import PivotDialog
@@ -225,7 +227,7 @@ SINGLE_RANGE = frozenset(
         "toggle-merge",
         "conditional",
         "validation",
-        "names",
+        "add-name",
         "scenarios",
         "pivot-table",
         "create-table",
@@ -261,6 +263,8 @@ class ExquiWindow(
     xlsx_dialog = Gtk.Template.Child()
     ods_filter = Gtk.Template.Child()
     ods_dialog = Gtk.Template.Child()
+    names_split: Adw.OverlaySplitView = Gtk.Template.Child()
+    names_sidebar: NamesSidebar = Gtk.Template.Child()
     tab_view = Gtk.Template.Child()
     selection_slot: Gtk.Overlay = Gtk.Template.Child()
     selection_button: Gtk.MenuButton = Gtk.Template.Child()
@@ -518,7 +522,8 @@ class ExquiWindow(
             GLib.VariantType.new("s"),
             GLib.Variant.new_string("thin"),
         )
-        add("names", open_dialog(NamesDialog))
+        self.add_action(Gio.PropertyAction.new("names", self.names_split, "show-sidebar"))
+        add("add-name", open_dialog(NameDialog))
         add("conditional", open_dialog(ConditionalDialog))
         add("validation", open_dialog(ValidationDialog))
         add("scenarios", open_dialog(ScenarioDialog))
@@ -965,9 +970,15 @@ class ExquiWindow(
             self.formula_bar.focus_name_box()
 
     def _panes(self) -> list[Gtk.Widget]:
-        """Focus cycle order: sheet, tabs, toolbar, formula bar (Excel: sheet, status bar,
-        ribbon)."""
-        return [self.tab_view, self.sheet_switcher, self.toolbar, self.formula_bar]
+        """Focus cycle order: sheet, names, tabs, toolbar, formula bar (Excel: sheet, status
+        bar, ribbon)."""
+        return [
+            self.tab_view,
+            self.names_sidebar,
+            self.sheet_switcher,
+            self.toolbar,
+            self.formula_bar,
+        ]
 
     def _cycle_pane(self, step: int) -> None:
         """Focus the next/previous pane that takes focus; not while editing a cell or with
@@ -1532,6 +1543,8 @@ class ExquiWindow(
 
     def _update_cell_ui(self):
         grid = self.grid()
+        self._update_names()
+        self.lookup_action("add-name").set_enabled(grid is not None)
         self.selection_button.set_visible(grid is not None)
         if grid is None:
             self._clear_cell_ui()
@@ -1797,6 +1810,41 @@ class ExquiWindow(
             )
             return
         self._show_range(sheet, rng)
+
+    # ------------------------------------------------------------- names
+
+    def _update_names(self) -> None:
+        """Relative names and their values depend on the active cell."""
+        if self.names_split.get_show_sidebar():
+            grid = self.grid()
+            cell = grid.selection.active if grid is not None else (0, 0)
+            self.names_sidebar.show_names(self.workbook, self.current_sheet(), *cell, self.locale)
+
+    @Gtk.Template.Callback()
+    def on_names_shown(self, *_args):
+        self._update_names()
+
+    @Gtk.Template.Callback()
+    def on_name_go_to(self, _sidebar, item):
+        if not self._finish_edit():
+            return
+        if self.names_split.get_collapsed():
+            self.names_split.set_show_sidebar(False)  # it covers the sheet
+        defined = item.value[1]
+        self.goto_name(defined.name, defined)
+
+    @Gtk.Template.Callback()
+    def on_name_edit(self, _sidebar, item):
+        if self._finish_edit():
+            NameDialog(self, *item.value).present(self)
+
+    @Gtk.Template.Callback()
+    def on_name_delete(self, _sidebar, item):
+        if not self._finish_edit():
+            return
+        scope, defined = item.value
+        self.document.execute(SetName(defined.name, None, "Delete Name", scope))
+        self.toast(_("Deleted name “{name}” (Ctrl+Z to undo)").format(name=defined.name))
 
     def _name_for_selection(self, grid) -> str | None:
         """A name (seen from this sheet) of exactly the selected range."""
