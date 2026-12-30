@@ -336,7 +336,7 @@ def test_unknown_formula_namespace_is_a_problem():
     [
         "0", "0.00", "#,##0.00;[Red]-#,##0.00", '"€ "#,##0.00', "0.0%", "0.00E+00",
         "yyyy-mm-dd", "mmmm d, yyyy", "dd.mm.yyyy hh:mm", "hh:mm:ss.00", "[h]:mm:ss", "h:mm AM/PM", "@", '#,##0;(#,##0);"zero"',
-        '0.00" kg"', "* #,##0.00", "#,##0.00 [$€-407]", "[$CHF-807] #,##0.00",
+        '0.00" kg"', "* #,##0.00", "#,##0.00 [$€-407]", "[$CHF-807] #,##0.00", "#,##0.00 [$kr]",
         "#,##0.00 [$€-40C];[Red]-#,##0.00 [$€-40C]",
     ],
 )  # fmt: skip
@@ -362,10 +362,10 @@ def test_currency_symbols_keep_their_language():
     )
     root = fromstring(f'<r xmlns:number="{NS["number"]}" xmlns:style="{NS["style"]}">{lo}</r>')
     assert numbers.to_code("N1", {"N1": root[0]}) == "[$CHF-807] #,##0.00"
-    # no language: plain text as before; no symbol ([$-407]): nothing
+    # no language: still a currency; no symbol ([$-407]): nothing
     plain = lo.replace(' number:language="de" number:country="CH"', "")
     root = fromstring(f'<r xmlns:number="{NS["number"]}" xmlns:style="{NS["style"]}">{plain}</r>')
-    assert numbers.to_code("N1", {"N1": root[0]}) == '"CHF" #,##0.00'
+    assert numbers.to_code("N1", {"N1": root[0]}) == "[$CHF] #,##0.00"
     assert "currency-symbol" not in "".join(numbers.to_styles("[$-407]#,##0", "N1"))
 
 
