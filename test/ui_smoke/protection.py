@@ -52,7 +52,7 @@ def cells_sheet_workbook(ctx):
     def lock_buttons():
         return [
             b.get_action_name()
-            for b in find_buttons_in(win.toolbar.cells.cell_buttons)
+            for b in find_buttons_in(win.toolbar.rules)
             if b.get_visible() and b.get_action_name() in ("win.lock-cells", "win.unlock-cells")
         ]
 
@@ -66,11 +66,8 @@ def cells_sheet_workbook(ctx):
         "Lock Cells locks and protects",
     )
     check(
-        any(
-            b.get_action_name() == "win.lock-cells"
-            for b in find_buttons_in(win.toolbar.borders_group)
-        ),
-        "lock toggle in the cells section of the toolbar",
+        any(b.get_action_name() == "win.lock-cells" for b in find_buttons_in(win.toolbar.rules)),
+        "lock button in the rules section of the toolbar",
     )
     check_eq(
         formula_entry.get_icon_name(Gtk.EntryIconPosition.PRIMARY),
@@ -122,19 +119,19 @@ def cells_sheet_workbook(ctx):
         ["win.unlock-cells", "win.lock-cells"],
         "toolbar: both buttons for a mixed selection",
     )
-    group = win.toolbar.borders_group
+    group = win.toolbar.rules_group
     was_collapsed = group.props.collapsed
     for collapsed in (True, False):
         if group.props.collapsed != collapsed:
-            win.activate_action("win.collapse-border-buttons", None)
+            win.activate_action("win.collapse-rules-buttons", None)
         yield from frames(3)
         if collapsed:
             group.popover.set_autohide(False)
             group.summary.popup()
         yield from frames(20)
-        shown = [b for b in find_buttons_in(win.toolbar.cells.cell_buttons) if b.get_mapped()]
+        shown = [b for b in find_buttons_in(win.toolbar.rules) if b.get_mapped()]
         yield from shot(
-            group.popover if collapsed else win.toolbar.cells,
+            group.popover if collapsed else win.toolbar.rules,
             f"24f-lock-buttons-{'menu' if collapsed else 'toolbar'}",
         )
         check_eq(
@@ -150,7 +147,7 @@ def cells_sheet_workbook(ctx):
             group.popover.popdown()
             group.popover.set_autohide(True)
     if group.props.collapsed != was_collapsed:
-        win.activate_action("win.collapse-border-buttons", None)
+        win.activate_action("win.collapse-rules-buttons", None)
     win.activate_action("win.lock-cells", None)
     check(
         all(sheet.style(r, c).locked is True for r in (1, 2) for c in (20, 21)),

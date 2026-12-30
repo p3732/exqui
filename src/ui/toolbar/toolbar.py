@@ -11,7 +11,7 @@ from .data_section import DataSection
 from .font_section import FontSection
 from .insert_section import InsertSection  # noqa: F401  (used in toolbar.blp)
 from .numbers_section import NumbersSection  # noqa: F401  (used in toolbar.blp)
-from .rules_section import RulesSection  # noqa: F401  (used in toolbar.blp)
+from .rules_section import RulesSection
 from .section import ToolbarSection
 from .text_section import TextSection
 
@@ -43,6 +43,7 @@ class Toolbar(Gtk.Box):
     font: FontSection = Gtk.Template.Child()
     cells: CellsSection = Gtk.Template.Child()
     data: DataSection = Gtk.Template.Child()
+    rules: RulesSection = Gtk.Template.Child()
 
     def sections(self) -> list[ToolbarSection]:
         """Collapsible ones."""

@@ -3,32 +3,76 @@
 using Gtk 4.0;
 
 template $ExquiRulesSection: $ExquiMenuSection {
-  $ExquiSectionButton {
-    icon: "exqui-validation-symbolic";
-    title: _("Data Validation");
-    action-name: "win.validation";
-    in-menu: bind template.collapsed;
+  spacing: 6;
+
+  Box {
+    orientation: bind template.orientation;
+
+    $ExquiSectionButton {
+      icon: "exqui-validation-symbolic";
+      title: _("Data Validation");
+      action-name: "win.validation";
+      in-menu: bind template.collapsed;
+    }
+
+    $ExquiSectionButton {
+      icon: "exqui-conditional-symbolic";
+      title: _("Conditional Formatting");
+      action-name: "win.conditional";
+      in-menu: bind template.collapsed;
+    }
+
+    $ExquiSectionButton {
+      accessible-role: toggle_button;
+      icon: "exqui-circle-invalid-symbolic";
+      title: _("Circle Invalid Data");
+      action-name: "win.circle-invalid";
+      in-menu: bind template.collapsed;
+    }
+
+    $ExquiSectionButton {
+      icon: "exqui-scenarios-symbolic";
+      title: _("Scenarios");
+      action-name: "win.scenarios";
+      in-menu: bind template.collapsed;
+    }
   }
 
-  $ExquiSectionButton {
-    icon: "exqui-conditional-symbolic";
-    title: _("Conditional Formatting");
-    action-name: "win.conditional";
-    in-menu: bind template.collapsed;
+  Separator {
+    visible: bind template.collapsed;
   }
 
-  $ExquiSectionButton {
-    accessible-role: toggle_button;
-    icon: "exqui-circle-invalid-symbolic";
-    title: _("Circle Invalid Data");
-    action-name: "win.circle-invalid";
-    in-menu: bind template.collapsed;
-  }
+  Box {
+    orientation: bind template.orientation;
 
-  $ExquiSectionButton {
-    icon: "exqui-scenarios-symbolic";
-    title: _("Scenarios");
-    action-name: "win.scenarios";
-    in-menu: bind template.collapsed;
+    styles [
+      "linked",
+    ]
+
+    // same conditions as in the grid's context menu
+    $ExquiSectionButton {
+      visible: bind template.has-locked;
+      icon: "exqui-unlock-symbolic";
+      title: _("Unprotect Cells");
+      action-name: "win.unlock-cells";
+      in-menu: bind template.collapsed;
+    }
+
+    // also protects the sheet if needed
+    $ExquiSectionButton {
+      visible: bind template.has-unlocked;
+      icon: "exqui-lock-symbolic";
+      title: _("Protect Cells");
+      action-name: "win.lock-cells";
+      in-menu: bind template.collapsed;
+    }
+
+    $ExquiSectionButton {
+      accessible-role: toggle_button;
+      icon: "exqui-protect-sheet-symbolic";
+      title: _("Sheet Protection");
+      action-name: "win.protect-sheet";
+      in-menu: bind template.collapsed;
+    }
   }
 }

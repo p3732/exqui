@@ -717,8 +717,8 @@ class ExquiWindow(
         self.lookup_action("protect-sheet").set_state(GLib.Variant.new_boolean(protected))
         self.lookup_action("protect-sheet").set_enabled(sheet is not None)
         locked = grid is not None and protection_checks.is_locked(sheet, *grid.selection.active)
-        cells = self.toolbar.cells.props
-        cells.has_locked, cells.has_unlocked = (
+        rules = self.toolbar.rules.props
+        rules.has_locked, rules.has_unlocked = (
             grid.locked_and_unlocked() if grid is not None else (False, True)
         )
         self.lookup_action("protect-workbook").set_state(
