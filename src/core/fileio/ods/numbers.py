@@ -63,13 +63,13 @@ def _locale_attrs(lcid_hex: str) -> str:
 
 
 def _currency_tag(symbol: str, element) -> str:
-    """[$€-407] for a currency symbol with language and country; plain literal otherwise."""
+    """[$€-407] for a currency symbol with language and country, [$€] without."""
     language = attr(element, "number:language") or ""
     country = attr(element, "number:country") or ""
     lcid = _LCIDS.get(f"{language}_{country}" if country else language)
-    if lcid is None or not symbol or any(ch in symbol for ch in "-[]"):
+    if not symbol or any(ch in symbol for ch in "-[]"):
         return _literal(symbol)
-    return f"[${symbol}-{lcid:X}]"
+    return f"[${symbol}]" if lcid is None else f"[${symbol}-{lcid:X}]"
 
 
 def is_data_style(element) -> bool:
