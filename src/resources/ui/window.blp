@@ -136,6 +136,10 @@ template $ExquiWindow: Adw.ApplicationWindow {
 
         [top]
         Adw.HeaderBar header_bar {
+          title-widget: Adw.WindowTitle window_title {
+            title: bind template.title;
+          };
+
           [start]
           Button {
             focus-on-click: false;

@@ -14,6 +14,8 @@ import os
 
 from gi.repository import Gio, GLib
 
+from .host import host_path
+
 Target = Gio.File | str
 
 
@@ -37,8 +39,12 @@ def basename(target: Target) -> str:
 
 
 def folder(target: Target) -> str:
-    """Containing folder for display ("" when there is none)."""
-    parent = as_file(target).get_parent()
+    """Containing folder for display ("" when there is none), outside of a sandbox."""
+    file = as_file(target)
+    path = file.get_path() if file.is_native() else None
+    if path is not None and (real := host_path(path)) != path:
+        return os.path.dirname(real)
+    parent = file.get_parent()
     return parent.get_parse_name() if parent is not None else ""
 
 

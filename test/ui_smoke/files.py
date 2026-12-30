@@ -6,11 +6,12 @@
 import os
 
 from exqui.core.base.address import Range
-from gi.repository import Gio, GObject
+from gi.repository import Adw, Gio, GObject
 
 from .util import (
     check,
     check_eq,
+    frames,
     put,
     shot,
     type_text,
@@ -36,9 +37,21 @@ def save_reload(ctx):
     path = os.path.join(outdir, "smoke.exqui")
     if os.path.exists(path):
         os.remove(path)
+    header = win.window_title.get_ancestor(Adw.HeaderBar)
+    height = header.get_height()
+    check_eq(win.window_title.get_subtitle(), "", "no subtitle before saving")
     win.file = Gio.File.new_for_path(path)
     win.save()
     check(not win.document.history.modified, "saved state")
+    subtitle = win.window_title.get_subtitle()
+    check_eq(os.path.expanduser(subtitle), os.path.dirname(path), "subtitle is the folder")
+    check(not subtitle.startswith(os.path.expanduser("~")), f"home folder as ~ ({subtitle!r})")
+    yield from shot(win, "40-title")
+    yield from frames(2)
+    check(
+        win.window_title.get_title() == win.get_title() and header.get_height() == height,
+        f"name and folder in a header bar of the same height ({height}, {header.get_height()})",
+    )
     check_eq(win.get_title(), "smoke.exqui", "title is the file name")
     win2 = app.new_window()
     win2.present()
@@ -268,6 +281,9 @@ def remote(ctx):
         "remote CSV opened after retrieving",
     )
     check("remote.csv" in cwin.get_title(), f"title names the remote file ({cwin.get_title()!r})")
+    check_eq(
+        cwin.window_title.get_subtitle(), "resource:///smoke/remote", "subtitle of a remote file"
+    )
     nwin = empty_window()
     nwin.load_file_async(uri("remote.exqui"))
     yield from until(lambda: not nwin.is_loading(), 200)
