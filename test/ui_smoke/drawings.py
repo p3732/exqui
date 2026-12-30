@@ -544,6 +544,22 @@ def charts(ctx):
         and win.lookup_action("names").get_state().get_boolean(),
         "no chart selected: back to the names",
     )
+    grid.grab_focus()
+    grid.select_drawing(len(sheet.drawings) - 1)
+    yield
+    check(
+        pane_shown()
+        and not win.lookup_action("names").get_state().get_boolean()
+        and win.get_focus() is grid,
+        "an open sidebar shows the settings of a chart once it is selected",
+    )
+    win.activate_action("win.names", None)
+    win._update_cell_ui()
+    check(
+        win.sidebar_stack.get_visible_child() is win.names_sidebar,
+        "the names stay when chosen while the chart is selected",
+    )
+    grid.select_drawing(None)
     win.activate_action("win.names", None)
     check(not split.get_show_sidebar(), "names hidden")
     grid.select_drawing(len(sheet.drawings) - 1)
@@ -716,6 +732,24 @@ def chart_sheets(ctx):
     check(
         win.sidebar_stack.get_visible_child() is win.names_sidebar and split.get_show_sidebar(),
         "sidebar button: the names if the chart is protected",
+    )
+    win.grid().select_drawing(None)
+    win.grid().select_drawing(len(sheet.drawings) - 1)
+    check(
+        win.sidebar_stack.get_visible_child() is win.names_sidebar and split.get_show_sidebar(),
+        "the names stay if the selected chart is protected",
+    )
+    win.select_sheet(chart_sheet)
+    yield
+    check(
+        win.sidebar_stack.get_visible_child() is pane and split.get_show_sidebar(),
+        "an open sidebar shows the settings on a chart sheet",
+    )
+    win.select_sheet(sheet)
+    yield
+    check(
+        win.sidebar_stack.get_visible_child() is win.names_sidebar and split.get_show_sidebar(),
+        "and the names again on another sheet",
     )
     win.activate_action("win.sidebar", None)
     undo(win, 2)  # protection, insert

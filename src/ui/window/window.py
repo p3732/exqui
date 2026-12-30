@@ -357,6 +357,7 @@ class ExquiWindow(
         self._last_border = "all"  # last-used border preset
         self.locale = system_locale()
         self._names_open = self._chart_open = False
+        self._last_chart = None
         self._narrow = False
         self._zoom = 100  # percent, all sheets
         self._search_matches: list = []
