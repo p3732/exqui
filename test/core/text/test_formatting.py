@@ -50,6 +50,7 @@ def test_every_type_is_found_and_formats_by_kind():
         '#,##0.00 "€"': "currency", '"$"#,##0': "currency",
         '#,##0.00 [$€-407]': "currency", "#,##0;(#,##0)": "financial",
         '_-* #,##0.00 [$€-407]_-;-* #,##0.00 [$€-407]_-;_-* "-"?? [$€-407]_-;_-@_-': "accounting",
+        "#,##0.00 [$kr-41D]": "currency", '* 0 "₺"': "accounting", '0 "kr"': "number",
         "General": "automatic", '"x"': None,
     }  # fmt: skip
     for fmt, expected in kinds.items():
@@ -62,7 +63,8 @@ def test_currency_of_a_format():
     symbols = {
         '#,##0.00 "€"': "€", '"US$"#,##0': "US$", '#,##0.00 [$€-407]': "€", '#,##0 "CHF"': "CHF",
         '0 "€ each"': "€", '_-* 0 "-"??_-;0 "$"': "$", '#,##0;(#,##0)': None, '0.0 "pcs"': None,
-        "[$-407]dd.mm.yyyy": None,
+        "[$-407]dd.mm.yyyy": None, "#,##0.00 [$kr-41D]": "kr", "[$Fr.] 0": "Fr.", '0 "₺"': "₺",
+        '"Sum in USD "0 [$kr]': "kr", '0 "kr"': None, '0 "[$kr]"': "$", '0 "A₿"': "A₿",
     }  # fmt: skip
     for fmt, expected in symbols.items():
         assert currency_symbol(fmt, GERMAN) == expected, fmt
