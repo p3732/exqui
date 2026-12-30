@@ -62,7 +62,7 @@ class ExquiApplication(Adw.Application):
         # next match in search entries, else focus name box
         self.set_accels_for_action("win.go-to-cell", ["<primary>g"])
         self.set_accels_for_action("win.names", ["F9"])
-        # cycle focus: sheet, names, tabs, toolbar, formula bar
+        # cycle focus: sheet, sidebar, tabs, toolbar, formula bar
         self.set_accels_for_action("win.next-pane", ["F6"])
         self.set_accels_for_action("win.previous-pane", ["<shift>F6"])
 

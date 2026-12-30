@@ -24,6 +24,10 @@ src/core/formula/parser.py
 src/core/model/tables.py
 src/core/model/workbook.py
 src/resources/ui/controls/cell_type_button.blp
+src/resources/ui/controls/chart_axis_row.blp
+src/resources/ui/controls/chart_series_row.blp
+src/resources/ui/controls/chart_sidebar.blp
+src/resources/ui/controls/chart_slice_row.blp
 src/resources/ui/controls/defined_name_row.blp
 src/resources/ui/controls/filter_condition_row.blp
 src/resources/ui/controls/filter_popover.blp
@@ -33,10 +37,6 @@ src/resources/ui/controls/names_sidebar.blp
 src/resources/ui/controls/selection_indicator.blp
 src/resources/ui/controls/sheet_switcher.blp
 src/resources/ui/dialog/alt_text_dialog.blp
-src/resources/ui/dialog/chart_axis_row.blp
-src/resources/ui/dialog/chart_dialog.blp
-src/resources/ui/dialog/chart_series_row.blp
-src/resources/ui/dialog/chart_slice_row.blp
 src/resources/ui/dialog/conditional_dialog.blp
 src/resources/ui/dialog/confirm_unprotect_dialog.blp
 src/resources/ui/dialog/crop_dialog.blp
@@ -87,9 +87,9 @@ src/resources/ui/toolbar/toolbar.blp
 src/resources/ui/widgets/font_button.blp
 src/resources/ui/window.blp
 src/ui/controls/cell_type_button.py
+src/ui/controls/chart_sidebar.py
 src/ui/controls/names_sidebar.py
 src/ui/controls/sheet_switcher.py
-src/ui/dialog/chart_dialog.py
 src/ui/dialog/conditional_dialog.py
 src/ui/dialog/crop_dialog.py
 src/ui/dialog/custom_format_dialog.py
@@ -117,5 +117,6 @@ src/ui/widgets/font_button.py
 src/ui/window/file_watch.py
 src/ui/window/files.py
 src/ui/window/search.py
+src/ui/window/sidebar.py
 src/ui/window/window.py
 src/ui/window/workbook_links.py

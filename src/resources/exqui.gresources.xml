@@ -6,9 +6,9 @@
     <file>ui/cell_type_button.ui</file>
     <file>ui/cell_type_row.ui</file>
     <file>ui/chart_axis_row.ui</file>
-    <file>ui/chart_dialog.ui</file>
     <file>ui/chart_series_row.ui</file>
     <file>ui/chart_sheet_view.ui</file>
+    <file>ui/chart_sidebar.ui</file>
     <file>ui/chart_slice_row.ui</file>
     <file>ui/conditional_dialog.ui</file>
     <file>ui/confirm_unprotect_dialog.ui</file>

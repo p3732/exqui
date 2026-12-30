@@ -1,0 +1,142 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 The Exqui Contributors
+
+"""Window mixin: pane beside the sheet with the defined names or the settings of a chart."""
+
+from collections.abc import Callable
+from typing import Protocol
+
+from gi.repository import Adw, GLib, Gtk
+
+from ...core.editing import navigation
+from ...core.editing.commands import SetName, SetSheetAttr
+from ...core.editing.document import Document
+from ...core.editing.preview import PREVIEW_TIMEOUT
+from ...core.features import chart_series
+from ...core.model.workbook import Workbook
+from ..controls.chart_sidebar import ChartSidebar
+from ..controls.names_sidebar import NamesSidebar
+from ..dialog.name_dialog import NameDialog
+from ..grid.view import GridView
+
+
+class SidebarHost(Protocol):
+    """Host attributes SidebarMixin uses beyond Adw.ApplicationWindow."""
+
+    sidebar_split: Adw.OverlaySplitView
+    sidebar_stack: Gtk.Stack
+    names_sidebar: NamesSidebar
+    chart_sidebar: ChartSidebar
+    document: Document
+    workbook: Workbook
+    locale: object
+    _names_open: bool
+    _chart_open: bool  # over the names, which come back once it closes
+    grid: Callable[[], GridView | None]
+    current_sheet: Callable
+    goto_name: Callable
+    toast: Callable[[str], None]
+    _finish_edit: Callable[[], bool]  # FilesMixin
+    _blocked_reason: Callable[[str], str | None]
+
+
+class SidebarMixin:
+    def _update_sidebar(self) -> None:
+        """Show the open page for the current sheet, cell and chart."""
+        chart = self._current_chart()
+        if self._chart_open and (chart is None or self._blocked_reason("edit-chart")):
+            self._chart_open = False
+        if self._chart_open:
+            self.chart_sidebar.show_chart(self.workbook, *chart, self.locale)
+            self.sidebar_stack.set_visible_child(self.chart_sidebar)
+        elif self._names_open:
+            grid = self.grid()
+            # relative names and their values depend on the active cell
+            cell = grid.selection.active if grid is not None else (0, 0)
+            self.names_sidebar.show_names(self.workbook, self.current_sheet(), *cell, self.locale)
+            self.sidebar_stack.set_visible_child(self.names_sidebar)
+        names_shown = self._names_open and not self._chart_open
+        self.lookup_action("names").set_state(GLib.Variant.new_boolean(names_shown))
+        self.sidebar_split.set_show_sidebar(self._chart_open or self._names_open)
+
+    def _on_sidebar_shown(self) -> None:
+        if not self.sidebar_split.get_show_sidebar():  # maybe closed by a click beside it
+            self._names_open = self._chart_open = False
+            self._update_sidebar()
+
+    # ------------------------------------------------------------- names
+
+    def _toggle_names(self) -> None:
+        self._names_open = self._chart_open or not self._names_open
+        self._chart_open = False
+        self._update_sidebar()
+
+    def _on_name_go_to(self, item) -> None:
+        if not self._finish_edit():
+            return
+        if self.sidebar_split.get_collapsed():
+            self.sidebar_split.set_show_sidebar(False)  # it covers the sheet
+        defined = item.value[1]
+        self.goto_name(defined.name, defined)
+
+    def _on_name_edit(self, item) -> None:
+        if self._finish_edit():
+            NameDialog(self, *item.value).present(self)
+
+    def _on_name_delete(self, item) -> None:
+        if not self._finish_edit():
+            return
+        scope, defined = item.value
+        self.document.execute(SetName(defined.name, None, "Delete Name", scope))
+        self.toast(_("Deleted name “{name}” (Ctrl+Z to undo)").format(name=defined.name))
+
+    # ------------------------------------------------------------- chart
+
+    def _current_chart(self) -> tuple | None:
+        """(sheet, drawing index, chart) of the selected chart or shown chart sheet (index
+        None)."""
+        sheet, grid = self.current_sheet(), self.grid()
+        if sheet is not None and sheet.chart is not None:
+            return sheet, None, sheet.chart
+        drawing = grid.selected_drawing() if grid is not None else None
+        if drawing is None or drawing.chart is None:
+            return None
+        return sheet, grid.drawing, drawing.chart
+
+    def _insert_chart(self) -> None:
+        """Insert a chart of the selection (or the region around the active cell) and open its
+        settings."""
+        grid = self.grid()
+        if grid is None or not self._finish_edit():
+            return
+        data = grid.selection.range
+        if data.is_cell:
+            data = navigation.current_region(grid.sheet, *grid.selection.active)
+        grid.insert_chart(chart_series.from_range(grid.sheet, data), data)
+        self._edit_chart()
+
+    def _edit_chart(self) -> None:
+        if self._current_chart() is None or not self._finish_edit():
+            return
+        self._chart_open = True
+        if self.sidebar_split.get_collapsed():
+            self._names_open = False  # else closing the chart covers the sheet with them
+        self._update_sidebar()
+        self.chart_sidebar.page.scroll_to_top()
+
+    def _on_chart_changed(self, chart) -> None:
+        sheet, index, _old = self._current_chart()
+        if index is not None:
+            self.grid().edit_chart(index, chart)
+            return
+
+        def build() -> SetSheetAttr | None:
+            if sheet.chart == chart:
+                return None
+            return SetSheetAttr(sheet, "chart", chart, _("Edit Chart"))
+
+        self.document.preview.show(build, (sheet, "chart", None), PREVIEW_TIMEOUT)
+
+    def _on_chart_close(self) -> None:
+        self._chart_open = False
+        self._update_sidebar()

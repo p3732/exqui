@@ -69,6 +69,8 @@ class GridDrawingsHost(Protocol):
     col_x: Callable[[int], float]
     row_y: Callable[[int], float]
     allowed: Callable[..., bool]
+    _frozen_size: Callable[[], tuple[float, float]]
+    _hadj: object  # Gtk.Adjustment
     _selection_changed: Callable[..., None]
 
 
@@ -552,10 +554,29 @@ class GridDrawingsMixin:
         changed = [*sheet.drawings, Drawing(anchor, None, f"Chart {n}", chart=chart)]
         self._set_drawings(changed, _("Insert Chart"), len(changed) - 1)
 
-    def replace_chart(self, index: int, chart) -> None:
-        changed = list(self.sheet.drawings)
-        changed[index] = replace(changed[index], chart=chart)
-        self._set_drawings(changed, _("Edit Chart"), index)
+    def edit_chart(self, index: int, chart) -> None:
+        """Changes shortly after one another are one undo step."""
+        if not self.allowed(Operation.DRAWING):
+            return
+
+        def build() -> SetDrawings | None:
+            changed = list(self.sheet.drawings)
+            if changed[index].chart == chart:
+                return None
+            changed[index] = replace(changed[index], chart=chart)
+            return SetDrawings(self.sheet, changed, _("Edit Chart"))
+
+        self.doc.preview.show(build, (self.sheet, "chart", index), PREVIEW_TIMEOUT)
+
+    def scroll_to_drawing(self) -> None:
+        """Scroll sideways to show the selected picture, at least its left edge."""
+        x, _y, w, _h = self.drawing_rect(self.drawing)
+        left = x - self._frozen_size()[0]
+        value, page = self._hadj.get_value(), self._hadj.get_page_size()
+        if left < value:
+            self._hadj.set_value(left)
+        elif left + w > value + page:
+            self._hadj.set_value(min(left, left + w - page))
 
     # ------------------------------------------------------------ clipboard
 

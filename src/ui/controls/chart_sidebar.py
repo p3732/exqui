@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 The Exqui Contributors
 
-"""Insert/edit chart dialog with live preview."""
+"""Pane beside the sheet with the settings of a chart, applied at once."""
 
 from dataclasses import replace
 
@@ -9,11 +9,10 @@ from gi.repository import Adw, Gdk, GObject, Gtk
 
 from ...core.base.address import Range
 from ...core.base.values import format_general
-from ...core.editing import navigation
-from ...core.editing.commands import SetSheetAttr
 from ...core.features import chart_series
 from ...core.formula import ParseError, to_formula
 from ...core.formula.nodes import Area, String
+from ...core.formula.parser import quote_sheet
 from ...core.model.chart import (
     COMBINABLE,
     GROUPINGS,
@@ -299,10 +298,19 @@ class ChartSeriesRow(Adw.ExpanderRow):
         self.emit("remove")
 
 
-@Gtk.Template(resource_path="/io/github/p3732/exqui/ui/chart_dialog.ui")
-class ChartDialog(Adw.Dialog):
-    __gtype_name__ = "ExquiChartDialog"
+@Gtk.Template(resource_path="/io/github/p3732/exqui/ui/chart_sidebar.ui")
+class ChartSidebar(Adw.Bin):
+    """Emits "changed" with the edited chart while all inputs are valid, and "close"."""
 
+    __gtype_name__ = "ExquiChartSidebar"
+    __gsignals__ = {
+        "changed": (GObject.SignalFlags.RUN_FIRST, None, (object,)),
+        "close": (GObject.SignalFlags.RUN_FIRST, None, ()),
+    }
+
+    covers_sheet = GObject.Property(type=bool, default=False)  # shows a preview of the chart
+
+    page: Adw.PreferencesPage = Gtk.Template.Child()
     preview: Gtk.DrawingArea = Gtk.Template.Child()
     type_row: Adw.ComboRow = Gtk.Template.Child()
     grouping_row: Adw.ComboRow = Gtk.Template.Child()
@@ -319,51 +327,51 @@ class ChartDialog(Adw.Dialog):
     y_title_row: Adw.EntryRow = Gtk.Template.Child()
     legend_row: Adw.ComboRow = Gtk.Template.Child()
     labels_row: Adw.SwitchRow = Gtk.Template.Child()
-    apply_button: Gtk.Button = Gtk.Template.Child()
 
-    def __init__(self, window, chart_sheet=None, **kwargs):
-        """Edit chart_sheet's or the selected chart, else create one from the selection (or
-        the region around the active cell)."""
+    def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        self.window = window
-        self.locale = window.locale
-        self.chart_sheet = chart_sheet
-        self.grid = None if chart_sheet is not None else window.grid()
-        self.sheet = chart_sheet if chart_sheet is not None else self.grid.sheet
-        # sheet for unqualified ranges; never a chart sheet
-        self.data_sheet = self.sheet
-        if chart_sheet is not None:
-            found = chart_series.source(chart_sheet.chart)
-            other = window.workbook.sheet_by_name(found[0]) if found else None
-            self.data_sheet = other or next(
-                (s for s in window.workbook.sheets if s.chart is None), self.sheet
-            )
-        self.index = None
-        selected = self.grid.selected_drawing() if self.grid is not None else None
-        self._loading = True
-        if chart_sheet is not None or (selected is not None and selected.chart is not None):
-            if chart_sheet is None:
-                self.index = self.grid.drawing
-            self.chart = chart_sheet.chart if chart_sheet is not None else selected.chart
-            self.set_title(_("Edit Chart"))
-            self.apply_button.set_label(_("_Save"))
-            found = chart_series.source(self.chart)
-            if found is not None:
-                self.range_row.set_text(self._range_text(found[0], found[1]))
-                self.transpose_row.set_active(not found[2])
-            else:
-                self.data_group.set_description(
-                    _("The series are set one by one; a range replaces them")
-                )
-        else:
-            sel = self.grid.selection.range
-            if sel.is_cell:
-                sel = navigation.current_region(self.sheet, *self.grid.selection.active)
-            self.chart = chart_series.from_range(self.sheet, sel)
-            self.set_title(_("Insert Chart"))
-            self.range_row.set_text(sel.to_a1())
-            self.transpose_row.set_active(sel.rows < sel.cols)
+        self._loading = False
+        self.rows: list[ChartSeriesRow] = []
+        self.clear()
+        self.preview.set_draw_func(weak_callback(self._draw_preview))
+
+    def clear(self) -> None:
+        """Forget the workbook."""
+        self.workbook = self.sheet = self.data_sheet = self.locale = None
+        self._place = self.chart = None
+        self._colors: list[str | None] = []  # per series, kept while a range is typed
+
+    def show_chart(self, workbook, sheet, index: int | None, chart: Chart, locale) -> None:
+        """Show `chart`, drawing `index` of sheet (None: its chart sheet). Inputs only change if
+        it is another chart or changed elsewhere, e.g. by undo."""
+        place = sheet, sheet.name, index
+        if place == self._place and chart == self.chart:
+            self._refresh()  # names and categories come from cells
+            return
+        expanded = [row.get_expanded() for row in self.rows] if place == self._place else []
+        self.workbook, self.sheet, self.locale = workbook, sheet, locale
+        self._place, self.chart = place, chart
+        self.data_sheet = self._sheet_of_data()
+        self._load()
+        for row, is_expanded in zip(self.rows, expanded, strict=False):
+            row.set_expanded(is_expanded)
+        self._refresh()
+
+    def _sheet_of_data(self):
+        """Sheet of unqualified ranges, never a chart sheet."""
+        if self.sheet.chart is None:
+            return self.sheet
+        found = chart_series.source(self.chart)
+        other = self.workbook.sheet_by_name(found[0]) if found else None
+        return other or next((s for s in self.workbook.sheets if s.chart is None), self.sheet)
+
+    def _load(self) -> None:
         c = self.chart
+        self._loading = True
+        found = chart_series.source(c)
+        self.range_row.set_text(self._range_text(found[0], found[1]) if found else "")
+        self.transpose_row.set_active(found is not None and not found[2])
+        self._describe_range()
         self.type_row.set_selected(TYPES.index(c.kind))
         self.grouping_row.set_selected(GROUPINGS.index(c.grouping))
         self.title_row.set_text(c.title)
@@ -374,11 +382,16 @@ class ChartDialog(Adw.Dialog):
         self.value_axis_row.set_scale(c.value_axis, self.locale)
         self.secondary_axis_row.set_scale(c.secondary_axis, self.locale)
         self.x_axis_row.set_scale(c.x_axis, self.locale)
-        self.rows: list[ChartSeriesRow] = []
         self._rebuild_rows(c.series)
+        self._colors = [s.color for s in c.series]
         self._loading = False
-        self.preview.set_draw_func(weak_callback(self._draw_preview))
-        self.on_changed()
+
+    def _describe_range(self) -> None:
+        self.data_group.set_description(
+            ""
+            if self.range_row.get_text()
+            else _("The series are set one by one; a range replaces them")
+        )
 
     def _rebuild_rows(self, series) -> None:
         for row in self.rows:
@@ -398,6 +411,7 @@ class ChartDialog(Adw.Dialog):
         return row
 
     def _on_series_changed(self, _row) -> None:
+        self._colors = [row.color for row in self.rows]
         self._sync_range()
         self.on_changed()
 
@@ -408,6 +422,7 @@ class ChartDialog(Adw.Dialog):
         self.series_group.remove(row)
         for i, other in enumerate(self.rows):  # automatic colors follow the position
             other.automatic = _palette_rgba(chart_drawing.color(i))
+        self._colors = [other.color for other in self.rows]
         self._sync_range()
         self.on_changed()
 
@@ -425,7 +440,7 @@ class ChartDialog(Adw.Dialog):
         text, by_columns = "", None
         found = chart_series.source(Chart(series=tuple(series))) if None not in series else None
         if found is not None:
-            sheet = self.window.workbook.sheet_by_name(found[0])
+            sheet = self.workbook.sheet_by_name(found[0])
             if sheet is not None:
                 again = chart_series.from_range(sheet, found[1], found[2]).series
                 if [replace(s, color=None) for s in series] == list(again):
@@ -435,11 +450,7 @@ class ChartDialog(Adw.Dialog):
         if by_columns is not None:
             self.transpose_row.set_active(not by_columns)
         self._loading = False
-        self.data_group.set_description(
-            ""
-            if text or not self.rows
-            else _("The series are set one by one; a range replaces them")
-        )
+        self._describe_range()
 
     @Gtk.Template.Callback()
     def on_transpose(self, *_args):
@@ -449,13 +460,13 @@ class ChartDialog(Adw.Dialog):
 
     @Gtk.Template.Callback()
     def on_range_changed(self, *_args):
-        """Replace the series; colors kept by position."""
+        """Replace the series, colors kept by position."""
         if self._loading:
             return
         found = self._data_range()
         if found:
             sheet, rng = found
-            colors = [row.color for row in self.rows]
+            colors = self._colors
             series = chart_series.from_range(sheet, rng, not self.transpose_row.get_active()).series
             series = [
                 replace(s, color=colors[i]) if i < len(colors) else s for i, s in enumerate(series)
@@ -467,10 +478,8 @@ class ChartDialog(Adw.Dialog):
         text = rng.to_a1()
         # chart sheets hold no data: always qualify
         if sheet_name and (
-            self.chart_sheet is not None or sheet_name.casefold() != self.data_sheet.name.casefold()
+            self.sheet.chart is not None or sheet_name.casefold() != self.data_sheet.name.casefold()
         ):
-            from ...core.formula.parser import quote_sheet
-
             text = f"{quote_sheet(sheet_name)}!{text}"
         return text
 
@@ -479,11 +488,7 @@ class ChartDialog(Adw.Dialog):
         tree = chart_series.parse_reference(self.range_row.get_text())
         if not tree:
             return tree  # None (empty) or False
-        sheet = (
-            self.data_sheet
-            if tree.sheet is None
-            else self.window.workbook.sheet_by_name(tree.sheet)
-        )
+        sheet = self.data_sheet if tree.sheet is None else self.workbook.sheet_by_name(tree.sheet)
         if sheet is None:
             return False
         rng = tree.range if isinstance(tree, Area) else Range.cell(tree.row, tree.col)
@@ -517,15 +522,22 @@ class ChartDialog(Adw.Dialog):
 
     @Gtk.Template.Callback()
     def on_changed(self, *_args):
-        if self._loading:
+        if self._loading or self.chart is None:
             return
+        self._refresh()
         chart = self._edited_chart()
-        valid = chart is not None and bool(chart.series)
+        if chart is not None and chart.series and chart != self.chart:
+            self.chart = chart
+            self.emit("changed", chart)
+
+    def _refresh(self) -> None:
+        """Mark invalid inputs, update titles and which inputs apply."""
+        chart = self._edited_chart()
         mark_error(self.range_row, self._data_range() is False)
         for i, row in enumerate(self.rows):
             s = row.series()
             title = (
-                chart_series.series_name(self.window.workbook, self.data_sheet, s, i, self.locale)
+                chart_series.series_name(self.workbook, self.data_sheet, s, i, self.locale)
                 if s is not None
                 else _("Series {number}").format(number=i + 1)
             )
@@ -534,7 +546,7 @@ class ChartDialog(Adw.Dialog):
         pie = kind in ("pie", "doughnut")
         slices = None
         if pie and chart is not None and chart.series:
-            shown = chart_series.data(self.window.workbook, self.data_sheet, chart, self.locale)
+            shown = chart_series.data(self.workbook, self.data_sheet, chart, self.locale)
             slices = list(shown.categories[: len(shown.series[0].values)]) if shown.series else []
         for i, row in enumerate(self.rows):
             if row.chart_kind != kind:  # its notification re-runs the row's bindings
@@ -553,33 +565,17 @@ class ChartDialog(Adw.Dialog):
         self.value_axis_row.set_title(
             _("Vertical Value Axis") if kind == "scatter" else _("Value Axis")
         )
-        self.apply_button.set_sensitive(valid)
         if chart is not None:
             self.grouping_row.set_sensitive(chart.grouped)
             self.transpose_row.set_sensitive(bool(self.range_row.get_text().strip()))
         self.preview.queue_draw()
 
     def _draw_preview(self, area, cr, width, height):
-        chart = self._edited_chart()
-        if chart is None or not chart.series:
-            return
-        chart_drawing.draw_for_widget(
-            cr, area, self.window.workbook, self.sheet, chart, width, height, self.locale
-        )
+        if self.chart is not None:
+            chart_drawing.draw_for_widget(
+                cr, area, self.workbook, self.sheet, self.chart, width, height, self.locale
+            )
 
     @Gtk.Template.Callback()
-    def on_apply(self, *_args):
-        chart = self._edited_chart()
-        if chart is None or not chart.series or not self.apply_button.get_sensitive():
-            return
-        if self.chart_sheet is not None:
-            if chart != self.chart_sheet.chart:
-                self.window.document.execute(
-                    SetSheetAttr(self.chart_sheet, "chart", chart, _("Edit Chart"))
-                )
-        elif self.index is None:
-            found = self._data_range()
-            self.grid.insert_chart(chart, found[1] if found else None)
-        else:
-            self.grid.replace_chart(self.index, chart)
-        self.close()
+    def on_close(self, *_args):
+        self.emit("close")

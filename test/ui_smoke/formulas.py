@@ -226,7 +226,7 @@ def named_ranges(ctx):
     grid.select_range(Range.parse("D2:D4"))  # below starts from D2
     from exqui.ui.dialog.name_dialog import NameDialog
 
-    split, sidebar = win.names_split, win.names_sidebar
+    split, sidebar = win.sidebar_split, win.names_sidebar
     names_action = win.lookup_action("names")
 
     def rows():

@@ -39,12 +39,12 @@ from ...core.text.localization import system_locale
 from ...core.text.userinput import edit_text
 from ...core.util.image_type import image_type
 from ...core.util.mainloop import SourceId
+from ..controls.chart_sidebar import ChartSidebar
 from ..controls.formula_bar import FormulaBar  # noqa: F401  (used in window.blp)
 from ..controls.names_sidebar import NamesSidebar
 from ..controls.selection_indicator import SelectionIndicator  # noqa: F401  (used in window.blp)
 from ..controls.sheet_switcher import SheetSwitcher  # noqa: F401  (used in window.blp)
 from ..dialog.alt_text_dialog import AltTextDialog
-from ..dialog.chart_dialog import ChartDialog
 from ..dialog.conditional_dialog import ConditionalDialog
 from ..dialog.crop_dialog import CropDialog
 from ..dialog.dialogs import RenameDialog
@@ -74,6 +74,7 @@ from .file_watch import FileWatchMixin
 from .files import FilesMixin
 from .format import FormatMixin
 from .search import SearchMixin
+from .sidebar import SidebarMixin
 from .workbook_links import LinksMixin
 
 APP_ID = "io.github.p3732.exqui"
@@ -248,7 +249,13 @@ TOGGLED_STYLES = (*TEXT_STYLES, "wrap")  # stateful window actions of the same n
 
 @Gtk.Template(resource_path="/io/github/p3732/exqui/ui/window.ui")
 class ExquiWindow(
-    SearchMixin, FilesMixin, FileWatchMixin, FormatMixin, LinksMixin, Adw.ApplicationWindow
+    SearchMixin,
+    SidebarMixin,
+    FilesMixin,
+    FileWatchMixin,
+    FormatMixin,
+    LinksMixin,
+    Adw.ApplicationWindow,
 ):
     __gtype_name__ = "ExquiWindow"
 
@@ -263,8 +270,10 @@ class ExquiWindow(
     xlsx_dialog = Gtk.Template.Child()
     ods_filter = Gtk.Template.Child()
     ods_dialog = Gtk.Template.Child()
-    names_split: Adw.OverlaySplitView = Gtk.Template.Child()
+    sidebar_split: Adw.OverlaySplitView = Gtk.Template.Child()
+    sidebar_stack: Gtk.Stack = Gtk.Template.Child()
     names_sidebar: NamesSidebar = Gtk.Template.Child()
+    chart_sidebar: ChartSidebar = Gtk.Template.Child()
     tab_view = Gtk.Template.Child()
     selection_slot: Gtk.Overlay = Gtk.Template.Child()
     selection_button: Gtk.MenuButton = Gtk.Template.Child()
@@ -346,6 +355,7 @@ class ExquiWindow(
         self._last_toast: Adw.Toast | None = None
         self._last_border = "bottom"  # last-used border preset
         self.locale = system_locale()
+        self._names_open = self._chart_open = False
         self._narrow = False
         self._zoom = 100  # percent, all sheets
         self._search_matches: list = []
@@ -522,7 +532,7 @@ class ExquiWindow(
             GLib.VariantType.new("s"),
             GLib.Variant.new_string("thin"),
         )
-        self.add_action(Gio.PropertyAction.new("names", self.names_split, "show-sidebar"))
+        add("names", lambda *_: self._toggle_names(), state=GLib.Variant.new_boolean(False))
         add("add-name", open_dialog(NameDialog))
         add("conditional", open_dialog(ConditionalDialog))
         add("validation", open_dialog(ValidationDialog))
@@ -611,8 +621,8 @@ class ExquiWindow(
         add("drawing-link", lambda *_: self._drawing_link())
         add("drawing-open-link", lambda *_: self._open_drawing_link())
         add("drawing-remove-link", on_grid(lambda g: g.set_drawing_link(None)))
-        add("insert-chart", lambda *_: self._chart_dialog(new=True))
-        add("edit-chart", lambda *_: self._chart_dialog(new=False))
+        add("insert-chart", lambda *_: self._insert_chart())
+        add("edit-chart", lambda *_: self._edit_chart())
         add("chart-to-sheet", lambda *_: self._chart_to_sheet())
         add(
             "toggle-note-visible",
@@ -753,22 +763,6 @@ class ExquiWindow(
 
         self._ask_open_file(self.image_dialog, lambda file: file.load_contents_async(None, loaded))
 
-    def _chart_dialog(self, new: bool) -> None:
-        """New chart of the selection, or edit the selected chart / shown chart sheet."""
-        sheet = self.current_sheet()
-        if not new and sheet is not None and sheet.chart is not None:
-            ChartDialog(self, chart_sheet=sheet).present(self)
-            return
-        grid = self.grid()
-        if grid is None or not self._finish_edit():
-            return
-        selected = grid.selected_drawing()
-        if new:
-            grid.select_drawing(None)
-        elif selected is None or selected.chart is None:
-            return
-        ChartDialog(self).present(self)
-
     def _circle_invalid(self, on: bool) -> None:
         """Circle cells failing data validation (all sheets)."""
         self.lookup_action("circle-invalid").set_state(GLib.Variant.new_boolean(on))
@@ -838,6 +832,7 @@ class ExquiWindow(
 
     def _on_drawing_selected(self, grid) -> None:
         """Enable link actions per the selected picture."""
+        self._update_sidebar()
         d = grid.selected_drawing()
         has_link = d is not None and d.link is not None
         self.lookup_action("drawing-open-link").set_enabled(has_link)
@@ -970,11 +965,11 @@ class ExquiWindow(
             self.formula_bar.focus_name_box()
 
     def _panes(self) -> list[Gtk.Widget]:
-        """Focus cycle order: sheet, names, tabs, toolbar, formula bar (Excel: sheet, status
+        """Focus cycle order: sheet, sidebar, tabs, toolbar, formula bar (Excel: sheet, status
         bar, ribbon)."""
         return [
             self.tab_view,
-            self.names_sidebar,
+            self.sidebar_stack,
             self.sheet_switcher,
             self.toolbar,
             self.formula_bar,
@@ -1110,6 +1105,7 @@ class ExquiWindow(
             self._peeked = None
         finally:
             self._syncing = False
+        self.chart_sidebar.clear()  # it keeps the last workbook
         self._document_signals.set_target(document)
         self._history_signals.set_target(document.history)
         self._history_bindings.set_source(document.history)
@@ -1543,7 +1539,7 @@ class ExquiWindow(
 
     def _update_cell_ui(self):
         grid = self.grid()
-        self._update_names()
+        self._update_sidebar()
         self.lookup_action("add-name").set_enabled(grid is not None)
         self.selection_button.set_visible(grid is not None)
         if grid is None:
@@ -1811,40 +1807,31 @@ class ExquiWindow(
             return
         self._show_range(sheet, rng)
 
-    # ------------------------------------------------------------- names
-
-    def _update_names(self) -> None:
-        """Relative names and their values depend on the active cell."""
-        if self.names_split.get_show_sidebar():
-            grid = self.grid()
-            cell = grid.selection.active if grid is not None else (0, 0)
-            self.names_sidebar.show_names(self.workbook, self.current_sheet(), *cell, self.locale)
+    # sidebar, see SidebarMixin
 
     @Gtk.Template.Callback()
-    def on_names_shown(self, *_args):
-        self._update_names()
+    def on_sidebar_shown(self, *_args):
+        self._on_sidebar_shown()
 
     @Gtk.Template.Callback()
     def on_name_go_to(self, _sidebar, item):
-        if not self._finish_edit():
-            return
-        if self.names_split.get_collapsed():
-            self.names_split.set_show_sidebar(False)  # it covers the sheet
-        defined = item.value[1]
-        self.goto_name(defined.name, defined)
+        self._on_name_go_to(item)
 
     @Gtk.Template.Callback()
     def on_name_edit(self, _sidebar, item):
-        if self._finish_edit():
-            NameDialog(self, *item.value).present(self)
+        self._on_name_edit(item)
 
     @Gtk.Template.Callback()
     def on_name_delete(self, _sidebar, item):
-        if not self._finish_edit():
-            return
-        scope, defined = item.value
-        self.document.execute(SetName(defined.name, None, "Delete Name", scope))
-        self.toast(_("Deleted name “{name}” (Ctrl+Z to undo)").format(name=defined.name))
+        self._on_name_delete(item)
+
+    @Gtk.Template.Callback()
+    def on_chart_changed(self, _sidebar, chart):
+        self._on_chart_changed(chart)
+
+    @Gtk.Template.Callback()
+    def on_chart_close(self, _sidebar):
+        self._on_chart_close()
 
     def _name_for_selection(self, grid) -> str | None:
         """A name (seen from this sheet) of exactly the selected range."""
