@@ -32,6 +32,7 @@ class SidebarHost(Protocol):
     locale: object
     _names_open: bool
     _chart_open: bool  # over the names, which come back once it closes
+    _last_chart: tuple | None  # (sheet id, drawing index), to notice another one
     grid: Callable[[], GridView | None]
     current_sheet: Callable
     goto_name: Callable
@@ -44,6 +45,12 @@ class SidebarMixin:
     def _update_sidebar(self) -> None:
         """Show the open page for the current sheet, cell and chart."""
         chart = self._current_chart()
+        key = (chart[0].id, chart[1]) if chart is not None else None
+        if key != self._last_chart:
+            self._last_chart = key
+            if self._names_open and not self._chart_open and chart is not None:
+                self._chart_open = True  # not again if the user goes back to the names
+                self.chart_sidebar.page.scroll_to_top()
         if self._chart_open and (chart is None or self._blocked_reason("edit-chart")):
             self._chart_open = False
         if self._chart_open:
