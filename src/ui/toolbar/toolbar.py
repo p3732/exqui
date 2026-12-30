@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 The Exqui Contributors
 
-"""Formatting toolbar: undo/redo, clear style, collapsible sections."""
+"""Formatting toolbar: undo/redo, sections (collapsible except clear style)."""
 
 from gi.repository import Gdk, GObject, Gtk, Pango
 
@@ -29,7 +29,7 @@ class Toolbar(Gtk.Box):
 
     narrow = GObject.Property(type=bool, default=False)  # set by the window's breakpoint
 
-    # sections, each can be collapsed
+    # collapsible sections
     text_group: ToolbarSection = Gtk.Template.Child()
     font_group: ToolbarSection = Gtk.Template.Child()
     numbers_group: ToolbarSection = Gtk.Template.Child()
@@ -37,6 +37,7 @@ class Toolbar(Gtk.Box):
     data_group: ToolbarSection = Gtk.Template.Child()
     rules_group: ToolbarSection = Gtk.Template.Child()
     insert_group: ToolbarSection = Gtk.Template.Child()
+    clear_group: ToolbarSection = Gtk.Template.Child()  # not collapsible
     # section contents
     text: TextSection = Gtk.Template.Child()
     font: FontSection = Gtk.Template.Child()
@@ -44,6 +45,7 @@ class Toolbar(Gtk.Box):
     data: DataSection = Gtk.Template.Child()
 
     def sections(self) -> list[ToolbarSection]:
+        """Collapsible ones."""
         return [
             self.text_group,
             self.font_group,

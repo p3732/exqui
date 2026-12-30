@@ -658,17 +658,13 @@ def narrow_window(ctx):
     )
     adjustment.set_value(adjustment.get_upper())
     yield from frames(2)
-    pinned = [
-        b
-        for b in find_buttons_in(toolbar)
-        if b.get_action_name() in ("win.undo", "win.clear-style")
-    ]
-    bounds = [b.compute_bounds(toolbar)[1] for b in pinned]
+    undo_button = next(b for b in find_buttons_in(toolbar) if b.get_action_name() == "win.undo")
     check(
         adjustment.get_value() > 0
-        and len(pinned) == 2
-        and all(0 <= r.get_x() < scroller.compute_bounds(toolbar)[1].get_x() for r in bounds),
-        "undo and clear style stay in front of the scrolled sections",
+        and 0
+        <= undo_button.compute_bounds(toolbar)[1].get_x()
+        < scroller.compute_bounds(toolbar)[1].get_x(),
+        "undo stays in front of the scrolled sections",
     )
     yield from shot(win, "09d-narrow-scrolled")
     adjustment.set_value(0)

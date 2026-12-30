@@ -43,17 +43,18 @@ def layout(ctx):
         child = child.get_next_sibling()
     tb = win.toolbar
     check_eq(
-        [child for child in order if child in tb.sections()],
+        order,
         [
             tb.text_group,
             tb.font_group,
+            tb.clear_group,
             tb.numbers_group,
             tb.borders_group,
             tb.data_group,
             tb.rules_group,
             tb.insert_group,
         ],
-        "toolbar order: text, font and colors, numbers, cells, data refinement, rules, insert",
+        "toolbar order: text, font and colors, clear style, numbers, cells, data refinement, rules, insert",
     )
     font_actions = [b for b in find_buttons_in(tb.font)]
     check(
@@ -455,6 +456,15 @@ def collapsible_sections(ctx):
         all(g.get_first_child().get_mapped() for g in tb.sections()[1:])
         and not tb.text_group.get_first_child().get_mapped(),
         "collapsed sections keep their separator, the first has none",
+    )
+    clear = tb.clear_group.content
+    check(
+        tb.clear_group not in tb.sections()
+        and clear.get_action_name() == "win.clear-style"
+        and clear.get_mapped()
+        and tb.clear_group.get_first_child().get_mapped()
+        and not tb.clear_group.summary.get_visible(),
+        "clear style has its own section that stays expanded",
     )
     size = f"{tb.font.font_size.get_value():g}"
     check_eq(
