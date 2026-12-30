@@ -12,6 +12,7 @@ from .util import (
     check,
     check_eq,
     direct_children,
+    find_buttons_in,
     frames,
     shot,
     type_text,
@@ -278,6 +279,10 @@ def named_ranges(ctx):
     win.activate_action("win.names", None)
     yield
     check(bool(rows()), "the sidebar lists the names")
+    dialog = open_dialog(lambda: sidebar.add_button.emit("clicked"))
+    dialog.close()
+    yield from frames(2)
+    check(win.get_focus() is grid, "adding a name from the sidebar leaves the focus to the grid")
     dialog = open_dialog()
     check(
         dialog.ref_row.get_text() == f"={sheet.name}!$D$2:$D$4"
@@ -363,6 +368,12 @@ def named_ranges(ctx):
     undo(win)
     check("qty" in wb.names and "Qty" in rows(), "undo lists the deleted name again")
     yield from frames(2)
+    delete_button = find_buttons_in(rows()["Qty"])[-1]
+    edges = [
+        b.compute_bounds(sidebar)[1].get_x() + b.get_width()
+        for b in (sidebar.add_button, delete_button)
+    ]
+    check(edges[0] == edges[1], f"the add button is aligned with those of the names ({edges})")
     yield from shot(win, "07-names")
     win.set_default_size(360, 500)
     yield from frames(4)

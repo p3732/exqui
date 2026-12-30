@@ -664,7 +664,7 @@ def chart_sheets(ctx):
     win.activate_action("win.names", None)
     row = win.names_sidebar.names_list.get_row_at_index(0)
     check(
-        row is not None and not win.lookup_action("add-name").get_enabled(),
+        row is not None and not win.names_sidebar.add_button.is_sensitive(),
         "names are listed next to a chart sheet, adding one needs a cell",
     )
     row.emit("edit")

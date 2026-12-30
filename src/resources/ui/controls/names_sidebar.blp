@@ -5,83 +5,84 @@ using Adw 1;
 using Gio 2.0;
 // pane beside the sheet: names of the workbook and its sheets
 template $ExquiNamesSidebar: Adw.Bin {
-  child: Adw.ToolbarView {
-    [top]
-    CenterBox {
-      margin-top: 6;
-      margin-bottom: 6;
-      // aligned with the rows
-      margin-start: 26;
-      margin-end: 26;
+  child: Stack {
+    visible-child-name: bind $page(name_entries.n-items) as <string>;
 
-      [start]
-      Label {
-        label: _("Names");
+    StackPage {
+      name: "names";
 
-        styles [
-          "heading",
-        ]
-      }
+      child: ScrolledWindow {
+        hscrollbar-policy: never;
 
-      [end]
-      Button {
-        focus-on-click: false;
-        icon-name: "list-add-symbolic";
-        tooltip-text: _("Add Name");
-        action-name: "win.add-name";
+        child: Box {
+          orientation: vertical;
 
-        styles [
-          "flat",
-        ]
-      }
-    }
+          CenterBox {
+            margin-top: 6;
+            margin-bottom: 6;
+            // aligned with the rows
+            margin-start: 26;
+            margin-end: 26;
 
-    content: Stack {
-      visible-child-name: bind $page(name_entries.n-items) as <string>;
+            [start]
+            Label {
+              label: _("Names");
 
-      StackPage {
-        name: "names";
+              styles [
+                "heading",
+              ]
+            }
 
-        child: ScrolledWindow {
-          hscrollbar-policy: never;
+            [end]
+            Button add_button {
+              focus-on-click: false;
+              icon-name: "list-add-symbolic";
+              tooltip-text: _("Add Name");
+              action-name: "win.add-name";
 
-          child: ListBox names_list {
+              styles [
+                "flat",
+              ]
+            }
+          }
+
+          ListBox names_list {
             selection-mode: none;
             row-activated => $on_row_activated();
 
             styles [
               "navigation-sidebar",
             ]
-          };
+          }
         };
-      }
+      };
+    }
 
-      StackPage {
-        name: "empty";
+    StackPage {
+      name: "empty";
 
-        child: Adw.StatusPage {
-          icon-name: "user-bookmarks-symbolic";
-          title: _("No Names");
-          description: _("Names replace references or values in formulas, for example =SUM(Sales)*Rate");
+      child: Adw.StatusPage {
+        icon-name: "user-bookmarks-symbolic";
+        title: _("No Names");
+        description: _("Names replace references or values in formulas, for example =SUM(Sales)*Rate");
+
+        styles [
+          "compact",
+        ]
+
+        child: Button {
+          focus-on-click: false;
+          label: _("_Add Name");
+          use-underline: true;
+          halign: center;
+          action-name: "win.add-name";
 
           styles [
-            "compact",
+            "pill",
           ]
-
-          child: Button {
-            focus-on-click: false;
-            label: _("_Add Name");
-            use-underline: true;
-            halign: center;
-            action-name: "win.add-name";
-
-            styles [
-              "pill",
-            ]
-          };
         };
-      }
-    };
+      };
+    }
   };
 }
 
