@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: exqui\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 13:56+0100\n"
+"POT-Creation-Date: 2026-12-30 21:30+0100\n"
 "PO-Revision-Date: 2026-12-01 03:30+0100\n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -16,7 +16,7 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 #: data/io.github.p3732.exqui.desktop.in
-#: data/io.github.p3732.exqui.metainfo.xml.in src/resources/ui/window.blp
+#: data/io.github.p3732.exqui.metainfo.xml.in
 msgid "Exqui"
 msgstr "Exqui"
 
@@ -236,7 +236,7 @@ msgstr "Nicht genug Platz für eine Kopfzeile"
 msgid "Not enough room for a totals row"
 msgstr "Nicht genug Platz für eine Ergebniszeile"
 
-#: src/core/features/chart_series.py src/ui/dialog/chart_dialog.py
+#: src/core/features/chart_series.py src/ui/controls/chart_sidebar.py
 #, python-brace-format
 msgid "Series {number}"
 msgstr "Datenreihe {number}"
@@ -922,68 +922,251 @@ msgstr ""
 msgid "A sheet named “{name}” already exists"
 msgstr "Ein Tabellenblatt namens „{name}“ existiert bereits"
 
-#: src/resources/ui/controls/cell_type_button.blp
-msgid "Cell Type"
-msgstr "Zelltyp"
+#: src/resources/ui/controls/chart_axis_row.blp
+msgid "_Minimum (empty: automatic)"
+msgstr "_Minimum (leer: automatisch)"
 
-#. == AUTO
-#: src/resources/ui/controls/cell_type_button.blp src/ui/dialog/chart_dialog.py
-msgid "Automatic"
-msgstr "Automatisch"
+#: src/resources/ui/controls/chart_axis_row.blp
+msgid "Ma_ximum (empty: automatic)"
+msgstr "Ma_ximum (leer: automatisch)"
 
-#: src/resources/ui/controls/cell_type_button.blp
-msgid "Plain Text"
-msgstr "Nur Text"
+#: src/resources/ui/controls/chart_axis_row.blp
+msgid "_Number Format (empty: as the data)"
+msgstr "_Zahlenformat (leer: wie die Daten)"
 
-#: src/resources/ui/controls/cell_type_button.blp
-#: src/resources/ui/dialog/conditional_dialog.blp
-msgid "Number"
-msgstr "Zahl"
+#: src/resources/ui/controls/chart_series_row.blp
+msgid "_Name (text, or =cell)"
+msgstr "_Name (Text oder =Zelle)"
 
-#: src/resources/ui/controls/cell_type_button.blp
-#: src/resources/ui/dialog/conditional_dialog.blp
-msgid "Percent"
-msgstr "Prozent"
+#: src/resources/ui/controls/chart_series_row.blp
+msgid "_Values"
+msgstr "_Werte"
 
-#: src/resources/ui/controls/cell_type_button.blp
-msgid "Scientific"
-msgstr "Wissenschaftlich"
+#: src/resources/ui/controls/chart_series_row.blp
+#: src/resources/ui/dialog/picture_border_dialog.blp
+msgid "C_olor"
+msgstr "_Farbe"
 
-#: src/resources/ui/controls/cell_type_button.blp
-msgid "Accounting"
-msgstr "Buchhaltung"
+#: src/resources/ui/controls/chart_series_row.blp
+#: src/resources/ui/controls/chart_slice_row.blp
+#: src/resources/ui/toolbar/cells_section.blp
+msgid "_Automatic"
+msgstr "_Automatisch"
 
-#: src/resources/ui/controls/cell_type_button.blp
-msgid "Financial"
-msgstr "Finanzen"
+#: src/resources/ui/controls/chart_series_row.blp
+msgid "Use the next color of the palette"
+msgstr "Die nächste Farbe der Palette verwenden"
 
-#: src/resources/ui/controls/cell_type_button.blp
-msgid "Currency"
-msgstr "Währung"
+#: src/resources/ui/controls/chart_series_row.blp
+#: src/resources/ui/controls/chart_sidebar.blp
+msgid "_Type"
+msgstr "_Typ"
 
-#: src/resources/ui/controls/cell_type_button.blp
+#: src/resources/ui/controls/chart_series_row.blp
+msgid "As the Chart"
+msgstr "Wie das Diagramm"
+
+#: src/resources/ui/controls/chart_series_row.blp
+#: src/resources/ui/controls/chart_sidebar.blp
+msgid "Column"
+msgstr "Säulen"
+
+#: src/resources/ui/controls/chart_series_row.blp
+#: src/resources/ui/controls/chart_sidebar.blp
+msgid "Line"
+msgstr "Linie"
+
+#: src/resources/ui/controls/chart_series_row.blp
+#: src/resources/ui/controls/chart_sidebar.blp
+msgid "Area"
+msgstr "Fläche"
+
+#: src/resources/ui/controls/chart_series_row.blp
+msgid "_Secondary Axis"
+msgstr "_Sekundärachse"
+
+#: src/resources/ui/controls/chart_series_row.blp
+msgid "Values against the axis on the right"
+msgstr "Werte an der rechten Achse"
+
+#: src/resources/ui/controls/chart_series_row.blp
+msgid "_Trendline"
+msgstr "_Trendlinie"
+
+#: src/resources/ui/controls/chart_series_row.blp
+#: src/resources/ui/controls/chart_sidebar.blp src/ui/dialog/table_dialog.py
+msgid "None"
+msgstr "Keine"
+
+#: src/resources/ui/controls/chart_series_row.blp
+msgid "Linear"
+msgstr "Linear"
+
+#: src/resources/ui/controls/chart_series_row.blp
+msgid "Exponential"
+msgstr "Exponentiell"
+
+#: src/resources/ui/controls/chart_series_row.blp
+msgid "Logarithmic"
+msgstr "Logarithmisch"
+
+#: src/resources/ui/controls/chart_series_row.blp
+msgid "Power"
+msgstr "Potenz"
+
+#: src/resources/ui/controls/chart_series_row.blp
+msgid "Polynomial"
+msgstr "Polynomisch"
+
+#: src/resources/ui/controls/chart_series_row.blp
+msgid "Moving Average"
+msgstr "Gleitender Durchschnitt"
+
+#: src/resources/ui/controls/chart_series_row.blp
+msgid "Slice Colors"
+msgstr "Segmentfarben"
+
+#: src/resources/ui/controls/chart_series_row.blp
+msgid "_Remove Series"
+msgstr "Datenreihe _entfernen"
+
+#: src/resources/ui/controls/chart_sidebar.blp
+msgid "Chart"
+msgstr "Diagramm"
+
+#: src/resources/ui/controls/chart_sidebar.blp
+msgid "Close"
+msgstr "Schließen"
+
+#: src/resources/ui/controls/chart_sidebar.blp
+msgid "Bar"
+msgstr "Balken"
+
+#: src/resources/ui/controls/chart_sidebar.blp
+msgid "Pie"
+msgstr "Kreis"
+
+#: src/resources/ui/controls/chart_sidebar.blp
+msgid "Donut"
+msgstr "Ring"
+
+#: src/resources/ui/controls/chart_sidebar.blp
+msgid "Scatter"
+msgstr "Punkt"
+
+#: src/resources/ui/controls/chart_sidebar.blp
+msgid "_Grouping"
+msgstr "_Gruppierung"
+
+#: src/resources/ui/controls/chart_sidebar.blp
+msgid "Clustered"
+msgstr "Gruppiert"
+
+#: src/resources/ui/controls/chart_sidebar.blp
+msgid "Stacked"
+msgstr "Gestapelt"
+
+#: src/resources/ui/controls/chart_sidebar.blp
+msgid "100 %"
+msgstr "100 %"
+
+#: src/resources/ui/controls/chart_sidebar.blp
+#: src/resources/ui/dialog/pivot_dialog.blp
 #: src/resources/ui/dialog/validation_dialog.blp
-#: src/ui/dialog/validation_dialog.py
-msgid "Date"
-msgstr "Datum"
+msgid "Data"
+msgstr "Daten"
 
-#: src/resources/ui/controls/cell_type_button.blp
-#: src/resources/ui/dialog/validation_dialog.blp
-#: src/ui/dialog/validation_dialog.py
-msgid "Time"
-msgstr "Uhrzeit"
+#: src/resources/ui/controls/chart_sidebar.blp
+msgid "Data _Range"
+msgstr "Daten_bereich"
 
-#: src/resources/ui/controls/cell_type_button.blp
-msgid "Date Time"
-msgstr "Datum und Uhrzeit"
+#: src/resources/ui/controls/chart_sidebar.blp
+msgid "_Transpose"
+msgstr "_Transponieren"
 
-#: src/resources/ui/controls/cell_type_button.blp
-msgid "Duration"
-msgstr "Dauer"
+#: src/resources/ui/controls/chart_sidebar.blp src/ui/controls/chart_sidebar.py
+msgid "Series in columns"
+msgstr "Datenreihen in Spalten"
 
-#: src/resources/ui/controls/cell_type_button.blp
-msgid "Custom…"
-msgstr "Benutzerdefiniert…"
+#: src/resources/ui/controls/chart_sidebar.blp
+msgid "Series"
+msgstr "Datenreihen"
+
+#: src/resources/ui/controls/chart_sidebar.blp
+msgid "Add Series"
+msgstr "Datenreihe hinzufügen"
+
+#: src/resources/ui/controls/chart_sidebar.blp
+msgid "Axes"
+msgstr "Achsen"
+
+#: src/resources/ui/controls/chart_sidebar.blp src/ui/controls/chart_sidebar.py
+msgid "Value Axis"
+msgstr "Größenachse"
+
+#: src/resources/ui/controls/chart_sidebar.blp
+msgid "Secondary Value Axis"
+msgstr "Sekundäre Werteachse"
+
+#: src/resources/ui/controls/chart_sidebar.blp
+msgid "Horizontal Value Axis"
+msgstr "Horizontale Werteachse"
+
+#: src/resources/ui/controls/chart_sidebar.blp
+msgid "Labels"
+msgstr "Beschriftungen"
+
+#: src/resources/ui/controls/chart_sidebar.blp
+msgid "Ti_tle"
+msgstr "_Titel"
+
+#: src/resources/ui/controls/chart_sidebar.blp
+msgid "_Horizontal Axis Title"
+msgstr "Titel der _horizontalen Achse"
+
+#: src/resources/ui/controls/chart_sidebar.blp
+msgid "_Vertical Axis Title"
+msgstr "Titel der _vertikalen Achse"
+
+#: src/resources/ui/controls/chart_sidebar.blp
+msgid "_Legend"
+msgstr "_Legende"
+
+#: src/resources/ui/controls/chart_sidebar.blp
+msgid "Right"
+msgstr "Rechts"
+
+#: src/resources/ui/controls/chart_sidebar.blp
+msgid "Bottom"
+msgstr "Unten"
+
+#: src/resources/ui/controls/chart_sidebar.blp
+msgid "Top"
+msgstr "Oben"
+
+#: src/resources/ui/controls/chart_sidebar.blp
+msgid "Left"
+msgstr "Links"
+
+#: src/resources/ui/controls/chart_sidebar.blp
+msgid "_Data Labels"
+msgstr "_Datenbeschriftungen"
+
+#: src/resources/ui/controls/defined_name_row.blp
+#: src/resources/ui/dialog/scenario_row.blp
+msgid "Edit"
+msgstr "Bearbeiten"
+
+#: src/resources/ui/controls/defined_name_row.blp
+#: src/resources/ui/dialog/scenario_row.blp src/resources/ui/grid_view.blp
+msgid "Delete"
+msgstr "Löschen"
+
+#: src/resources/ui/controls/filter_popover.blp
+#: src/resources/ui/dialog/pivot_role_row.blp
+#: src/resources/ui/toolbar/data_section.blp
+msgid "Filter"
+msgstr "Filter"
 
 #: src/resources/ui/controls/filter_popover.blp
 #: src/resources/ui/toolbar/data_section.blp
@@ -991,9 +1174,47 @@ msgid "Sort A–Z"
 msgstr "A–Z sortieren"
 
 #: src/resources/ui/controls/filter_popover.blp
+msgid "A–Z"
+msgstr "A–Z"
+
+#: src/resources/ui/controls/filter_popover.blp
 #: src/resources/ui/toolbar/data_section.blp
 msgid "Sort Z–A"
 msgstr "Z–A sortieren"
+
+#: src/resources/ui/controls/filter_popover.blp
+msgid "Z–A"
+msgstr "Z–A"
+
+#: src/resources/ui/controls/filter_popover.blp
+#: src/resources/ui/toolbar/data_section.blp
+msgid "Custom Sort"
+msgstr "Benutzerdefiniertes Sortieren"
+
+#: src/resources/ui/controls/filter_popover.blp
+#: src/ui/controls/chart_sidebar.py src/ui/toolbar/cell_type_button.py
+msgid "Custom"
+msgstr "Benutzerdefiniert"
+
+#: src/resources/ui/controls/filter_popover.blp
+msgid "Filter Condition"
+msgstr "Filterbedingung"
+
+#: src/resources/ui/controls/filter_popover.blp
+msgid "and"
+msgstr "und"
+
+#: src/resources/ui/controls/filter_popover.blp
+msgid "Search Values"
+msgstr "Werte durchsuchen"
+
+#: src/resources/ui/controls/filter_popover.blp
+msgid "(Select All)"
+msgstr "(Alle auswählen)"
+
+#: src/resources/ui/controls/filter_popover.blp
+msgid "Back"
+msgstr "Zurück"
 
 #: src/resources/ui/controls/filter_popover.blp
 msgid "Filter by Values"
@@ -1069,18 +1290,6 @@ msgstr "Obere Prozent"
 msgid "Bottom Percent"
 msgstr "Untere Prozent"
 
-#: src/resources/ui/controls/filter_popover.blp
-msgid "and"
-msgstr "und"
-
-#: src/resources/ui/controls/filter_popover.blp
-msgid "Search Values"
-msgstr "Werte durchsuchen"
-
-#: src/resources/ui/controls/filter_popover.blp
-msgid "(Select All)"
-msgstr "(Alle auswählen)"
-
 #: src/resources/ui/controls/formula_bar.blp
 msgid "Cell Reference – type e.g. B5 or A1:C10 and press Enter"
 msgstr ""
@@ -1088,9 +1297,10 @@ msgstr ""
 "Eingabetaste"
 
 #: src/resources/ui/controls/formula_bar.blp
-#: src/resources/ui/dialog/names_dialog.blp
-msgid "Names"
-msgstr "Namen"
+#: src/resources/ui/controls/names_sidebar.blp
+#: src/resources/ui/dialog/name_dialog.blp
+msgid "Add Name"
+msgstr "Namen hinzufügen"
 
 #: src/resources/ui/controls/formula_bar.blp
 msgid "Cell Content"
@@ -1160,6 +1370,24 @@ msgstr "Nur aktuelles _Tabellenblatt"
 msgid "Replace _All"
 msgstr "_Alle ersetzen"
 
+#: src/resources/ui/controls/names_sidebar.blp
+msgid "Names"
+msgstr "Namen"
+
+#: src/resources/ui/controls/names_sidebar.blp
+msgid "No Names"
+msgstr "Keine Namen"
+
+#: src/resources/ui/controls/names_sidebar.blp
+msgid ""
+"Names replace references or values in formulas, for example =SUM(Sales)*Rate"
+msgstr ""
+"Namen ersetzen in Formeln Bezüge oder Werte, zum Beispiel =SUM(Sales)*Rate"
+
+#: src/resources/ui/controls/names_sidebar.blp
+msgid "_Add Name"
+msgstr "Namen _hinzufügen"
+
 #: src/resources/ui/controls/selection_indicator.blp
 msgid "Filled Cells"
 msgstr "Gefüllte Zellen"
@@ -1168,6 +1396,10 @@ msgstr "Gefüllte Zellen"
 #: src/resources/ui/dialog/pivot_function_row.blp
 msgid "Sum"
 msgstr "Summe"
+
+#: src/resources/ui/controls/selection_indicator.blp
+msgid "Approximately"
+msgstr "Ungefähr"
 
 #: src/resources/ui/controls/selection_indicator.blp
 #: src/resources/ui/dialog/pivot_function_row.blp
@@ -1205,7 +1437,7 @@ msgstr "Beschreiben Sie das Bild für Menschen, die es nicht sehen können."
 #: src/resources/ui/dialog/external_links_dialog.blp
 #: src/resources/ui/dialog/file_changed_dialog.blp
 #: src/resources/ui/dialog/link_dialog.blp
-#: src/resources/ui/dialog/names_dialog.blp
+#: src/resources/ui/dialog/name_dialog.blp
 #: src/resources/ui/dialog/reload_dialog.blp
 #: src/resources/ui/dialog/rename_dialog.blp
 #: src/resources/ui/dialog/save_changes_dialog.blp
@@ -1222,241 +1454,10 @@ msgstr "_Abbrechen"
 #: src/resources/ui/dialog/alt_text_dialog.blp
 #: src/resources/ui/dialog/note_dialog.blp
 #: src/resources/ui/dialog/save_changes_dialog.blp src/resources/ui/window.blp
-#: src/ui/dialog/chart_dialog.py src/ui/dialog/dialogs.py
-#: src/ui/dialog/pivot_dialog.py src/ui/dialog/scenario_dialog.py
+#: src/ui/dialog/name_dialog.py src/ui/dialog/pivot_dialog.py
+#: src/ui/dialog/scenario_dialog.py
 msgid "_Save"
 msgstr "_Speichern"
-
-#: src/resources/ui/dialog/chart_axis_row.blp
-msgid "_Minimum (empty: automatic)"
-msgstr "_Minimum (leer: automatisch)"
-
-#: src/resources/ui/dialog/chart_axis_row.blp
-msgid "Ma_ximum (empty: automatic)"
-msgstr "Ma_ximum (leer: automatisch)"
-
-#: src/resources/ui/dialog/chart_axis_row.blp
-msgid "_Number Format (empty: as the data)"
-msgstr "_Zahlenformat (leer: wie die Daten)"
-
-#: src/resources/ui/dialog/chart_dialog.blp
-msgid "Chart"
-msgstr "Diagramm"
-
-#: src/resources/ui/dialog/chart_dialog.blp
-#: src/resources/ui/dialog/chart_series_row.blp
-msgid "_Type"
-msgstr "_Typ"
-
-#: src/resources/ui/dialog/chart_dialog.blp
-#: src/resources/ui/dialog/chart_series_row.blp
-msgid "Column"
-msgstr "Säulen"
-
-#: src/resources/ui/dialog/chart_dialog.blp
-msgid "Bar"
-msgstr "Balken"
-
-#: src/resources/ui/dialog/chart_dialog.blp
-#: src/resources/ui/dialog/chart_series_row.blp
-msgid "Line"
-msgstr "Linie"
-
-#: src/resources/ui/dialog/chart_dialog.blp
-#: src/resources/ui/dialog/chart_series_row.blp
-msgid "Area"
-msgstr "Fläche"
-
-#: src/resources/ui/dialog/chart_dialog.blp
-msgid "Pie"
-msgstr "Kreis"
-
-#: src/resources/ui/dialog/chart_dialog.blp
-msgid "Donut"
-msgstr "Ring"
-
-#: src/resources/ui/dialog/chart_dialog.blp
-msgid "Scatter"
-msgstr "Punkt"
-
-#: src/resources/ui/dialog/chart_dialog.blp
-msgid "_Grouping"
-msgstr "_Gruppierung"
-
-#: src/resources/ui/dialog/chart_dialog.blp
-msgid "Clustered"
-msgstr "Gruppiert"
-
-#: src/resources/ui/dialog/chart_dialog.blp
-msgid "Stacked"
-msgstr "Gestapelt"
-
-#: src/resources/ui/dialog/chart_dialog.blp
-msgid "100 %"
-msgstr "100 %"
-
-#: src/resources/ui/dialog/chart_dialog.blp
-#: src/resources/ui/dialog/pivot_dialog.blp
-#: src/resources/ui/dialog/validation_dialog.blp
-msgid "Data"
-msgstr "Daten"
-
-#: src/resources/ui/dialog/chart_dialog.blp
-msgid "Data _Range"
-msgstr "Daten_bereich"
-
-#: src/resources/ui/dialog/chart_dialog.blp
-msgid "_Transpose"
-msgstr "_Transponieren"
-
-#: src/resources/ui/dialog/chart_dialog.blp src/ui/dialog/chart_dialog.py
-msgid "Series in columns"
-msgstr "Datenreihen in Spalten"
-
-#: src/resources/ui/dialog/chart_dialog.blp
-msgid "Series"
-msgstr "Datenreihen"
-
-#: src/resources/ui/dialog/chart_dialog.blp
-msgid "Add Series"
-msgstr "Datenreihe hinzufügen"
-
-#: src/resources/ui/dialog/chart_dialog.blp
-msgid "Axes"
-msgstr "Achsen"
-
-#: src/resources/ui/dialog/chart_dialog.blp src/ui/dialog/chart_dialog.py
-msgid "Value Axis"
-msgstr "Größenachse"
-
-#: src/resources/ui/dialog/chart_dialog.blp
-msgid "Secondary Value Axis"
-msgstr "Sekundäre Werteachse"
-
-#: src/resources/ui/dialog/chart_dialog.blp
-msgid "Horizontal Value Axis"
-msgstr "Horizontale Werteachse"
-
-#: src/resources/ui/dialog/chart_dialog.blp
-msgid "Labels"
-msgstr "Beschriftungen"
-
-#: src/resources/ui/dialog/chart_dialog.blp
-msgid "Ti_tle"
-msgstr "_Titel"
-
-#: src/resources/ui/dialog/chart_dialog.blp
-msgid "_Horizontal Axis Title"
-msgstr "Titel der _horizontalen Achse"
-
-#: src/resources/ui/dialog/chart_dialog.blp
-msgid "_Vertical Axis Title"
-msgstr "Titel der _vertikalen Achse"
-
-#: src/resources/ui/dialog/chart_dialog.blp
-msgid "_Legend"
-msgstr "_Legende"
-
-#: src/resources/ui/dialog/chart_dialog.blp
-msgid "Right"
-msgstr "Rechts"
-
-#: src/resources/ui/dialog/chart_dialog.blp
-msgid "Bottom"
-msgstr "Unten"
-
-#: src/resources/ui/dialog/chart_dialog.blp
-msgid "Top"
-msgstr "Oben"
-
-#: src/resources/ui/dialog/chart_dialog.blp
-msgid "Left"
-msgstr "Links"
-
-#: src/resources/ui/dialog/chart_dialog.blp
-#: src/resources/ui/dialog/chart_series_row.blp src/ui/dialog/table_dialog.py
-msgid "None"
-msgstr "Keine"
-
-#: src/resources/ui/dialog/chart_dialog.blp
-msgid "_Data Labels"
-msgstr "_Datenbeschriftungen"
-
-#: src/resources/ui/dialog/chart_dialog.blp
-#: src/resources/ui/dialog/pivot_dialog.blp
-msgid "_Insert"
-msgstr "_Einfügen"
-
-#: src/resources/ui/dialog/chart_series_row.blp
-msgid "_Name (text, or =cell)"
-msgstr "_Name (Text oder =Zelle)"
-
-#: src/resources/ui/dialog/chart_series_row.blp
-msgid "_Values"
-msgstr "_Werte"
-
-#: src/resources/ui/dialog/chart_series_row.blp
-#: src/resources/ui/dialog/picture_border_dialog.blp
-msgid "C_olor"
-msgstr "_Farbe"
-
-#: src/resources/ui/dialog/chart_series_row.blp
-#: src/resources/ui/dialog/chart_slice_row.blp
-#: src/resources/ui/toolbar/cells_section.blp
-msgid "_Automatic"
-msgstr "_Automatisch"
-
-#: src/resources/ui/dialog/chart_series_row.blp
-msgid "Use the next color of the palette"
-msgstr "Die nächste Farbe der Palette verwenden"
-
-#: src/resources/ui/dialog/chart_series_row.blp
-msgid "As the Chart"
-msgstr "Wie das Diagramm"
-
-#: src/resources/ui/dialog/chart_series_row.blp
-msgid "_Secondary Axis"
-msgstr "_Sekundärachse"
-
-#: src/resources/ui/dialog/chart_series_row.blp
-msgid "Values against the axis on the right"
-msgstr "Werte an der rechten Achse"
-
-#: src/resources/ui/dialog/chart_series_row.blp
-msgid "_Trendline"
-msgstr "_Trendlinie"
-
-#: src/resources/ui/dialog/chart_series_row.blp
-msgid "Linear"
-msgstr "Linear"
-
-#: src/resources/ui/dialog/chart_series_row.blp
-msgid "Exponential"
-msgstr "Exponentiell"
-
-#: src/resources/ui/dialog/chart_series_row.blp
-msgid "Logarithmic"
-msgstr "Logarithmisch"
-
-#: src/resources/ui/dialog/chart_series_row.blp
-msgid "Power"
-msgstr "Potenz"
-
-#: src/resources/ui/dialog/chart_series_row.blp
-msgid "Polynomial"
-msgstr "Polynomisch"
-
-#: src/resources/ui/dialog/chart_series_row.blp
-msgid "Moving Average"
-msgstr "Gleitender Durchschnitt"
-
-#: src/resources/ui/dialog/chart_series_row.blp
-msgid "Slice Colors"
-msgstr "Segmentfarben"
-
-#: src/resources/ui/dialog/chart_series_row.blp
-msgid "_Remove Series"
-msgstr "Datenreihe _entfernen"
 
 #: src/resources/ui/dialog/conditional_dialog.blp
 #: src/resources/ui/toolbar/rules_section.blp
@@ -1608,6 +1609,16 @@ msgstr "Minimum"
 #: src/resources/ui/dialog/conditional_dialog.blp
 msgid "Lowest Value"
 msgstr "Niedrigster Wert"
+
+#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/toolbar/cell_type_button.blp
+msgid "Number"
+msgstr "Zahl"
+
+#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/toolbar/cell_type_button.blp
+msgid "Percent"
+msgstr "Prozent"
 
 #: src/resources/ui/dialog/conditional_dialog.blp
 msgid "Percentile"
@@ -1788,20 +1799,6 @@ msgstr "Symbol am Zellrand ausgerichtet, Strich für null"
 msgid "Preview"
 msgstr "Vorschau"
 
-#: src/resources/ui/dialog/defined_name_row.blp
-msgid "Go To"
-msgstr "Gehe zu"
-
-#: src/resources/ui/dialog/defined_name_row.blp
-#: src/resources/ui/dialog/scenario_row.blp
-msgid "Edit"
-msgstr "Bearbeiten"
-
-#: src/resources/ui/dialog/defined_name_row.blp
-#: src/resources/ui/dialog/scenario_row.blp src/resources/ui/grid_view.blp
-msgid "Delete"
-msgstr "Löschen"
-
 #: src/resources/ui/dialog/editable_range_row.blp
 msgid "Asks before the first change"
 msgstr "Fragt vor der ersten Änderung nach"
@@ -1867,11 +1864,11 @@ msgstr "Anzuzeigender Text"
 msgid "Tooltip (Optional)"
 msgstr "Tooltip (optional)"
 
-#: src/resources/ui/dialog/names_dialog.blp src/ui/dialog/dialogs.py
-msgid "New Name"
-msgstr "Neuer Name"
+#: src/resources/ui/dialog/name_dialog.blp
+msgid "_Add"
+msgstr "_Hinzufügen"
 
-#: src/resources/ui/dialog/names_dialog.blp
+#: src/resources/ui/dialog/name_dialog.blp
 msgid ""
 "A range, a constant or a formula. Relative references are relative to the "
 "active cell and move with the cell using the name"
@@ -1880,56 +1877,28 @@ msgstr ""
 "auf die aktive Zelle und verschieben sich mit der Zelle, die den Namen "
 "verwendet"
 
-#: src/resources/ui/dialog/names_dialog.blp
+#: src/resources/ui/dialog/name_dialog.blp
 #: src/resources/ui/dialog/pivot_dialog.blp
 #: src/resources/ui/dialog/scenario_dialog.blp
 msgid "Name"
 msgstr "Name"
 
-#: src/resources/ui/dialog/names_dialog.blp
+#: src/resources/ui/dialog/name_dialog.blp
 msgid "Refers To"
 msgstr "Bezieht sich auf"
 
-#: src/resources/ui/dialog/names_dialog.blp
+#: src/resources/ui/dialog/name_dialog.blp
 #: src/resources/ui/dialog/scenario_dialog.blp
 msgid "Comment"
 msgstr "Kommentar"
 
-#: src/resources/ui/dialog/names_dialog.blp
+#: src/resources/ui/dialog/name_dialog.blp
 msgid "Scope"
 msgstr "Gültigkeitsbereich"
 
-#: src/resources/ui/dialog/names_dialog.blp
+#: src/resources/ui/dialog/name_dialog.blp
 msgid "Where the name can be used without a sheet"
 msgstr "Wo der Name ohne Tabellenblatt verwendet werden kann"
-
-#: src/resources/ui/dialog/names_dialog.blp src/ui/dialog/dialogs.py
-msgid "_Add Name"
-msgstr "Namen _hinzufügen"
-
-#: src/resources/ui/dialog/names_dialog.blp
-msgid "Defined Names"
-msgstr "Definierte Namen"
-
-#: src/resources/ui/dialog/names_dialog.blp
-msgid ""
-"Usable in formulas instead of references or values, for example "
-"=SUM(Sales)*Rate"
-msgstr ""
-"In Formeln anstelle von Bezügen oder Werten verwendbar, zum Beispiel "
-"=SUM(Sales)*Rate"
-
-#: src/resources/ui/dialog/names_dialog.blp
-msgid "No Names"
-msgstr "Keine Namen"
-
-#: src/resources/ui/dialog/names_dialog.blp
-msgid ""
-"Add a name above, or select cells and type a new name into the cell "
-"reference field"
-msgstr ""
-"Fügen Sie oben einen Namen hinzu oder wählen Sie Zellen aus und geben Sie "
-"einen neuen Namen in das Zellbezugsfeld ein"
 
 #: src/resources/ui/dialog/network_links_dialog.blp
 msgid "Connect to Network Locations?"
@@ -2031,6 +2000,10 @@ msgstr "Bei Spaltenfeldern"
 msgid "_Delete"
 msgstr "_Löschen"
 
+#: src/resources/ui/dialog/pivot_dialog.blp
+msgid "_Insert"
+msgstr "_Einfügen"
+
 #: src/resources/ui/dialog/pivot_function_row.blp
 msgid "Count"
 msgstr "Anzahl"
@@ -2052,17 +2025,12 @@ msgstr "Spalten"
 msgid "Values"
 msgstr "Werte"
 
-#: src/resources/ui/dialog/pivot_role_row.blp
-#: src/resources/ui/toolbar/data_section.blp
-msgid "Filter"
-msgstr "Filter"
-
 #: src/resources/ui/dialog/preferences_dialog.blp
 msgid "_Show Notes When Selecting Cells"
 msgstr "Notizen beim Auswählen von Zellen _anzeigen"
 
 #: src/resources/ui/dialog/protect_dialog.blp
-#: src/resources/ui/toolbar/cells_section.blp
+#: src/resources/ui/toolbar/rules_section.blp
 msgid "Sheet Protection"
 msgstr "Tabellenblattschutz"
 
@@ -2468,6 +2436,18 @@ msgid "List"
 msgstr "Liste"
 
 #: src/resources/ui/dialog/validation_dialog.blp
+#: src/resources/ui/toolbar/cell_type_button.blp
+#: src/ui/dialog/validation_dialog.py
+msgid "Date"
+msgstr "Datum"
+
+#: src/resources/ui/dialog/validation_dialog.blp
+#: src/resources/ui/toolbar/cell_type_button.blp
+#: src/ui/dialog/validation_dialog.py
+msgid "Time"
+msgstr "Uhrzeit"
+
+#: src/resources/ui/dialog/validation_dialog.blp
 msgid "Text Length"
 msgstr "Textlänge"
 
@@ -2624,8 +2604,8 @@ msgid "Send to _Back"
 msgstr "In den Hi_ntergrund"
 
 #: src/resources/ui/grid_view.blp src/resources/ui/pages/chart_sheet_view.blp
-msgid "_Edit Chart…"
-msgstr "Diagramm _bearbeiten…"
+msgid "_Edit Chart"
+msgstr "Diagramm _bearbeiten"
 
 #: src/resources/ui/grid_view.blp
 msgid "_Move to Own Sheet"
@@ -2856,8 +2836,14 @@ msgid "Next / Previous Pane"
 msgstr "Nächster / Vorheriger Bereich"
 
 #: src/resources/ui/shortcuts-dialog.blp
-msgid "Sheet, sheet tabs, toolbar and formula bar"
-msgstr "Tabellenblatt, Blattregister, Werkzeugleiste und Bearbeitungsleiste"
+msgid "Sheet, sidebar, sheet tabs, toolbar and formula bar"
+msgstr ""
+"Tabellenblatt, Seitenleiste, Blattregister, Werkzeugleiste und "
+"Bearbeitungsleiste"
+
+#: src/resources/ui/shortcuts-dialog.blp
+msgid "Show or Hide Names"
+msgstr "Namen ein- oder ausblenden"
 
 #: src/resources/ui/shortcuts-dialog.blp
 msgid "Formatting"
@@ -2901,6 +2887,44 @@ msgstr "Zelltyp Prozent"
 msgid "Scientific Cell Type"
 msgstr "Zelltyp Wissenschaftlich"
 
+#. == AUTO
+#: src/resources/ui/toolbar/cell_type_button.blp
+#: src/ui/controls/chart_sidebar.py
+msgid "Automatic"
+msgstr "Automatisch"
+
+#: src/resources/ui/toolbar/cell_type_button.blp
+msgid "Plain Text"
+msgstr "Nur Text"
+
+#: src/resources/ui/toolbar/cell_type_button.blp
+msgid "Scientific"
+msgstr "Wissenschaftlich"
+
+#: src/resources/ui/toolbar/cell_type_button.blp
+msgid "Accounting"
+msgstr "Buchhaltung"
+
+#: src/resources/ui/toolbar/cell_type_button.blp
+msgid "Financial"
+msgstr "Finanzen"
+
+#: src/resources/ui/toolbar/cell_type_button.blp
+msgid "Currency"
+msgstr "Währung"
+
+#: src/resources/ui/toolbar/cell_type_button.blp
+msgid "Date Time"
+msgstr "Datum und Uhrzeit"
+
+#: src/resources/ui/toolbar/cell_type_button.blp
+msgid "Duration"
+msgstr "Dauer"
+
+#: src/resources/ui/toolbar/cell_type_button.blp
+msgid "Custom…"
+msgstr "Benutzerdefiniert…"
+
 #: src/resources/ui/toolbar/cells_section.blp
 msgid "Line Style"
 msgstr "Linienart"
@@ -2910,16 +2934,12 @@ msgid "Color"
 msgstr "Farbe"
 
 #: src/resources/ui/toolbar/cells_section.blp src/ui/window/window.py
-msgid "Bottom Border"
-msgstr "Rahmenlinie unten"
+msgid "All Borders"
+msgstr "Alle Rahmenlinien"
 
 #: src/resources/ui/toolbar/cells_section.blp
 msgid "Borders"
 msgstr "Rahmen"
-
-#: src/resources/ui/toolbar/cells_section.blp src/ui/window/window.py
-msgid "All Borders"
-msgstr "Alle Rahmenlinien"
 
 #: src/resources/ui/toolbar/cells_section.blp src/ui/window/window.py
 msgid "Inside Borders"
@@ -2936,6 +2956,10 @@ msgstr "Horizontale Rahmenlinien innen"
 #: src/resources/ui/toolbar/cells_section.blp src/ui/window/window.py
 msgid "Top Border"
 msgstr "Rahmenlinie oben"
+
+#: src/resources/ui/toolbar/cells_section.blp src/ui/window/window.py
+msgid "Bottom Border"
+msgstr "Rahmenlinie unten"
 
 #: src/resources/ui/toolbar/cells_section.blp src/ui/window/window.py
 msgid "Left Border"
@@ -3013,18 +3037,6 @@ msgstr "Zeilen und Spalten oberhalb und links der aktiven Zelle fixieren"
 msgid "Merge Cells"
 msgstr "Zellen verbinden"
 
-#: src/resources/ui/toolbar/cells_section.blp
-msgid "Unprotect Cells"
-msgstr "Zellschutz aufheben"
-
-#: src/resources/ui/toolbar/cells_section.blp
-msgid "Protect Cells"
-msgstr "Zellen schützen"
-
-#: src/resources/ui/toolbar/data_section.blp
-msgid "Custom Sort"
-msgstr "Benutzerdefiniertes Sortieren"
-
 #: src/resources/ui/toolbar/font_section.blp
 msgid "Background Color"
 msgstr "Hintergrundfarbe"
@@ -3045,8 +3057,7 @@ msgstr "Schriftgröße"
 msgid "Size"
 msgstr "Größe"
 
-#: src/resources/ui/toolbar/insert_section.blp src/ui/dialog/chart_dialog.py
-#: src/ui/grid/drawings.py
+#: src/resources/ui/toolbar/insert_section.blp src/ui/grid/drawings.py
 msgid "Insert Chart"
 msgstr "Diagramm einfügen"
 
@@ -3073,6 +3084,14 @@ msgstr "Mehr Nachkommastellen"
 #: src/resources/ui/toolbar/rules_section.blp
 msgid "Circle Invalid Data"
 msgstr "Ungültige Daten einkreisen"
+
+#: src/resources/ui/toolbar/rules_section.blp
+msgid "Unprotect Cells"
+msgstr "Zellschutz aufheben"
+
+#: src/resources/ui/toolbar/rules_section.blp
+msgid "Protect Cells"
+msgstr "Zellen schützen"
 
 #: src/resources/ui/toolbar/text_section.blp
 msgid "Bold (Ctrl+B)"
@@ -3134,10 +3153,6 @@ msgstr "Rückgängig (Strg+Z)"
 msgid "Redo (Ctrl+Shift+Z)"
 msgstr "Wiederholen (Strg+Umschalt+Z)"
 
-#: src/resources/ui/toolbar/toolbar.blp
-msgid "Clear Style"
-msgstr "Formatierung löschen"
-
 #: src/resources/ui/toolbar/toolbar.blp src/resources/ui/window.blp
 msgid "Text"
 msgstr "Text"
@@ -3145,6 +3160,10 @@ msgstr "Text"
 #: src/resources/ui/toolbar/toolbar.blp src/resources/ui/window.blp
 msgid "Font and Colors"
 msgstr "Schrift und Farben"
+
+#: src/resources/ui/toolbar/toolbar.blp
+msgid "Clear Style"
+msgstr "Formatierung löschen"
 
 #: src/resources/ui/toolbar/toolbar.blp src/resources/ui/window.blp
 msgid "Numbers"
@@ -3199,8 +3218,8 @@ msgid "_Print…"
 msgstr "_Drucken…"
 
 #: src/resources/ui/window.blp
-msgid "_Names…"
-msgstr "_Namen…"
+msgid "_Names"
+msgstr "_Namen"
 
 #: src/resources/ui/window.blp
 msgid "_Toolbar Sections"
@@ -3318,9 +3337,38 @@ msgstr "_Einblenden"
 msgid "Sheet _Protection…"
 msgstr "Blatt_schutz…"
 
-#: src/ui/controls/cell_type_button.py src/ui/dialog/chart_dialog.py
-msgid "Custom"
-msgstr "Benutzerdefiniert"
+#: src/ui/controls/chart_sidebar.py
+msgid "_X Values"
+msgstr "_X-Werte"
+
+#: src/ui/controls/chart_sidebar.py
+msgid "C_ategories"
+msgstr "K_ategorien"
+
+#: src/ui/controls/chart_sidebar.py
+msgid "_Period"
+msgstr "_Zeitraum"
+
+#: src/ui/controls/chart_sidebar.py
+msgid "_Order"
+msgstr "_Reihenfolge"
+
+#: src/ui/controls/chart_sidebar.py
+msgid "The series are set one by one; a range replaces them"
+msgstr "Die Datenreihen werden einzeln festgelegt; ein Bereich ersetzt sie"
+
+#: src/ui/controls/chart_sidebar.py
+msgid "Series in rows"
+msgstr "Datenreihen in Zeilen"
+
+#: src/ui/controls/chart_sidebar.py
+msgid "Vertical Value Axis"
+msgstr "Vertikale Größenachse"
+
+#. Excel's hidden names: kept, not in the name box
+#: src/ui/controls/names_sidebar.py
+msgid "hidden"
+msgstr "ausgeblendet"
 
 #: src/ui/controls/sheet_switcher.py
 msgid "Show Sheets"
@@ -3356,38 +3404,6 @@ msgid "{count} Sheet"
 msgid_plural "{count} Sheets"
 msgstr[0] "{count} Tabellenblatt"
 msgstr[1] "{count} Tabellenblätter"
-
-#: src/ui/dialog/chart_dialog.py
-msgid "_X Values"
-msgstr "_X-Werte"
-
-#: src/ui/dialog/chart_dialog.py
-msgid "C_ategories"
-msgstr "K_ategorien"
-
-#: src/ui/dialog/chart_dialog.py
-msgid "_Period"
-msgstr "_Zeitraum"
-
-#: src/ui/dialog/chart_dialog.py
-msgid "_Order"
-msgstr "_Reihenfolge"
-
-#: src/ui/dialog/chart_dialog.py src/ui/grid/drawings.py
-msgid "Edit Chart"
-msgstr "Diagramm bearbeiten"
-
-#: src/ui/dialog/chart_dialog.py
-msgid "The series are set one by one; a range replaces them"
-msgstr "Die Datenreihen werden einzeln festgelegt; ein Bereich ersetzt sie"
-
-#: src/ui/dialog/chart_dialog.py
-msgid "Series in rows"
-msgstr "Datenreihen in Zeilen"
-
-#: src/ui/dialog/chart_dialog.py
-msgid "Vertical Value Axis"
-msgstr "Vertikale Größenachse"
 
 #: src/ui/dialog/conditional_dialog.py
 msgid "Move _Up"
@@ -3449,24 +3465,6 @@ msgstr ""
 "ungespeicherten Änderungen verloren."
 
 #: src/ui/dialog/dialogs.py
-msgid "Workbook"
-msgstr "Arbeitsmappe"
-
-#. Excel's hidden names: kept, not in the name box
-#: src/ui/dialog/dialogs.py
-msgid "hidden"
-msgstr "ausgeblendet"
-
-#: src/ui/dialog/dialogs.py
-msgid "Edit Name"
-msgstr "Name bearbeiten"
-
-#: src/ui/dialog/dialogs.py
-#, python-brace-format
-msgid "Deleted name “{name}” (Ctrl+Z to undo)"
-msgstr "Name „{name}“ gelöscht (Strg+Z zum Rückgängigmachen)"
-
-#: src/ui/dialog/dialogs.py
 #, python-brace-format
 msgid ""
 "“{filename}” uses features Exqui does not support yet. The rest of the file "
@@ -3520,6 +3518,14 @@ msgid "{target} – kept, but links of this kind are not opened by Exqui"
 msgstr ""
 "{target} – wird beibehalten, aber Links dieser Art werden von Exqui nicht "
 "geöffnet"
+
+#: src/ui/dialog/name_dialog.py
+msgid "Workbook"
+msgstr "Arbeitsmappe"
+
+#: src/ui/dialog/name_dialog.py
+msgid "Edit Name"
+msgstr "Name bearbeiten"
 
 #: src/ui/dialog/note_dialog.py
 msgid "Edit Note"
@@ -3741,6 +3747,10 @@ msgstr "Bild spiegeln"
 msgid "Picture Link"
 msgstr "Bild-Link"
 
+#: src/ui/grid/drawings.py src/ui/window/sidebar.py
+msgid "Edit Chart"
+msgstr "Diagramm bearbeiten"
+
 #: src/ui/grid/drawings.py
 msgid "Paste Picture"
 msgstr "Bild einfügen"
@@ -3762,14 +3772,6 @@ msgid ""
 msgstr ""
 "In der importierten Datei gespeichertes Ergebnis – Exqui kann diese Formel "
 "nicht berechnen, daher wird der Wert nicht aktualisiert"
-
-#: src/ui/grid/view.py
-msgid "_Unprotect Cells"
-msgstr "Zellschutz auf_heben"
-
-#: src/ui/grid/view.py
-msgid "_Protect Cells"
-msgstr "Zellen s_chützen"
 
 #: src/ui/grid/view.py
 #, python-brace-format
@@ -3806,6 +3808,10 @@ msgid "Add _Filter"
 msgstr "_Filter hinzufügen"
 
 #: src/ui/grid/view.py
+msgid "Un_merge Cells"
+msgstr "_Verbund aufheben"
+
+#: src/ui/grid/view.py
 msgid "Create _Table…"
 msgstr "_Tabelle erstellen…"
 
@@ -3820,6 +3826,10 @@ msgstr "_Zeilen und Spalten"
 #: src/ui/grid/view.py
 msgid "Sort and _Filter"
 msgstr "Sortieren und _filtern"
+
+#: src/ui/grid/view.py
+msgid "Add N_ote…"
+msgstr "N_otiz hinzufügen…"
 
 #: src/ui/grid/view.py
 msgid "_Show Hidden Rows"
@@ -3840,6 +3850,14 @@ msgid "_Hide Column"
 msgid_plural "_Hide Columns"
 msgstr[0] "Spalte _ausblenden"
 msgstr[1] "Spalten _ausblenden"
+
+#: src/ui/grid/view.py
+msgid "_Unprotect Cells"
+msgstr "Zellschutz auf_heben"
+
+#: src/ui/grid/view.py
+msgid "_Protect Cells"
+msgstr "Zellen s_chützen"
 
 #: src/ui/grid/view.py
 #, python-brace-format
@@ -3877,10 +3895,6 @@ msgid "Sho_w Note"
 msgstr "Notiz _einblenden"
 
 #: src/ui/grid/view.py
-msgid "Add N_ote…"
-msgstr "N_otiz hinzufügen…"
-
-#: src/ui/grid/view.py
 msgid "_Choose from List…"
 msgstr "A_us Liste auswählen…"
 
@@ -3895,10 +3909,6 @@ msgstr "Filter erneut an_wenden"
 #: src/ui/grid/view.py
 msgid "_Table Options…"
 msgstr "_Tabellenoptionen…"
-
-#: src/ui/grid/view.py
-msgid "Un_merge Cells"
-msgstr "_Verbund aufheben"
 
 #: src/ui/grid/view.py
 #, python-brace-format
@@ -3951,6 +3961,11 @@ msgstr[1] "{shown} von {total} Zeilen"
 #, python-brace-format
 msgid "{rows}R × {cols}C"
 msgstr "{rows}Z × {cols}S"
+
+#: src/ui/toolbar/cell_type_button.py
+#, python-brace-format
+msgid "Cell Type: {type}"
+msgstr "Zelltyp: {type}"
 
 #: src/ui/toolbar/section_menu_entry.py
 msgid "Expand Section"
@@ -4122,6 +4137,11 @@ msgstr[1] "In {count} Zellen ersetzt"
 msgid "Nothing replaced"
 msgstr "Nichts ersetzt"
 
+#: src/ui/window/sidebar.py
+#, python-brace-format
+msgid "Deleted name “{name}” (Ctrl+Z to undo)"
+msgstr "Name „{name}“ gelöscht (Strg+Z zum Rückgängigmachen)"
+
 #: src/ui/window/window.py
 msgid "This command cannot be used on multiple selections"
 msgstr "Dieser Befehl kann nicht für Mehrfachauswahlen verwendet werden"
@@ -4157,11 +4177,6 @@ msgstr "Nichts rückgängig zu machen"
 #: src/ui/window/window.py
 msgid "Untitled Workbook"
 msgstr "Unbenannte Arbeitsmappe"
-
-#: src/ui/window/window.py
-#, python-brace-format
-msgid "{title} – Exqui"
-msgstr "{title} – Exqui"
 
 #: src/ui/window/window.py
 #, python-brace-format
@@ -4279,6 +4294,38 @@ msgstr[1] "{count} verknüpfte Arbeitsmappen aktualisiert"
 #, python-brace-format
 msgid "Open “{name}”"
 msgstr "„{name}“ öffnen"
+
+#, python-brace-format
+#~ msgid "{title} – Exqui"
+#~ msgstr "{title} – Exqui"
+
+#~ msgid "_Edit Chart…"
+#~ msgstr "Diagramm _bearbeiten…"
+
+#~ msgid "Names (F9)"
+#~ msgstr "Namen (F9)"
+
+#~ msgid "Go To"
+#~ msgstr "Gehe zu"
+
+#~ msgid "New Name"
+#~ msgstr "Neuer Name"
+
+#~ msgid "Defined Names"
+#~ msgstr "Definierte Namen"
+
+#~ msgid ""
+#~ "Add a name above, or select cells and type a new name into the cell "
+#~ "reference field"
+#~ msgstr ""
+#~ "Fügen Sie oben einen Namen hinzu oder wählen Sie Zellen aus und geben Sie "
+#~ "einen neuen Namen in das Zellbezugsfeld ein"
+
+#~ msgid "_Names…"
+#~ msgstr "_Namen…"
+
+#~ msgid "Custom Sort…"
+#~ msgstr "Benutzerdefiniertes Sortieren…"
 
 #~ msgid "Mo_re"
 #~ msgstr "_Mehr"
