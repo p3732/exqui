@@ -42,18 +42,58 @@ template $ExquiSelectionIndicator: Stack {
           "caption",
         ]
 
-        Label sum_label {
+        Box sum_row {
           tooltip-text: _("Sum");
-          xalign: 0;
-          max-width-chars: 12;
-          ellipsize: end;
+          spacing: 3;
+
+          Label {
+            label: "Σ";
+          }
+
+          Image sum_rounded {
+            icon-name: "exqui-approximate-symbolic";
+
+            accessibility {
+              label: _("Approximately");
+            }
+
+            styles [
+              "exqui-approximate",
+            ]
+          }
+
+          Label sum_label {
+            xalign: 0;
+            max-width-chars: 10;
+            ellipsize: end;
+          }
         }
 
-        Label average_label {
+        Box average_row {
           tooltip-text: _("Average");
-          xalign: 0;
-          max-width-chars: 12;
-          ellipsize: end;
+          spacing: 3;
+
+          Label {
+            label: "∅";
+          }
+
+          Image average_rounded {
+            icon-name: "exqui-approximate-symbolic";
+
+            accessibility {
+              label: _("Approximately");
+            }
+
+            styles [
+              "exqui-approximate",
+            ]
+          }
+
+          Label average_label {
+            xalign: 0;
+            max-width-chars: 10;
+            ellipsize: end;
+          }
         }
       }
     };
