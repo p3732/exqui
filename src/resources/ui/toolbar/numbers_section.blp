@@ -3,19 +3,27 @@
 using Gtk 4.0;
 
 template $ExquiNumbersSection: $ExquiMenuSection {
-  $ExquiSectionButton {
-    icon: "exqui-decimals-fewer-symbolic";
-    title: _("Show Fewer Digits");
-    action-name: "win.fewer-decimals";
-    in-menu: bind template.collapsed;
-    keep-open: true;
-  }
+  spacing: 6;
 
-  $ExquiSectionButton {
-    icon: "exqui-decimals-more-symbolic";
-    title: _("Show More Digits");
-    action-name: "win.more-decimals";
-    in-menu: bind template.collapsed;
-    keep-open: true;
+  $ExquiCellTypeButton cell_type {}
+
+  Box digit_buttons {
+    orientation: bind template.orientation;
+
+    $ExquiSectionButton {
+      icon: "exqui-decimals-fewer-symbolic";
+      title: _("Show Fewer Digits");
+      action-name: "win.fewer-decimals";
+      in-menu: bind template.collapsed;
+      keep-open: true;
+    }
+
+    $ExquiSectionButton {
+      icon: "exqui-decimals-more-symbolic";
+      title: _("Show More Digits");
+      action-name: "win.more-decimals";
+      in-menu: bind template.collapsed;
+      keep-open: true;
+    }
   }
 }

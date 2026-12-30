@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 The Exqui Contributors
 
-"""Formula bar: name box, formula entry, cell type menu; while searching, the search bar
+"""Formula bar: name box, formula entry; while searching, the search bar
 (debounced field, options, replace row) replaces the formula entry.
 
 Only shows what it is given and reports input as signals; interpreting references,
@@ -11,7 +11,6 @@ from gi.repository import Gdk, GObject, Gtk
 
 from ...core.util.mainloop import SourceId
 from ..util.feedback import mark_error
-from . import cell_type_button  # noqa: F401  (registers ExquiCellTypeButton)
 
 _ENTER = (Gdk.KEY_Return, Gdk.KEY_KP_Enter, Gdk.KEY_ISO_Enter)
 
@@ -28,7 +27,6 @@ class FormulaBar(Gtk.Box):
         "formula-confirmed": (GObject.SignalFlags.RUN_FIRST, None, (str, bool)),
         # Escape in the formula entry
         "edit-canceled": (GObject.SignalFlags.RUN_FIRST, None, ()),
-        "cell-type-chosen": (GObject.SignalFlags.RUN_FIRST, None, (str,)),
         # search text changed (debounced by SEARCH_DELAY_MS while typing)
         "search-changed": (GObject.SignalFlags.RUN_FIRST, None, ()),
         # Enter / Shift+Enter / Escape in the search field
@@ -52,18 +50,15 @@ class FormulaBar(Gtk.Box):
     replace_row: Gtk.Box = Gtk.Template.Child()
     replace_entry: Gtk.Entry = Gtk.Template.Child()
     replace_button = Gtk.Template.Child()
-    number_format = Gtk.Template.Child()
     search_button: Gtk.ToggleButton = Gtk.Template.Child()
 
     # shown via Blueprint bindings
     editable = GObject.Property(type=bool, default=True)  # the formula entry
     locked = GObject.Property(type=bool, default=False)  # lock icon in the formula entry
-    format_sensitive = GObject.Property(type=bool, default=True)  # the cell type menu
-    # search bar replaces the formula entry; cell type menu hides for room in narrow windows
+    # search bar replaces the formula entry
     searching = GObject.Property(type=bool, default=False)
     replace_visible = GObject.Property(type=bool, default=False)
     reference_visible = GObject.Property(type=bool, default=True)  # the name box
-    narrow = GObject.Property(type=bool, default=False)
 
     SEARCH_DELAY_MS = 100
 
@@ -78,14 +73,9 @@ class FormulaBar(Gtk.Box):
 
     # ------------------------------------------------------------ showing a cell
 
-    def set_locale(self, loc) -> None:
-        self.number_format.set_locale(loc)
-
-    def show_cell(
-        self, reference: str, named: bool, text: str | None, dimmed: bool, cell_type: str
-    ) -> None:
+    def show_cell(self, reference: str, named: bool, text: str | None, dimmed: bool) -> None:
         """Active cell: reference (a name if `named`), edit text (None: keep current, e.g.
-        while editing), dimmed for a read-only spilled value, and its number format's type."""
+        while editing), dimmed for a read-only spilled value."""
         self.name_box.set_text(reference)
         self.names_button.set_icon_name(
             "exqui-range-filled-symbolic" if named else "exqui-range-symbolic"
@@ -96,7 +86,6 @@ class FormulaBar(Gtk.Box):
             self.formula_entry.add_css_class("dim-label")
         else:
             self.formula_entry.remove_css_class("dim-label")
-        self.number_format.show_type(cell_type)
 
     def clear(self) -> None:
         """No cell (chart sheets): empty and read-only."""
@@ -201,10 +190,6 @@ class FormulaBar(Gtk.Box):
             self.emit("edit-canceled")
             return True
         return False
-
-    @Gtk.Template.Callback()
-    def on_cell_type(self, _button, kind: str):
-        self.emit("cell-type-chosen", kind)
 
     def _search_changed_now(self) -> None:
         self._search_timeout.remove()

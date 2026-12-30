@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 The Exqui Contributors
 using Gtk 4.0;
 using Adw 1;
-// name box and names button, formula entry, cell type menu, search toggle; while searching,
+// name box and names button, formula entry, search toggle; while searching,
 // the search bar (replace row below) replaces the formula entry
 template $ExquiFormulaBar: Box {
   styles [
@@ -242,16 +242,6 @@ template $ExquiFormulaBar: Box {
         }
       };
     }
-  }
-
-  // order must match core.formatting.preset_formats()
-  $ExquiCellTypeButton number_format {
-    visible: bind template.searching inverted;
-    sensitive: bind template.format-sensitive;
-    always-show-arrow: bind template.narrow inverted;
-    valign: start;
-    focus-on-click: false;
-    chosen => $on_cell_type();
   }
 
   ToggleButton search_button {

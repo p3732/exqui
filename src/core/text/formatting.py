@@ -643,6 +643,18 @@ def cell_type_format(kind: str, loc: NumberLocale = CANONICAL) -> str:
     }[kind]
 
 
+def currency_symbol(number_format: str, loc: NumberLocale = CANONICAL) -> str | None:
+    """Symbol or code of a format's currency, None without one."""
+    # quoted texts and [$€-407] currency tags
+    literals = re.findall(r'"([^"]*)"|\[\$([^\]-]*)', number_format)
+    for literal in (quoted or tag for quoted, tag in literals):
+        if (found := re.search(r"[A-Z]{0,3}[$€£¥₹₽¤]|[A-Z]{3}", literal)) is not None:
+            return found.group()
+        if loc.currency_symbol in literal:
+            return loc.currency_symbol
+    return None
+
+
 def cell_type(number_format: str, loc: NumberLocale = CANONICAL) -> str | None:
     """Cell type of a format: exact match, else by kind ("0%" percent, "hh:mm"
     time, "#,##0.0 [$€]" currency); None if none fits."""
@@ -664,15 +676,8 @@ def cell_type(number_format: str, loc: NumberLocale = CANONICAL) -> str | None:
         if has_date and has_time:
             return "datetime"
         return "time" if has_time or not has_date else "date"
-    # quoted texts and [$€-407] currency tags
-    literals = " ".join(a or b for a, b in re.findall(r'"([^"]*)"|\[\$([^\]-]*)', number_format))
     plain = re.sub(r'"[^"]*"|\\.|\[[^\]]*\]', "", number_format).lower()
-    currency = (
-        any(ch in literals for ch in "$€£¥₹₽¤")
-        or bool(re.search(r"[A-Z]{3}", literals))
-        or loc.currency_symbol in literals
-    )
-    if currency:
+    if currency_symbol(number_format, loc) is not None:
         if "*" in number_format:
             return "accounting"
         return "currency"

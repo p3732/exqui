@@ -6,6 +6,7 @@
 from gi.repository import GObject, Gtk
 
 from ..widgets.color_blob import ColorBlob
+from .cell_type_icon import CellTypeIcon
 
 
 @Gtk.Template(resource_path="/io/github/p3732/exqui/ui/section.ui")
@@ -86,8 +87,8 @@ class ToolbarSection(Gtk.Box):
             self.append(self._content)
 
     def show_overview(self, items: list[tuple[str, object]], first_icon: str) -> None:
-        """Items ("icon", name), ("text", text), ("blob", (icon, background, foreground)), else
-        `first_icon`; then 'more'."""
+        """Items ("icon", name), ("text", text), ("blob", (icon, background, foreground)),
+        ("cell-type", (kind, currency)), else `first_icon`; then 'more'."""
         items = (items or [("icon", first_icon)]) + [("icon", self.MORE)]
         if getattr(self, "_shown", None) == items:
             return
@@ -102,6 +103,8 @@ class ToolbarSection(Gtk.Box):
                 blob = ColorBlob()
                 blob.set_colors(*value)
                 box.append(blob)
+            elif kind == "cell-type":
+                box.append(CellTypeIcon(kind=value[0], currency=value[1], wide=True))
             else:
                 # fixed width for up to 3 digits (font size)
                 box.append(Gtk.Label(label=value, width_chars=3, css_classes=["numeric"]))

@@ -56,6 +56,19 @@ def test_every_type_is_found_and_formats_by_kind():
         assert cell_type(fmt, GERMAN) == expected, fmt
 
 
+def test_currency_of_a_format():
+    from exqui.core.text.formatting import currency_symbol
+
+    symbols = {
+        '#,##0.00 "€"': "€", '"US$"#,##0': "US$", '#,##0.00 [$€-407]': "€", '#,##0 "CHF"': "CHF",
+        '0 "€ each"': "€", '_-* 0 "-"??_-;0 "$"': "$", '#,##0;(#,##0)': None, '0.0 "pcs"': None,
+        "[$-407]dd.mm.yyyy": None,
+    }  # fmt: skip
+    for fmt, expected in symbols.items():
+        assert currency_symbol(fmt, GERMAN) == expected, fmt
+    assert currency_symbol('0 "Kč"', NumberLocale(currency_symbol="Kč")) == "Kč"
+
+
 def test_change_decimals():
     from exqui.core.text.formatting import change_decimals
 

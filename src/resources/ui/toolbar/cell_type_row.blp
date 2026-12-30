@@ -1,18 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 The Exqui Contributors
 using Gtk 4.0;
-// cell type menu entry: check, name, dimmed example
+// cell type menu entry: icon, name, dimmed example, check
 template $ExquiCellTypeRow: ListBoxRow {
   child: Box {
-    spacing: 12;
-    margin-start: 4;
-    margin-end: 4;
+    spacing: 3; // 9 with the list's style
     margin-top: 3;
     margin-bottom: 3;
-    // the current type; hidden by opacity to keep its room
-    Image {
-      icon-name: "object-select-symbolic";
-      opacity: bind $check_opacity(template.current) as <double>;
+
+    $ExquiCellTypeIcon type_icon {
+      kind: bind template.kind;
     }
 
     Label {
@@ -22,12 +19,20 @@ template $ExquiCellTypeRow: ListBoxRow {
     }
 
     Label example_label {
+      margin-start: 12;
       xalign: 1;
 
       styles [
         "dim-label",
         "numeric",
       ]
+    }
+
+    // the current type; hidden by opacity to keep its room
+    Image {
+      icon-name: "object-select-symbolic";
+      opacity: bind $check_opacity(template.current) as <double>;
+      accessible-role: presentation;
     }
   };
 }

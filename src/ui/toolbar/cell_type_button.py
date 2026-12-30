@@ -3,15 +3,23 @@
 
 """Cell type (number format) menu button; its popover lists the types with an example each."""
 
-from gi.repository import GObject, Gtk, Pango
+from gi.repository import GLib, GObject, Gtk
 
-from ...core.text.formatting import CELL_TYPE_SAMPLES, cell_type_format, format_value
+from ...core.text.formatting import (
+    CELL_TYPE_SAMPLES,
+    cell_type,
+    cell_type_format,
+    currency_symbol,
+    format_value,
+)
+from .cell_type_icon import CellTypeIcon
 
 
 @Gtk.Template(resource_path="/io/github/p3732/exqui/ui/cell_type_row.ui")
 class CellTypeRow(Gtk.ListBoxRow):
     __gtype_name__ = "ExquiCellTypeRow"
 
+    type_icon: CellTypeIcon = Gtk.Template.Child()
     example_label: Gtk.Label = Gtk.Template.Child()
 
     kind = GObject.Property(type=str, default="")
@@ -25,24 +33,11 @@ class CellTypeRow(Gtk.ListBoxRow):
 
 @Gtk.Template(resource_path="/io/github/p3732/exqui/ui/cell_type_button.ui")
 class CellTypeButton(Gtk.MenuButton):
-    """Emits "chosen" with a cell type (core.formatting.CELL_TYPES) or "custom"."""
-
     __gtype_name__ = "ExquiCellTypeButton"
-    __gsignals__ = {"chosen": (GObject.SignalFlags.RUN_FIRST, None, (str,))}
 
     popover: Gtk.Popover = Gtk.Template.Child()
-    type_stack: Gtk.Stack = Gtk.Template.Child()
-
-    def __init__(self, **kwargs):
-        super().__init__(**kwargs)
-        titles = {row.kind: row.title for row in self.rows()}
-        titles["custom"] = _("Custom")  # the menu entry has an ellipsis
-        for kind, title in titles.items():
-            # shortened with "…" when the window is very narrow (long translations)
-            label = Gtk.Label(
-                label=title, xalign=0, width_chars=4, ellipsize=Pango.EllipsizeMode.END
-            )
-            self.type_stack.add_named(label, kind)
+    type_icon: CellTypeIcon = Gtk.Template.Child()
+    further_entries: Gtk.Box = Gtk.Template.Child()  # below the types
 
     def rows(self) -> list[CellTypeRow]:
         out = []
@@ -69,21 +64,27 @@ class CellTypeButton(Gtk.MenuButton):
             if sample is not None:
                 text = format_value(sample, cell_type_format(row.kind, loc), loc).strip()
             row.example_label.set_label(text)
+            row.type_icon.props.currency = loc.currency_symbol
 
-    def show_type(self, kind: str | None) -> None:
-        """Check and label the current type ("Custom" for formats of no type)."""
+    def show_format(self, number_format: str) -> None:
+        """Show its type, "Custom" if it has none."""
+        kind = cell_type(number_format, self.locale)
+        title = _("Custom")  # the menu entry has an ellipsis
         for row in self.rows():
             row.current = row.kind == kind
-        self.type_stack.set_visible_child_name(kind or "custom")
-        # else screen readers read the labels of all types
-        self.update_property([Gtk.AccessibleProperty.LABEL], [self.shown_type()])
-
-    def shown_type(self) -> str:
-        return self.type_stack.get_visible_child().get_label()
+            if row.current:
+                title = row.title
+        self.type_icon.props.kind = kind or "custom"
+        self.type_icon.props.currency = (
+            currency_symbol(number_format, self.locale) or self.locale.currency_symbol
+        )
+        text = _("Cell Type: {type}").format(type=title)
+        self.set_tooltip_text(text)
+        self.update_property([Gtk.AccessibleProperty.LABEL], [text])
 
     def choose(self, kind: str) -> None:
         self.popover.popdown()
-        self.emit("chosen", kind)
+        self.activate_action("win.cell-type", GLib.Variant.new_string(kind))
 
     @Gtk.Template.Callback()
     def on_row_activated(self, _listbox, row):

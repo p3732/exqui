@@ -31,10 +31,7 @@ def find_and_replace(ctx):
         "search bar replaces the formula entry",
     )
     check(win.get_focus() is win.formula_bar.search_text, "search field has focus")
-    check(
-        win.formula_bar.search_nav.get_mapped() and not win.formula_bar.number_format.get_visible(),
-        "search controls shown",
-    )
+    check(win.formula_bar.search_nav.get_mapped(), "search controls shown")
     check(win.lookup_action("search").get_state().get_boolean(), "search toggle active")
     win.formula_bar.set_search_query("e")
     yield

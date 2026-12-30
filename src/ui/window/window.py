@@ -34,7 +34,6 @@ from ...core.model.operations import Operation, SheetOperation
 from ...core.model.protection import WorkbookProtection
 from ...core.model.sheet import Sheet
 from ...core.model.workbook import Workbook
-from ...core.text.formatting import cell_type
 from ...core.text.localization import system_locale
 from ...core.text.userinput import edit_text
 from ...core.util.image_type import image_type
@@ -371,7 +370,7 @@ class ExquiWindow(
         self._changed_links: set[str] = set()
         self._pending_link_check = SourceId()
         self._jumping_to_match = False
-        self.formula_bar.set_locale(self.locale)
+        self.toolbar.numbers.cell_type.set_locale(self.locale)
 
         self._setup_actions()
         self.sheet_switcher.setup(self.tab_view, self.tab_overview)
@@ -736,7 +735,6 @@ class ExquiWindow(
             self.toolbar.text.valign_button,
         ):
             widget.set_sensitive(can_format)
-        self.formula_bar.format_sensitive = can_format
         if grid is not None:
             self.formula_bar.editable = not locked and not self._spilled_formula
         for tab_sheet, page in self._pages.items():
@@ -1509,10 +1507,6 @@ class ExquiWindow(
     def on_close_request(self, window):
         return self._on_close_request(window)
 
-    @Gtk.Template.Callback()
-    def on_cell_type(self, _button, kind: str):
-        self._on_cell_type(kind)
-
     def _on_grid_message(self, _grid, message: str) -> None:
         self.toast(message)
 
@@ -1570,7 +1564,6 @@ class ExquiWindow(
                 name is not None,
                 text,
                 self._spilled_formula,
-                cell_type(style.number_format, self.locale),
             )
             for attr in TOGGLED_STYLES:
                 self.lookup_action(attr).set_state(GLib.Variant.new_boolean(getattr(style, attr)))

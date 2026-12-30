@@ -23,7 +23,6 @@ src/core/formula/excel_compat.py
 src/core/formula/parser.py
 src/core/model/tables.py
 src/core/model/workbook.py
-src/resources/ui/controls/cell_type_button.blp
 src/resources/ui/controls/chart_axis_row.blp
 src/resources/ui/controls/chart_series_row.blp
 src/resources/ui/controls/chart_sidebar.blp
@@ -75,6 +74,7 @@ src/resources/ui/dialog/validation_dialog.blp
 src/resources/ui/grid_view.blp
 src/resources/ui/pages/chart_sheet_view.blp
 src/resources/ui/shortcuts-dialog.blp
+src/resources/ui/toolbar/cell_type_button.blp
 src/resources/ui/toolbar/cells_section.blp
 src/resources/ui/toolbar/data_section.blp
 src/resources/ui/toolbar/font_section.blp
@@ -86,7 +86,6 @@ src/resources/ui/toolbar/text_section.blp
 src/resources/ui/toolbar/toolbar.blp
 src/resources/ui/widgets/font_button.blp
 src/resources/ui/window.blp
-src/ui/controls/cell_type_button.py
 src/ui/controls/chart_sidebar.py
 src/ui/controls/names_sidebar.py
 src/ui/controls/sheet_switcher.py
@@ -109,6 +108,7 @@ src/ui/dialog/validation_dialog.py
 src/ui/grid/drawings.py
 src/ui/grid/editor.py
 src/ui/grid/view.py
+src/ui/toolbar/cell_type_button.py
 src/ui/toolbar/data_section.py
 src/ui/toolbar/section.py
 src/ui/toolbar/section_menu_entry.py
