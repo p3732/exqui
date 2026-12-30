@@ -355,7 +355,7 @@ class ExquiWindow(
         self._close_confirmed = False
         self._closed = False  # released by _release(); background results go elsewhere
         self._last_toast: Adw.Toast | None = None
-        self._last_border = "bottom"  # last-used border preset
+        self._last_border = "all"  # last-used border preset
         self.locale = system_locale()
         self._names_open = self._chart_open = False
         self._narrow = False

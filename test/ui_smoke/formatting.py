@@ -332,6 +332,20 @@ def borders(ctx):
     """Presets, line styles, borders menu, color, last-used border button."""
     win, outdir = ctx.win, ctx.outdir
     grid, sheet = ctx.current()
+    last = win.toolbar.cells.last_border_button
+    check(
+        last.get_icon_name() == "exqui-border-all-symbolic"
+        and last.get_tooltip_text() == _("All Borders"),
+        f"last-used border button starts with all borders ({last.get_icon_name()})",
+    )
+    grid.select_range(Range.parse("H12:I13"))
+    last.emit("clicked")
+    styles = [sheet.style(r, c) for r in (11, 12) for c in (7, 8)]
+    check(
+        all(s.border_top and s.border_bottom and s.border_left and s.border_right for s in styles),
+        "last-used border button applies all borders at first",
+    )
+    undo(win)
     grid.select_range(Range.parse("E15:F17"))
     win.activate_action("win.border-line", GLib.Variant.new_string("thick"))
     win.activate_action("win.borders", GLib.Variant.new_string("outside"))
@@ -546,7 +560,6 @@ def borders(ctx):
     undo(win)
     check_eq(sheet.style(14, 4).border_top, "thick", "undo borders")
     # last-used border button repeats the last preset ("none" above)
-    last = win.toolbar.cells.last_border_button
     check(
         last.get_icon_name() == "exqui-border-none-symbolic"
         and last.get_tooltip_text() == _("No Borders"),
