@@ -97,6 +97,126 @@ def test_autofilter_values_and_conditions():
     assert not on and sheet.autofilter is None
 
 
+def check_values(wb, sheet, column, *checked):
+    """Set the checklist of a column of the filter in A1:C6."""
+    area = filters.area_at(sheet, 0, column)
+    command = sheet_ops.set_checked_values(sheet, area, column, {v.casefold() for v in checked})
+    if command is not None:
+        wb.execute(command)
+    return command
+
+
+def checklists(sheet):
+    """Checked names and cities."""
+    area = filters.area_at(sheet, 0, 0)
+    return [
+        [v for v in filters.column_values(sheet, area, c) if v.casefold() in checked]
+        for c in (0, 2)
+        for checked in [filters.checked_values(sheet, area, c)]
+    ]
+
+
+def filtered_people():
+    wb, sheet = people()
+    wb.execute(sheet_ops.toggle_filter(sheet, Range.cell(0, 0), (0, 0))[0])
+    return wb, sheet
+
+
+def test_checklists_show_the_rows_of_all_columns():
+    wb, sheet = filtered_people()
+    everything = checklists(sheet)
+    check_values(wb, sheet, 2, "Bonn")
+    assert checklists(sheet) == [["anna", "dora"], ["Bonn"]]
+    area = filters.area_at(sheet, 0, 0)
+    assert [c.column for c in area.criteria] == [2]  # the names follow without a criterion
+    assert filters.filtered_columns(sheet, area) == {0, 1, 2}  # D: only blanks and 62, both shown
+    assert check_values(wb, sheet, 0, "anna", "dora") is None  # nothing changed
+    # the names come back with their city
+    check_values(wb, sheet, 2, "Berlin", "Bonn", "Köln", "")
+    assert checklists(sheet) == everything and not sheet.rows.filtered
+    assert filters.filtered_columns(sheet, filters.area_at(sheet, 0, 0)) == set()
+
+
+def test_checking_a_value_shows_it_whichever_column_hides_it():
+    wb, sheet = filtered_people()
+    check_values(wb, sheet, 2, "Bonn")
+    check_values(wb, sheet, 0, "anna", "dora", "Ben")
+    assert checklists(sheet) == [["anna", "Ben", "dora"], ["Bonn", "Köln"]]
+    check_values(wb, sheet, 0, "Ben")
+    assert checklists(sheet) == [["Ben"], ["Köln"]]
+    wb.execute(SetCells(sheet, {(5, 2): ("Köln", DEFAULT_STYLE)}))  # Emil, too
+    check_values(wb, sheet, 2, "Bonn")
+    assert checklists(sheet)[1] == ["Bonn"]
+    check_values(wb, sheet, 0, "Ben", "dora")
+    # Emil's city is shown again, he was not checked
+    assert checklists(sheet) == [["Ben", "dora"], ["Bonn", "Köln"]]
+
+
+def test_other_columns_keep_hiding_rows_of_values_still_shown():
+    wb, sheet = filtered_people()
+    wb.execute(SetCells(sheet, {(5, 0): ("anna", DEFAULT_STYLE)}))  # in Bonn and without a city
+    check_values(wb, sheet, 2, "Bonn")
+    check_values(wb, sheet, 0, "anna")
+    assert checklists(sheet) == [["anna"], ["Bonn"]] and names(sheet)[2] == "anna"
+    assert sheet.rows.filtered == {1, 2, 4, 5}
+
+
+def set_condition(wb, sheet, column, operator, operand):
+    area = filters.area_at(sheet, 0, column)
+    criterion = Criterion(column, "condition", (), operator, (operand,))
+    wb.execute(sheet_ops.set_criterion(sheet, area, column, criterion))
+    return criterion
+
+
+def test_checklists_leave_out_rows_hidden_by_conditions():
+    wb, sheet = filtered_people()
+    condition = set_condition(wb, sheet, 0, "contains", "n")  # Ben, anna
+    area = filters.area_at(sheet, 0, 0)
+    assert filters.listed_values(sheet, area, 2) == ["Bonn", "Köln"]
+    assert len(filters.listed_values(sheet, area, 0)) == 5  # not in the column itself
+    assert filters.filtered_columns(sheet, area) == {0}
+    everything = filters.checked_values(sheet, area, 2)
+    assert everything == {"berlin", "bonn", "köln", ""}
+    # by value the other columns work together, the condition stays
+    check_values(wb, sheet, 2, "Berlin", "Bonn", "")
+    area = filters.area_at(sheet, 0, 0)
+    assert sheet.rows.filtered == {1, 2, 4, 5}
+    assert filters.listed_values(sheet, area, 1) == ["25", ""]
+    assert filters.checked_values(sheet, area, 1) == {"25", "31", "abc", "true"}
+    assert filters.filtered_columns(sheet, area) == {0, 1, 2}
+    check_values(wb, sheet, 1, "25", "", "31", "abc", "TRUE")
+    area = filters.area_at(sheet, 0, 0)
+    assert area.criteria == (condition,) and sheet.rows.filtered == {1, 4, 5}
+
+
+def test_checking_a_value_never_changes_a_condition():
+    wb, sheet = filtered_people()
+    # Bonn once above and once below the condition's limit
+    condition = set_condition(wb, sheet, 1, ">", "26")
+    check_values(wb, sheet, 0, "Ben")  # not listed
+    assert filters.area_at(sheet, 0, 0).criterion(1) == condition
+    assert sheet.rows.filtered == {1, 2, 3, 4, 5}
+    check_values(wb, sheet, 2, "Bonn")
+    area = filters.area_at(sheet, 0, 0)
+    assert area.criterion(1) == condition and sheet.rows.filtered == {2, 3, 4, 5}
+    assert set(area.criterion(0).values) == {"Ben", "dora"}  # not anna, the condition hides her
+
+
+def test_condition_of_the_same_column_becomes_values():
+    wb, sheet = filtered_people()
+    set_condition(wb, sheet, 1, ">", "26")
+    check_values(wb, sheet, 1, "31")
+    assert filters.area_at(sheet, 0, 1).criterion(1).values == ("31",)
+    assert sheet.rows.filtered == {2, 3, 4, 5}
+
+
+def test_columns_with_all_values_shown_are_not_filtered():
+    wb, sheet = filtered_people()
+    wb.execute(SetCells(sheet, {(r, 2): ("Bonn", DEFAULT_STYLE) for r in range(1, 6)}))
+    check_values(wb, sheet, 0, "Ben", "anna", "Carl", "Emil")
+    assert filters.filtered_columns(sheet, filters.area_at(sheet, 0, 0)) == {0, 1, 3}
+
+
 @pytest.mark.parametrize(
     "criterion,visible",
     [

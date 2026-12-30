@@ -10,6 +10,7 @@ Applied when filters change, not on every edit (as in other spreadsheets).
 """
 
 import math
+from collections.abc import Collection
 from dataclasses import dataclass, replace
 
 from ..base.address import Axis, Range, delete_span, insert_span
@@ -192,11 +193,13 @@ def row_counts(sheet, area: Area) -> tuple[int, int]:
     return data.rows - hidden, data.rows
 
 
-def column_values(sheet, area: Area, column: int) -> list[str]:
-    """Distinct shown texts of a column, sorted A→Z; "" = blank cells."""
+def column_values(sheet, area: Area, column: int, skip: Collection[int] = ()) -> list[str]:
+    """Distinct shown texts of a column without the rows `skip`, sorted A→Z; "" = blank cells."""
     col = area.data.left + column
     seen: dict[str, object] = {}
     for r in range(area.data.top, area.data.bottom + 1):
+        if r in skip:
+            continue
         cell = sheet.cell(r, col)
         text = shown_text(cell)
         key = text.casefold()
@@ -204,6 +207,97 @@ def column_values(sheet, area: Area, column: int) -> list[str]:
             seen[key] = (text, None if cell is None else cell.value)
     items = sorted(seen.values(), key=lambda tv: sort_key(tv[1]))
     return [text for text, _value in items]
+
+
+# Checklists: criteria by value work together, a value counts as checked while any of its rows is
+# shown, whichever column has the criterion. Other criteria (conditions) are only changed in
+# their own column, the other columns' checklists leave out the rows these hide.
+
+
+def _column_texts(sheet, area: Area, column: int) -> dict[int, str]:
+    """Shown text per data row, casefolded."""
+    col = area.data.left + column
+    rows = range(area.data.top, area.data.bottom + 1)
+    return {r: shown_text(sheet.cell(r, col)).casefold() for r in rows}
+
+
+def _hidden_by(sheet, area: Area, criteria) -> set[int]:
+    return hidden_rows(sheet, replace(area, criteria=tuple(criteria)))
+
+
+def _unlisted_rows(sheet, area: Area, column: int) -> set[int]:
+    """Rows hidden by conditions of other columns."""
+    return _hidden_by(
+        sheet, area, (c for c in area.criteria if c.column != column and c.kind != "values")
+    )
+
+
+def listed_values(sheet, area: Area, column: int) -> list[str]:
+    """column_values() for the column's checklist."""
+    return column_values(sheet, area, column, _unlisted_rows(sheet, area, column))
+
+
+def checked_values(sheet, area: Area, column: int) -> set[str]:
+    """Checked values of a column, casefolded. For values not listed whether its own criterion
+    allows them."""
+    texts = _column_texts(sheet, area, column)
+    unlisted, hidden = _unlisted_rows(sheet, area, column), hidden_rows(sheet, area)
+    listed = {text for r, text in texts.items() if r not in unlisted}
+    own_hidden = _hidden_by(sheet, area, (c for c in area.criteria if c.column == column))
+    return {
+        text for r, text in texts.items() if r not in (hidden if text in listed else own_hidden)
+    }
+
+
+def filtered_columns(sheet, area: Area) -> set[int]:
+    """Columns with a criterion or an unchecked value in their checklist."""
+    out = {c.column for c in area.criteria}
+    hidden = hidden_rows(sheet, area)
+    unchecked = hidden - _hidden_by(sheet, area, (c for c in area.criteria if c.kind != "values"))
+    if unchecked:
+        for column in set(range(area.data.cols)) - out:
+            texts = _column_texts(sheet, area, column)
+            shown = {text for r, text in texts.items() if r not in hidden}
+            if any(texts[r] not in shown for r in unchecked):
+                out.add(column)
+    return out
+
+
+def _values_criterion(sheet, area: Area, column: int, allowed: set[str]) -> Criterion | None:
+    """None: all values of the column are allowed."""
+    values = column_values(sheet, area, column)
+    kept = tuple(v for v in values if v.casefold() in allowed)
+    return Criterion(column, "values", kept) if len(kept) < len(values) else None
+
+
+def _allow_rows(sheet, area: Area, criterion: Criterion, rows: set[int]) -> Criterion | None:
+    """The criterion by value extended by the values of `rows`."""
+    hidden = _hidden_by(sheet, area, (criterion,))
+    if not rows & hidden:
+        return criterion
+    texts = _column_texts(sheet, area, criterion.column)
+    allowed = {text for r, text in texts.items() if r not in hidden or r in rows}
+    return _values_criterion(sheet, area, criterion.column, allowed)
+
+
+def criteria_for_checked(
+    sheet, area: Area, column: int, checked: set[str]
+) -> tuple[Criterion, ...]:
+    """The area's criteria after checking just the values `checked` (casefolded) of a column.
+
+    Other columns' criteria by value only change for listed values they hide completely."""
+    own = area.criterion(column)
+    if checked == checked_values(sheet, area, column) and (own is None or own.kind == "values"):
+        return area.criteria
+    others = [c for c in area.criteria if c.column != column]
+    hidden, unlisted = _hidden_by(sheet, area, others), _unlisted_rows(sheet, area, column)
+    texts = _column_texts(sheet, area, column)
+    reachable = {text for r, text in texts.items() if r not in hidden}
+    needed = {r for r, text in texts.items() if text in checked and text not in reachable}
+    # no row a condition hides, so conditions stay
+    criteria = [_allow_rows(sheet, area, c, needed - unlisted) for c in others]
+    criteria.append(_values_criterion(sheet, area, column, checked))
+    return tuple(c for c in criteria if c is not None)
 
 
 # ------------------------------------------------- structure changes
