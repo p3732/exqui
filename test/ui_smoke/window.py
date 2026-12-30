@@ -626,7 +626,10 @@ def narrow_window(ctx):
         win.selection_indicator.get_mapped() and not win.formula_bar.name_group.get_mapped(),
         "narrow + search shows the search status instead of the name box",
     )
+    check(not win.formula_bar.sidebar_button.get_mapped(), "narrow + search: no sidebar button")
     win.set_search(False)
+    yield
+    check(win.formula_bar.sidebar_button.get_mapped(), "narrow: sidebar button without search")
     check(
         win.lookup_action("print-from-menu").get_enabled(), "narrow layout: print in the main menu"
     )

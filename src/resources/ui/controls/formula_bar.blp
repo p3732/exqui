@@ -2,8 +2,8 @@
 // SPDX-FileCopyrightText: 2026 The Exqui Contributors
 using Gtk 4.0;
 using Adw 1;
-// name box and names button, formula entry, search toggle; while searching,
-// the search bar (replace row below) replaces the formula entry
+// name box and names button, formula entry, search and sidebar toggle; while
+// searching, the search bar (replace row below) replaces the formula entry
 template $ExquiFormulaBar: Box {
   styles [
     "toolbar",
@@ -250,6 +250,15 @@ template $ExquiFormulaBar: Box {
     icon-name: "system-search-symbolic";
     tooltip-text: _("Find (Ctrl+F)");
     action-name: "win.search";
+  }
+
+  ToggleButton sidebar_button {
+    visible: bind template.reference-visible;
+    valign: start;
+    focus-on-click: false;
+    icon-name: "sidebar-show-right-symbolic";
+    tooltip-text: _("Show or Hide Sidebar (F9)");
+    action-name: "win.sidebar";
   }
 }
 
