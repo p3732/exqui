@@ -6,7 +6,7 @@
 import os
 
 from exqui.core.base.address import Range
-from gi.repository import Gio, Gtk
+from gi.repository import Adw, Gio, Gtk
 
 from .util import (
     check,
@@ -245,7 +245,11 @@ def named_ranges(ctx):
     saved_names = dict(wb.names)
     wb.names.clear()
     grid.grab_focus()
-    check(not split.get_show_sidebar(), "the names are hidden at first")
+    bar = win.toolbar_view
+    check(
+        not split.get_show_sidebar() and bar.get_bottom_bar_style() == Adw.ToolbarStyle.FLAT,
+        "the names are hidden at first",
+    )
     win.activate_action("win.names", None)
     yield from frames(2)
     check(
@@ -254,6 +258,11 @@ def named_ranges(ctx):
         and win.get_focus() is grid
         and sidebar.names_list.get_ancestor(Gtk.Stack).get_visible_child_name() == "empty",
         "the names are shown in a sidebar, without names a status page",
+    )
+    check_eq(
+        bar.get_bottom_bar_style(),
+        Adw.ToolbarStyle.RAISED_BORDER,
+        "a border between the sidebar and the sheet tabs",
     )
     grid_right = grid.compute_bounds(win)[1].get_x() + grid.get_width()
     check(grid_right <= sidebar.compute_bounds(win)[1].get_x(), "the names are right of the grid")

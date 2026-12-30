@@ -270,6 +270,7 @@ class ExquiWindow(
     xlsx_dialog = Gtk.Template.Child()
     ods_filter = Gtk.Template.Child()
     ods_dialog = Gtk.Template.Child()
+    toolbar_view: Adw.ToolbarView = Gtk.Template.Child()
     sidebar_split: Adw.OverlaySplitView = Gtk.Template.Child()
     sidebar_stack: Gtk.Stack = Gtk.Template.Child()
     names_sidebar: NamesSidebar = Gtk.Template.Child()
@@ -1808,6 +1809,10 @@ class ExquiWindow(
         self._show_range(sheet, rng)
 
     # sidebar, see SidebarMixin
+
+    @Gtk.Template.Callback()
+    def bottom_bar_style(self, _view, sidebar_shown: bool) -> Adw.ToolbarStyle:
+        return Adw.ToolbarStyle.RAISED_BORDER if sidebar_shown else Adw.ToolbarStyle.FLAT
 
     @Gtk.Template.Callback()
     def on_sidebar_shown(self, *_args):
