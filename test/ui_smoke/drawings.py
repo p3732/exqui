@@ -6,10 +6,12 @@
 import os
 
 from exqui.core.base.address import Range
+from exqui.core.editing.commands import SetSheetAttr
 from exqui.core.model.chart import GROUPINGS, LEGENDS, TYPES, Chart
 from exqui.core.model.drawing import Image
 from exqui.core.model.names import DefinedName, target_for_range
-from gi.repository import Adw, Gdk, GLib
+from exqui.core.model.protection import SheetProtection
+from gi.repository import Gdk, GLib
 
 from .util import (
     FakeGesture,
@@ -302,74 +304,111 @@ def charts(ctx):
     """Insert from the selection, follow the cells, edit by double-click; all types draw."""
     win, wb, grid, sheet, outdir = ctx.win, ctx.wb, ctx.grid, ctx.sheet, ctx.outdir
     from exqui.core.features import anchoring, chart_series
-    from exqui.ui.dialog.chart_dialog import ChartDialog, ChartSeriesRow
+    from exqui.ui.controls.chart_sidebar import ChartSeriesRow
 
+    pane, split = win.chart_sidebar, win.sidebar_split
+
+    def pane_shown():
+        return split.get_show_sidebar() and win.sidebar_stack.get_visible_child() is pane
+
+    def model():
+        return sheet.drawings[-1].chart
+
+    history_before = undo_mark(win)
     grid.select_range(Range.parse("B1:C4"))
     win.activate_action("win.insert-chart", None)
-    yield
-    dialog = win.get_visible_dialog()
+    yield from frames(3)
     check(
-        isinstance(dialog, ChartDialog)
-        and dialog.range_row.get_text() == "B1:C4"
-        and dialog.type_row.get_selected() == 0
-        and dialog.apply_button.get_sensitive(),
-        "Insert Chart proposes a column chart of the selection",
+        pane_shown()
+        and win.get_visible_dialog() is None
+        and model().kind == "column"
+        and pane.range_row.get_text() == "B1:C4"
+        and pane.type_row.get_selected() == 0
+        and win.get_focus() is grid,
+        "Insert Chart inserts a column chart of the selection and shows its settings",
     )
-    if isinstance(dialog, ChartDialog):
-        check(
-            not dialog.transpose_row.get_active()
-            and len(dialog.rows) == 2
-            and dialog.apply_button.get_ancestor(Adw.PreferencesPage) is None,
-            f"series in columns, Insert in the bottom bar ({len(dialog.rows)})",
-        )
-        dialog.transpose_row.set_active(True)
-        check(
-            len(dialog.rows) == 3 and dialog.transpose_row.get_subtitle() == _("Series in rows"),
-            f"Transpose reads the series from rows ({len(dialog.rows)})",
-        )
-        dialog.transpose_row.set_active(False)
-        check(all(r.remove_row.get_visible() for r in dialog.rows), "series can be removed")
-        dialog.rows[1].emit("remove")
-        check(
-            len(dialog.rows) == 1 and not dialog.rows[0].remove_row.get_visible(),
-            "the last series cannot be removed",
-        )
-        dialog.rows[0].emit("remove")
-        check_eq(len(dialog.rows), 1, "removing the last series is refused")
-        dialog.range_row.set_text("B1:C4")  # removing narrowed the range
-        dialog.type_row.set_selected(TYPES.index("doughnut"))
-        check(not dialog.axes_group.get_visible(), "no axes section for donut charts")
-        first = dialog.rows[0]
-        check(
-            not first.trend_row.get_visible()
-            and not first.type_row.get_visible()
-            and [r.get_title() for r in first.slice_rows] == ["1", "2", "3"]
-            and not dialog.rows[1].slice_rows,
-            f"donut: slice colors in the first series ({[r.get_title() for r in first.slice_rows]})",
-        )
-        blue = Gdk.RGBA()
-        blue.parse("#1c71d8")
-        first.slice_rows[1].color_button.set_rgba(blue)
-        check_eq(
-            [r.color for r in first.slice_rows], [None, "#1c71d8", None], "a slice color picked"
-        )
-        first.slice_rows[1].on_automatic()
-        check(
-            first.slice_rows[1].color is None
-            and first.slice_rows[1].color_button.get_rgba().equal(first.slice_rows[1].automatic),
-            "a slice back to its automatic color",
-        )
-        dialog.type_row.set_selected(0)
-        check(
-            dialog.axes_group.get_visible() and len(dialog.rows) == 2,
-            "axes section for column charts",
-        )
-        dialog.labels_row.set_active(True)
-        yield from frames(20)  # dialog opening animation
-        yield from shot(dialog, "30-chart-dialog")
-        dialog.labels_row.set_active(False)
-        dialog.on_apply()
-    yield
+    inserted = model()
+    x, _y, w, _h = grid.drawing_rect(grid.drawing)
+    view = grid._hadj.get_value(), grid._hadj.get_value() + grid._hadj.get_page_size()
+    check(
+        view[0] <= x and x + w <= view[1] + 1,
+        f"the sidebar does not cover the chart ({x}, {x + w}, {view})",
+    )
+    check(
+        not pane.transpose_row.get_active() and len(pane.rows) == 2,
+        f"series in columns ({len(pane.rows)})",
+    )
+    check(not pane.preview.get_mapped(), "no preview beside the chart itself")
+    pane.transpose_row.set_active(True)
+    check(
+        len(pane.rows) == 3
+        and len(model().series) == 3
+        and pane.transpose_row.get_subtitle() == _("Series in rows"),
+        f"Transpose reads the series from rows, at once ({len(pane.rows)})",
+    )
+    pane.transpose_row.set_active(False)
+    check_eq(model(), inserted, "and back")
+    check(all(r.remove_row.get_visible() for r in pane.rows), "series can be removed")
+    pane.rows[1].emit("remove")
+    check(
+        len(pane.rows) == 1
+        and len(model().series) == 1
+        and not pane.rows[0].remove_row.get_visible(),
+        "the last series cannot be removed",
+    )
+    pane.rows[0].emit("remove")
+    check_eq(len(pane.rows), 1, "removing the last series is refused")
+    pane.range_row.set_text("B1:C4")  # removing narrowed the range
+    pane.type_row.set_selected(TYPES.index("doughnut"))
+    check(not pane.axes_group.get_visible(), "no axes section for donut charts")
+    first = pane.rows[0]
+    check(
+        not first.trend_row.get_visible()
+        and not first.type_row.get_visible()
+        and [r.get_title() for r in first.slice_rows] == ["1", "2", "3"]
+        and not pane.rows[1].slice_rows,
+        f"donut: slice colors in the first series ({[r.get_title() for r in first.slice_rows]})",
+    )
+    blue = Gdk.RGBA()
+    blue.parse("#1c71d8")
+    first.slice_rows[1].color_button.set_rgba(blue)
+    check(
+        [r.color for r in first.slice_rows] == [None, "#1c71d8", None]
+        and model().series[0].points[1] == "#1c71d8",
+        "a slice color picked",
+    )
+    first.slice_rows[1].on_automatic()
+    check(
+        first.slice_rows[1].color is None
+        and first.slice_rows[1].color_button.get_rgba().equal(first.slice_rows[1].automatic),
+        "a slice back to its automatic color",
+    )
+    pane.type_row.set_selected(0)
+    check(
+        pane.axes_group.get_visible() and len(pane.rows) == 2,
+        "axes section for column charts",
+    )
+    # the range typed bit by bit: colors stay
+    red = Gdk.RGBA()
+    red.parse("#c01c28")
+    pane.rows[1].color_button.set_rgba(red)
+    for text in ("B", "B1", "B1:", "B1:C", "B1:C4"):
+        pane.range_row.set_text(text)
+    check_eq(
+        [s.color for s in model().series], [None, "#c01c28"], "typing a range keeps the colors"
+    )
+    pane.rows[1].on_automatic()
+    pane.labels_row.set_active(True)
+    yield from frames(3)
+    yield from shot(win, "30-chart-sidebar")
+    check_eq(len(ctx.doc.history._undo), history_before + 1, "quick changes: no undo step yet")
+    win.document.preview.confirm()
+    check_eq(len(ctx.doc.history._undo), history_before + 2, "then one for all")
+    undo(win)
+    check(
+        model() == inserted and not pane.labels_row.get_active() and pane_shown(),
+        "undo takes the changes back, also in the sidebar",
+    )
     chart_drawing = sheet.drawings[-1] if sheet.drawings else None
     check(
         chart_drawing is not None
@@ -397,67 +436,63 @@ def charts(ctx):
     grid.press_drawing(cx, cy, 2)  # double-click edits
     grid._drag = None
     yield
-    dialog = win.get_visible_dialog()
+    check(pane_shown(), "double-clicking a chart shows its settings")
+    pane.type_row.set_selected(TYPES.index("line"))
+    pane.title_row.set_text("Prices and quantities")
+    # series one by one: a color, remove one, add one with its own range
     check(
-        isinstance(dialog, ChartDialog) and dialog.apply_button.get_label() == _("_Save"),
-        "double-clicking a chart opens its editor",
+        len(pane.rows) == 2 and pane.rows[1].get_title() == "Qty",
+        f"one row per series ({[r.get_title() for r in pane.rows]})",
     )
-    if isinstance(dialog, ChartDialog):
-        dialog.type_row.set_selected(TYPES.index("line"))
-        dialog.title_row.set_text("Prices and quantities")
-        # series one by one: a color, remove one, add one with its own range
-        check(
-            len(dialog.rows) == 2 and dialog.rows[1].get_title() == "Qty",
-            f"one row per series ({[r.get_title() for r in dialog.rows]})",
-        )
-        red = Gdk.RGBA()
-        red.parse("#c01c28")
-        dialog.rows[0].color_button.set_rgba(red)
-        check_eq(dialog.range_row.get_text(), "B1:C4", "a color keeps the data range")
-        dialog.rows[1].emit("remove")
-        check(
-            len(dialog.rows) == 1 and dialog.range_row.get_text() == "B1:B4",
-            f"removing a series narrows the range ({dialog.range_row.get_text()!r})",
-        )
-        dialog.on_add_series()
-        check(not dialog.apply_button.get_sensitive(), "a new series needs values")
-        dialog.rows[1].values_row.set_text("C2:C4")
-        dialog.rows[1].name_row.set_text("Quantity")
-        check(
-            dialog.apply_button.get_sensitive()
-            and dialog.range_row.get_text() == ""
-            and dialog.rows[1].get_title() == "Quantity",
-            "a series with its own range: no common data range",
-        )
-        # chart type per series, secondary axis, trend line, axis bounds
-        dialog.type_row.set_selected(TYPES.index("column"))
-        check(
-            dialog.rows[1].type_row.get_visible()
-            and dialog.rows[1].trend_row.get_visible()
-            and not dialog.secondary_axis_row.get_visible(),
-            "column chart: series options shown",
-        )
-        dialog.rows[1].type_row.set_selected(2)  # line
-        dialog.rows[1].secondary_row.set_active(True)
-        trend = dialog.rows[0].trend_order_row
-        dialog.rows[0].trend_row.set_selected(ChartSeriesRow.TRENDS.index("polynomial"))
-        check(
-            trend.get_visible() and trend.get_adjustment().get_upper() == 6,
-            "a polynomial trend line asks for its order",
-        )
-        dialog.rows[0].trend_row.set_selected(ChartSeriesRow.TRENDS.index("moving_average"))
-        check(
-            trend.get_title() == _("_Period") and trend.get_adjustment().get_upper() == 100,
-            "a moving average asks for its period",
-        )
-        dialog.rows[0].trend_row.set_selected(1)  # linear
-        check(not trend.get_visible(), "a linear trend line has no order")
-        check(dialog.secondary_axis_row.get_visible(), "a secondary series shows its axis")
-        dialog.value_axis_row.max_row.set_text("abc")
-        check(not dialog.apply_button.get_sensitive(), "an invalid axis bound blocks saving")
-        dialog.value_axis_row.max_row.set_text("20")
-        yield from shot(dialog, "30d-chart-series")
-        dialog.on_apply()
+    red = Gdk.RGBA()
+    red.parse("#c01c28")
+    pane.rows[0].color_button.set_rgba(red)
+    check_eq(pane.range_row.get_text(), "B1:C4", "a color keeps the data range")
+    pane.rows[1].emit("remove")
+    check(
+        len(pane.rows) == 1 and pane.range_row.get_text() == "B1:B4",
+        f"removing a series narrows the range ({pane.range_row.get_text()!r})",
+    )
+    pane.on_add_series()
+    check_eq(len(model().series), 1, "a new series needs values")
+    pane.rows[1].values_row.set_text("C2:C4")
+    pane.rows[1].name_row.set_text("Quantity")
+    check(
+        len(model().series) == 2
+        and pane.range_row.get_text() == ""
+        and pane.rows[1].get_title() == "Quantity",
+        "a series with its own range: no common data range",
+    )
+    # chart type per series, secondary axis, trend line, axis bounds
+    pane.type_row.set_selected(TYPES.index("column"))
+    check(
+        pane.rows[1].type_row.get_visible()
+        and pane.rows[1].trend_row.get_visible()
+        and not pane.secondary_axis_row.get_visible(),
+        "column chart: series options shown",
+    )
+    pane.rows[1].type_row.set_selected(2)  # line
+    pane.rows[1].secondary_row.set_active(True)
+    trend = pane.rows[0].trend_order_row
+    pane.rows[0].trend_row.set_selected(ChartSeriesRow.TRENDS.index("polynomial"))
+    check(
+        trend.get_visible() and trend.get_adjustment().get_upper() == 6,
+        "a polynomial trend line asks for its order",
+    )
+    pane.rows[0].trend_row.set_selected(ChartSeriesRow.TRENDS.index("moving_average"))
+    check(
+        trend.get_title() == _("_Period") and trend.get_adjustment().get_upper() == 100,
+        "a moving average asks for its period",
+    )
+    pane.rows[0].trend_row.set_selected(1)  # linear
+    check(not trend.get_visible(), "a linear trend line has no order")
+    check(pane.secondary_axis_row.get_visible(), "a secondary series shows its axis")
+    pane.value_axis_row.max_row.set_text("abc")
+    check(model().value_axis.max is None, "an invalid axis bound is not applied")
+    pane.value_axis_row.max_row.set_text("20")
+    pane.rows[1].set_expanded(True)
+    yield from frames(3)
+    yield from shot(win, "30d-chart-series")
     yield
     combo = sheet.drawings[-1].chart
     check(
@@ -473,18 +508,15 @@ def charts(ctx):
     grid.select_drawing(len(sheet.drawings) - 1)
     win.activate_action("win.edit-chart", None)
     yield
-    dialog = win.get_visible_dialog()
-    if isinstance(dialog, ChartDialog):
-        dialog.type_row.set_selected(TYPES.index("line"))
-        dialog.title_row.set_text("Prices and quantities")
-        red = Gdk.RGBA()
-        red.parse("#c01c28")
-        dialog.rows[0].color_button.set_rgba(red)
-        dialog.rows[1].emit("remove")
-        dialog.on_add_series()
-        dialog.rows[1].values_row.set_text("C2:C4")
-        dialog.rows[1].name_row.set_text("Quantity")
-        dialog.on_apply()
+    pane.type_row.set_selected(TYPES.index("line"))
+    pane.title_row.set_text("Prices and quantities")
+    red = Gdk.RGBA()
+    red.parse("#c01c28")
+    pane.rows[0].color_button.set_rgba(red)
+    pane.rows[1].emit("remove")
+    pane.on_add_series()
+    pane.rows[1].values_row.set_text("C2:C4")
+    pane.rows[1].name_row.set_text("Quantity")
     yield
     edited = sheet.drawings[-1].chart
     check(edited.kind == "line" and edited.title == "Prices and quantities", "chart edited")
@@ -494,6 +526,41 @@ def charts(ctx):
         "series edited one by one",
     )
     yield from shot(win, "30c-chart-line")
+    # the names come back once the settings close, the chart's follow the selected one
+    win.activate_action("win.names", None)
+    check(
+        win.sidebar_stack.get_visible_child() is win.names_sidebar,
+        "the names replace the chart settings",
+    )
+    win.activate_action("win.edit-chart", None)
+    check(
+        pane_shown() and not win.lookup_action("names").get_state().get_boolean(),
+        "and the settings the names",
+    )
+    grid.select_drawing(None)
+    check(
+        win.sidebar_stack.get_visible_child() is win.names_sidebar
+        and split.get_show_sidebar()
+        and win.lookup_action("names").get_state().get_boolean(),
+        "no chart selected: back to the names",
+    )
+    win.activate_action("win.names", None)
+    check(not split.get_show_sidebar(), "names hidden")
+    grid.select_drawing(len(sheet.drawings) - 1)
+    check(not split.get_show_sidebar(), "selecting a chart does not open its settings")
+    win.set_default_size(360, 500)
+    win.activate_action("win.edit-chart", None)
+    yield from frames(4)
+    top = pane.preview.compute_bounds(pane)[1].get_y()
+    check(
+        pane_shown() and pane.preview.get_mapped() and top > 0,
+        f"narrow: the settings start with a preview ({top})",
+    )
+    yield from shot(win, "30f-chart-sidebar-narrow")
+    pane.emit("close")
+    check(not split.get_show_sidebar(), "the close button hides the settings")
+    win.set_default_size(1000, 640)
+    yield from frames(4)
     grid._on_context_menu(FakeGesture(cx, cy), 1, cx, cy)
     check(grid.context_menu.get_menu_model() is grid.chart_menu, "a chart has its own context menu")
     grid.context_menu.popdown()
@@ -564,16 +631,12 @@ def charts(ctx):
 def chart_sheets(ctx):
     """Move a chart to its own sheet, edit and print it there, move it back."""
     win, wb, grid, sheet, outdir = ctx.win, ctx.wb, ctx.grid, ctx.sheet, ctx.outdir
-    from exqui.ui.dialog.chart_dialog import ChartDialog
     from exqui.ui.dialog.name_dialog import NameDialog
     from exqui.ui.pages.chart_sheet import ChartSheetView
 
+    pane, split = win.chart_sidebar, win.sidebar_split
     grid.select_range(Range.parse("B1:C4"))
     win.activate_action("win.insert-chart", None)
-    yield
-    dialog = win.get_visible_dialog()
-    if isinstance(dialog, ChartDialog):
-        dialog.on_apply()
     yield
     sheets_before = len(wb.sheets)
     win.activate_action("win.chart-to-sheet", None)
@@ -616,17 +679,32 @@ def chart_sheets(ctx):
     )
     yield from shot(win, "31-chart-sheet")
     win.activate_action("win.edit-chart", None)
-    yield
-    dialog = win.get_visible_dialog()
+    yield from frames(3)
     check(
-        isinstance(dialog, ChartDialog)
-        and dialog.chart_sheet is chart_sheet
-        and dialog.range_row.get_text() == "Sheet1!B1:C4",
+        split.get_show_sidebar() and pane.range_row.get_text() == "Sheet1!B1:C4",
         "Edit Chart on a chart sheet",
     )
-    if isinstance(dialog, ChartDialog):
-        dialog.title_row.set_text("On its own sheet")
-        dialog.on_apply()
+    pane.title_row.set_text("On its own sheet")
+    yield from frames(2)
+    yield from shot(win, "31b-chart-sheet-settings")
+    win.select_sheet(sheet)
+    yield
+    check(not split.get_show_sidebar(), "the settings close on a sheet without a selected chart")
+    win.select_sheet(chart_sheet)
+    yield
+    # a protected sheet
+    win.select_sheet(sheet)
+    win.activate_action("win.insert-chart", None)
+    yield
+    check(split.get_show_sidebar(), "the settings of an inserted chart")
+    win.document.execute(SetSheetAttr(sheet, "protection", SheetProtection()))
+    yield
+    check(not split.get_show_sidebar(), "protecting the sheet closes the settings")
+    win.activate_action("win.edit-chart", None)
+    check(not split.get_show_sidebar(), "they stay closed on a protected sheet")
+    undo(win, 2)  # protection, insert
+    win.select_sheet(chart_sheet)
+    yield
     check_eq(chart_sheet.chart.title, "On its own sheet", "chart sheet edited")
     pdf5 = os.path.join(outdir, "chart-sheet.pdf")
     if os.path.exists(pdf5):

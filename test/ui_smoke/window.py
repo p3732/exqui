@@ -35,7 +35,7 @@ def mixin_contracts(ctx):
     """Window and grid provide what their mixins need."""
     win, grid = ctx.win, ctx.grid
     from exqui.ui.grid import drawings, editor, geometry, render
-    from exqui.ui.window import file_watch, files, search, workbook_links
+    from exqui.ui.window import file_watch, files, search, sidebar, workbook_links
     from exqui.ui.window import format as fmt  # not the builtin
 
     for host, protocol in (
@@ -46,6 +46,7 @@ def mixin_contracts(ctx):
         (win, file_watch.FileWatchHost),
         (win, fmt.FormatHost),
         (win, search.SearchHost),
+        (win, sidebar.SidebarHost),
         (win, workbook_links.LinksHost),
         (grid, drawings.GridDrawingsHost),
     ):
@@ -150,7 +151,6 @@ def closed_dialogs_freed(ctx):
         (win, "win.conditional"),
         (win, "win.validation"),
         (win, "win.sort-dialog"),
-        (win, "win.insert-chart"),
         (app, "preferences"),
         (app, "about"),  # not an Exqui class
     ):
@@ -209,7 +209,6 @@ def closed_data_dialogs_freed(ctx):
     sheet's page once the window goes."""
     from exqui.core.editing.commands import SetCells
     from exqui.core.model.sheet import DEFAULT_STYLE
-    from exqui.ui.dialog.chart_dialog import ChartDialog
     from exqui.ui.dialog.pivot_dialog import ROLES, PivotDialog
     from exqui.ui.dialog.scenario_dialog import ScenarioDialog
 
@@ -253,22 +252,21 @@ def closed_data_dialogs_freed(ctx):
 
     win.activate_action("win.insert-chart", None)
     yield
-    dialog = win.get_visible_dialog()
-    if isinstance(dialog, ChartDialog):
-        dialog.on_apply()
-    del dialog
-    yield
     win.activate_action("win.chart-to-sheet", None)
     yield
     page = win._pages.get(win.current_sheet())
     view = page.get_child() if page is not None else None
     check(view is not None and win.grid() is None, "a chart sheet is shown")
+    win.activate_action("win.edit-chart", None)
+    yield
+    check(len(win.chart_sidebar.rows) == 1, "with its settings")
+    refs["ChartSeriesRow"] = weakref.ref(win.chart_sidebar.rows[0])
     refs["ChartSheetView"] = weakref.ref(view)
     refs["ExquiWindow"] = weakref.ref(win)
     del page, view
     win.destroy()  # changed: close() would ask to save
     del win
-    rest = ["ChartSheetView", "ExquiWindow"]
+    rest = ["ChartSheetView", "ChartSeriesRow", "ExquiWindow"]
     yield from until(lambda: freed(rest), 30)
     alive = [n for n in rest if refs[n]() is not None]
     check(not alive, f"a window with a chart sheet freed {alive or ''}")
@@ -278,7 +276,6 @@ def removed_pages_freed(ctx):
     """Window stays open: pages of a deleted sheet and of a chart sheet moved back."""
     from exqui.core.editing.commands import SetCells
     from exqui.core.model.sheet import DEFAULT_STYLE
-    from exqui.ui.dialog.chart_dialog import ChartDialog
 
     app = ctx.app
     win = app.new_window()
@@ -309,11 +306,6 @@ def removed_pages_freed(ctx):
     win.document.execute(SetCells(first, {p: (v, DEFAULT_STYLE) for p, v in data.items()}))
     win.grid().select_range(Range.parse("A1:B3"))
     win.activate_action("win.insert-chart", None)
-    yield
-    dialog = win.get_visible_dialog()
-    if isinstance(dialog, ChartDialog):
-        dialog.on_apply()
-    del dialog
     yield
     win.activate_action("win.chart-to-sheet", None)
     yield
@@ -452,7 +444,7 @@ def pane_focus(ctx):
 
     def pane():
         focus = win.get_focus()
-        for name in ("tab_view", "names_sidebar", "sheet_switcher", "toolbar", "formula_bar"):
+        for name in ("tab_view", "sidebar_stack", "sheet_switcher", "toolbar", "formula_bar"):
             if focus is not None and focus.is_ancestor(getattr(win, name)):
                 return name
         return None
@@ -474,7 +466,7 @@ def pane_focus(ctx):
     yield from frames(2)
     win.activate_action("win.next-pane", None)
     yield
-    check_eq(pane(), "names_sidebar", "F6 includes the names while they are shown")
+    check_eq(pane(), "sidebar_stack", "F6 includes the sidebar while it is shown")
     win.activate_action("win.names", None)
     grid.grab_focus()
     win.activate_action("win.previous-pane", None)

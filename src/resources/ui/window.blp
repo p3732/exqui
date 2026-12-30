@@ -112,8 +112,8 @@ template $ExquiWindow: Adw.ApplicationWindow {
       formula_bar.narrow: true;
       toolbar.narrow: true;
       // over the sheet, part of it stays visible
-      names_split.collapsed: true;
-      names_split.max-sidebar-width: 280;
+      sidebar_split.collapsed: true;
+      sidebar_split.max-sidebar-width: 280;
       open_content.label: "";
       save_content.label: "";
     }
@@ -263,19 +263,27 @@ template $ExquiWindow: Adw.ApplicationWindow {
           action-name: "win.update-links";
         }
 
-        content: Adw.OverlaySplitView names_split {
+        content: Adw.OverlaySplitView sidebar_split {
           sidebar-position: end;
           show-sidebar: false;
           pin-sidebar: true; // else it opens when the window gets wide
           enable-show-gesture: false; // the grid scrolls sideways
           min-sidebar-width: 260;
           max-sidebar-width: 360;
-          notify::show-sidebar => $on_names_shown();
+          notify::show-sidebar => $on_sidebar_shown();
 
-          sidebar: $ExquiNamesSidebar names_sidebar {
-            go-to => $on_name_go_to();
-            edit => $on_name_edit();
-            delete => $on_name_delete();
+          sidebar: Stack sidebar_stack {
+            $ExquiNamesSidebar names_sidebar {
+              go-to => $on_name_go_to();
+              edit => $on_name_edit();
+              delete => $on_name_delete();
+            }
+
+            $ExquiChartSidebar chart_sidebar {
+              covers-sheet: bind sidebar_split.collapsed;
+              changed => $on_chart_changed();
+              close => $on_chart_close();
+            }
           };
 
           content: Adw.TabView tab_view {

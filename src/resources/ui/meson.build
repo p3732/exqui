@@ -7,6 +7,10 @@ ui_blueprint_groups = {
     'controls': [
         'cell_type_button',
         'cell_type_row',
+        'chart_axis_row',
+        'chart_series_row',
+        'chart_sidebar',
+        'chart_slice_row',
         'defined_name_row',
         'filter_condition_row',
         'filter_popover',
@@ -18,10 +22,6 @@ ui_blueprint_groups = {
     ],
     'dialog': [
         'alt_text_dialog',
-        'chart_axis_row',
-        'chart_dialog',
-        'chart_series_row',
-        'chart_slice_row',
         'conditional_dialog',
         'confirm_unprotect_dialog',
         'crop_dialog',

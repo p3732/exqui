@@ -2,24 +2,44 @@
 // SPDX-FileCopyrightText: 2026 The Exqui Contributors
 using Gtk 4.0;
 using Adw 1;
-// insert/edit chart: type, data, titles, legend; live preview
-template $ExquiChartDialog: Adw.Dialog {
-  title: _("Chart");
-  content-width: 460;
-  content-height: 640;
-  // fits inside the smallest window (360x294)
-  width-request: 320;
-  height-request: 260;
-  default-widget: apply_button;
-
+// pane beside the sheet: settings of the selected chart or shown chart sheet, applied at once
+template $ExquiChartSidebar: Adw.Bin {
   child: Adw.ToolbarView {
     [top]
-    Adw.HeaderBar {}
+    CenterBox {
+      margin-top: 6;
+      margin-bottom: 6;
+      margin-start: 12;
+      margin-end: 6;
 
-    content: Adw.PreferencesPage {
+      [start]
+      Label {
+        label: _("Chart");
+
+        styles [
+          "heading",
+        ]
+      }
+
+      [end]
+      Button {
+        focus-on-click: false;
+        icon-name: "window-close-symbolic";
+        tooltip-text: _("Close");
+        clicked => $on_close();
+
+        styles [
+          "flat",
+        ]
+      }
+    }
+
+    content: Adw.PreferencesPage page {
       Adw.PreferencesGroup {
+        visible: bind template.covers-sheet;
+
         DrawingArea preview {
-          height-request: 200;
+          height-request: 160;
 
           styles [
             "card",
@@ -78,7 +98,6 @@ template $ExquiChartDialog: Adw.Dialog {
           title: _("Data _Range");
           use-underline: true;
           changed => $on_range_changed();
-          entry-activated => $on_apply();
         }
 
         Adw.SwitchRow transpose_row {
@@ -89,7 +108,7 @@ template $ExquiChartDialog: Adw.Dialog {
         }
       }
 
-      // a ChartSeriesRow per series
+      // an $ExquiChartSeriesRow per series
       Adw.PreferencesGroup series_group {
         title: _("Series");
 
@@ -173,23 +192,5 @@ template $ExquiChartDialog: Adw.Dialog {
         }
       }
     };
-
-    [bottom]
-    Box {
-      margin-top: 12;
-      margin-bottom: 18;
-      halign: center;
-
-      Button apply_button {
-        label: _("_Insert");
-        use-underline: true;
-        clicked => $on_apply();
-
-        styles [
-          "pill",
-          "suggested-action",
-        ]
-      }
-    }
   };
 }

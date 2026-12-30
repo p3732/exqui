@@ -198,6 +198,7 @@ class GridView(
         self.selection = Selection()
         self._updating_adj = False
         self._scroll_target = None
+        self._last_width = 0
         self._rhw = MIN_ROW_HEADER
         self._drag = None  # active drag operation (dict)
         self._show_size = False  # name box: selection's size instead of the active cell
@@ -276,6 +277,9 @@ class GridView(
         target, self._scroll_target = self._scroll_target, None
         if target is not None:
             self.scroll_to(*target, _relayout=True)
+        if width < self._last_width and self._hadj is not None and self.selected_drawing():
+            self.scroll_to_drawing()  # the sidebar with its settings opens
+        self._last_width = width
         if not self._detached and self.editor.get_visible():
             r, c = self._edit_pos
             x, y, w, h = self.merged_rect(r, c)

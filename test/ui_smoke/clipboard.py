@@ -26,7 +26,6 @@ def paste_extras(ctx):
     from exqui.core.editing.commands import SetNotes, SetValidation
     from exqui.core.model.notes import Note
     from exqui.core.model.validation_rule import ValidationRule
-    from exqui.ui.dialog.chart_dialog import ChartDialog
 
     history_mark = undo_mark(win)
     messages = []
@@ -77,10 +76,6 @@ def paste_extras(ctx):
     check(sheet.cell(0, 30) is None and (0, 30) not in sheet.notes, "paste checks undone")
     grid.select_range(Range.parse("B1:C4"))
     win.activate_action("win.insert-chart", None)
-    yield
-    dialog = win.get_visible_dialog()
-    if isinstance(dialog, ChartDialog):
-        dialog.on_apply()
     yield
     win.activate_action("win.copy", None)
     formats = grid.get_clipboard().get_formats()
