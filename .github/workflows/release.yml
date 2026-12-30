@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 The Exqui Contributors
+
+# Pushing a version tag creates a draft release with the built files.
+# Started by hand on a branch: all but the draft, to test this workflow.
+
+name: Release
+
+on:
+  push:
+    tags: ['[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: Tag matches the version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - if: github.ref_type == 'tag'
+        run: |
+          grep -F "    version: '$GITHUB_REF_NAME'," meson.build \
+            || { echo "::error::meson.build has another version than $GITHUB_REF_NAME"; exit 1; }
+
+  flatpak:
+    needs: version
+    uses: ./.github/workflows/flatpak.yml
+
+  windows:
+    needs: version
+    uses: ./.github/workflows/windows.yml
+
+  draft:
+    name: Draft release
+    needs: [flatpak, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # zipped by the Flatpak action, which also adds the architecture to the name
+      - uses: actions/download-artifact@v8
+        with:
+          name: exqui-x86_64.flatpak
+          path: files
+      # skip-decompress: else the portable zip gets unpacked
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: exqui-*-{setup.exe,portable.zip}
+          path: files
+          merge-multiple: true
+          skip-decompress: true
+      - name: Check files
+        run: ls -l files/exqui.flatpak files/exqui-*-setup.exe files/exqui-*-portable.zip
+      - name: Create draft
+        if: github.ref_type == 'tag'
+        working-directory: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          name="exqui-$GITHUB_REF_NAME"
+          mv exqui.flatpak "$name.flatpak"
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
+            --title "Exqui $GITHUB_REF_NAME" --notes "" \
+            "$name.flatpak" "$name-setup.exe" "$name-portable.zip"
