@@ -6,7 +6,8 @@
 import os
 
 import pytest
-from exqui.core.fileio import host
+from exqui.core.fileio import gfile, host
+from gi.repository import Gio
 
 PORTAL = "/run/user/1000/doc/abc123/book.xlsx"
 
@@ -86,3 +87,15 @@ def test_host_dir_without_path(monkeypatch, path):
     calls = fake_xattr(monkeypatch, b"/unused")
     assert host.host_dir(path) is None
     assert calls == []
+
+
+def test_folder_for_display_is_the_host_folder(monkeypatch):
+    fake_xattr(monkeypatch, b"/home/user/Documents/book.xlsx")
+    assert gfile.folder(PORTAL) == "/home/user/Documents"
+    assert gfile.folder(Gio.File.new_for_path(PORTAL)) == "/home/user/Documents"
+
+
+def test_folder_of_a_remote_file_reads_no_xattr(monkeypatch):
+    calls = fake_xattr(monkeypatch, b"/home/user/book.xlsx")
+    assert gfile.folder(Gio.File.new_for_uri("resource:///a/b.csv")) == "resource:///a"
+    assert not calls

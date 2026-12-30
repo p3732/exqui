@@ -261,6 +261,7 @@ class ExquiWindow(
 
     toast_overlay = Gtk.Template.Child()
     save_button = Gtk.Template.Child()
+    window_title = Gtk.Template.Child()
     save_content = Gtk.Template.Child()
     print_button = Gtk.Template.Child()
     toolbar: Toolbar = Gtk.Template.Child()
@@ -1178,7 +1179,7 @@ class ExquiWindow(
         return self.file.get_path() if self.file is not None else None
 
     def _update_title(self):
-        """Window title and Save tooltip: file name, folder, modified mark."""
+        """Window title, subtitle and Save tooltip: file name, folder, modified mark."""
         hist = self.document.history
         if self.file is not None:
             title = gfile.basename(self.file)
@@ -1192,6 +1193,7 @@ class ExquiWindow(
         if hist.modified:
             title = "• " + title
         self.set_title(title)
+        self.window_title.set_subtitle(subtitle)
         where = f" ({subtitle})" if subtitle else ""
         self.save_button.set_tooltip_text(
             _("Save {title}{where} (Ctrl+S)").format(title=title, where=where)
