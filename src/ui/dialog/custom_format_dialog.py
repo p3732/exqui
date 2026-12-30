@@ -9,6 +9,7 @@ from ...core.text.formatting import (
     CELL_TYPE_SAMPLES,
     cell_type,
     currency_code,
+    currency_symbol,
     format_value,
 )
 from ..util.feedback import mark_error
@@ -49,7 +50,8 @@ class CustomFormatDialog(Adw.Dialog):
         plain = current and current != "General"
         self.number_row.set_text(current if plain and kind not in _DATE_TYPES else "#,##0.00")
         self.datetime_row.set_text(current if kind in _DATE_TYPES else loc.date_format + " hh:mm")
-        self.symbol_row.set_text(loc.currency_symbol)
+        symbol = currency_symbol(current, loc) if kind in _CURRENCY_TYPES else None
+        self.symbol_row.set_text(symbol or loc.currency_symbol)
         self.position_row.set_selected(0 if loc.currency_before else 1)
         if page is None:
             dated, money = kind in _DATE_TYPES, kind in _CURRENCY_TYPES
