@@ -300,13 +300,10 @@ class ChartSeriesRow(Adw.ExpanderRow):
 
 @Gtk.Template(resource_path="/io/github/p3732/exqui/ui/chart_sidebar.ui")
 class ChartSidebar(Adw.Bin):
-    """Emits "changed" with the edited chart while all inputs are valid, and "close"."""
+    """Emits "changed" with the edited chart while all inputs are valid."""
 
     __gtype_name__ = "ExquiChartSidebar"
-    __gsignals__ = {
-        "changed": (GObject.SignalFlags.RUN_FIRST, None, (object,)),
-        "close": (GObject.SignalFlags.RUN_FIRST, None, ()),
-    }
+    __gsignals__ = {"changed": (GObject.SignalFlags.RUN_FIRST, None, (object,))}
 
     covers_sheet = GObject.Property(type=bool, default=False)  # shows a preview of the chart
 
@@ -575,7 +572,3 @@ class ChartSidebar(Adw.Bin):
             chart_drawing.draw_for_widget(
                 cr, area, self.workbook, self.sheet, self.chart, width, height, self.locale
             )
-
-    @Gtk.Template.Callback()
-    def on_close(self, *_args):
-        self.emit("close")

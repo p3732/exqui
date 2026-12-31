@@ -289,7 +289,6 @@ template $ExquiWindow: Adw.ApplicationWindow {
             $ExquiChartSidebar chart_sidebar {
               covers-sheet: bind sidebar_split.collapsed;
               changed => $on_chart_changed();
-              close => $on_chart_close();
             }
           };
 

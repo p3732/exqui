@@ -155,7 +155,3 @@ class SidebarMixin:
             return SetSheetAttr(sheet, "chart", chart, _("Edit Chart"))
 
         self.document.preview.show(build, (sheet, "chart", None), PREVIEW_TIMEOUT)
-
-    def _on_chart_close(self) -> None:
-        self._chart_open = False
-        self._update_sidebar()
