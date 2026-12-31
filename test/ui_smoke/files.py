@@ -3,15 +3,18 @@
 
 """Smoke steps: save & reload, PDF, Excel, OpenDocument and CSV import/export."""
 
+import contextlib
 import os
+import threading
 
 from exqui.core.base.address import Range
-from gi.repository import Adw, Gio, GObject
+from gi.repository import Adw, Gio, GObject, Gtk
 
 from .util import (
     check,
     check_eq,
     frames,
+    iter_children,
     put,
     shot,
     type_text,
@@ -303,6 +306,66 @@ def remote(ctx):
     for w in (cwin, nwin, xlwin, xwin):
         w.document.history.mark_saved()
         w.destroy()
+    yield
+
+
+@contextlib.contextmanager
+def _held_calculation():
+    """(calculated formulas, event they wait for)."""
+    from exqui.core.evaluation import engine
+
+    evaluate, started, go_on = engine.evaluate_cell, [], threading.Event()
+
+    def held(tree, context):
+        started.append(tree)
+        go_on.wait(20)
+        return evaluate(tree, context)
+
+    engine.evaluate_cell = held
+    try:
+        yield started, go_on
+    finally:
+        go_on.set()
+        engine.evaluate_cell = evaluate
+
+
+def _workbook_with_formulas(path: str, count: int = 3) -> None:
+    import openpyxl
+
+    book = openpyxl.Workbook()
+    for row, text in enumerate(("=1+1", "=A1*2", "=A2*2")[:count], 1):
+        book.active[f"A{row}"] = text
+    book.save(path)
+
+
+def _toast_labels(win) -> list[str]:
+    labels = (w for w in iter_children(win.toast_overlay) if isinstance(w, Gtk.Label))
+    return [w.get_label() for w in labels]
+
+
+def calculating(ctx):
+    """After reading, the message of a loading workbook changes from the progress."""
+    path = os.path.join(ctx.outdir, "calculating.xlsx")
+    _workbook_with_formulas(path)
+    win = ctx.app.new_window()
+    win.present()
+    yield
+    message = _("Calculating “{name}”…").format(name="calculating.xlsx")
+    with _held_calculation() as (started, go_on):
+        win.load_file_async(path)
+        yield from until(lambda: message in _toast_labels(win), 300)
+        check(started and message in _toast_labels(win), "message while calculating")
+        yield from shot(win, "37-calculating")
+        go_on.set()
+        yield from until(lambda: not win.is_loading(), 300)
+    yield from frames(20)
+    check(
+        win.local_path == path
+        and win.current_sheet().value(2, 0) == 8
+        and message not in _toast_labels(win),
+        "opened afterwards, without the message",
+    )
+    win.destroy()
     yield
 
 
