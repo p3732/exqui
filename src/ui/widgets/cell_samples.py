@@ -27,6 +27,7 @@ class CellSamples(Gtk.Widget):
 
     __gtype_name__ = "ExquiCellSamples"
 
+    WIDTH = 2 * DEFAULT_COL_WIDTH  # room for a long date
     GRID_ALPHA = 0.12  # as in the grid
 
     def __init__(self, **kwargs):
@@ -65,7 +66,7 @@ class CellSamples(Gtk.Widget):
 
     def do_measure(self, orientation, _for_size):
         if orientation == Gtk.Orientation.HORIZONTAL:
-            size = DEFAULT_COL_WIDTH
+            size = self.WIDTH
         else:
             size = len(self._cells) * DEFAULT_ROW_HEIGHT
         return size, size, -1, -1

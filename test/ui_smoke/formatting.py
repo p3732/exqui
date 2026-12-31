@@ -208,13 +208,21 @@ def number_formats(ctx):
             "custom format: a message instead of the cells without a code",
         )
         dialog.stack.set_visible_child_name("datetime")
-        dialog.datetime_row.set_text('dddd, d. mmmm yyyy hh:mm:ss "and more text"')
-        cells = previewed()
+        dialog.datetime_row.set_text("dddd, d. mmmm yyyy")
+        yield
+        cells, width = previewed(), preview.get_width()
         check(
             len(cells) == 3 and not any("#" in text for text, _left, _right in cells),
-            f"custom format: room for long values ({cells})",
+            f"custom format: room for long dates ({cells})",
         )
         yield from shot(dialog, "03h-custom-long-date")
+        dialog.datetime_row.set_text('dddd, d. mmmm yyyy hh:mm:ss "and more text"')
+        yield
+        check(
+            preview.get_width() == width == preview.WIDTH
+            and all(set(text) == {"#"} for text, _left, _right in previewed()),
+            f"custom format: fixed width, longer values as in the sheet ({width})",
+        )
         dialog.stack.set_visible_child_name("currency")
         dialog.accounting_row.set_active(True)
         cells = previewed()
@@ -234,6 +242,7 @@ def number_formats(ctx):
             entry_end <= bar_start and preview.get_mapped() and dialog.apply_button.get_mapped(),
             f"custom format: input, cells and button in the smallest window ({entry_end}, {bar_start})",
         )
+        check_eq(preview.get_width(), width, "custom format: cells as wide in the smallest window")
         yield from shot(win, "03i-custom-format-narrow")
         win.set_default_size(800, 294)
         yield from frames(20)
