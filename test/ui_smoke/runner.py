@@ -109,6 +109,7 @@ STEPS = [
     protection.cells_sheet_workbook,
     files.xlsx,
     files.calculating,
+    files.cancel_calculation,
     files.ods,
     files.csv_save,
     files.csv_import,

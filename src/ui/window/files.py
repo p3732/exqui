@@ -3,6 +3,7 @@
 
 """Window mixin: open, save, export (CSV, Excel, PDF), print, unsaved-changes check on close."""
 
+import functools
 import os
 import tempfile
 import threading
@@ -306,6 +307,8 @@ class FilesMixin:
             return GLib.SOURCE_REMOVE
 
         def converted(result):
+            if cancellable.is_cancelled():  # after the last check
+                result = gfile.Canceled()
             if isinstance(result, Exception):
                 failed(result)
                 return GLib.SOURCE_REMOVE
@@ -324,7 +327,8 @@ class FilesMixin:
                     wb, report = load_data(contents, show_progress, cancellable)
                     GLib.idle_add(show_calculating)
                     # calculated here, not in the UI thread
-                    result = Document(wb), report, tag
+                    check = functools.partial(gfile.raise_if_canceled, cancellable)
+                    result = Document(wb, check), report, tag
                 except (OSError, error, gfile.Canceled) as e:
                     result = e
                 except Exception as e:  # unexpected: still report instead of hanging

@@ -7,6 +7,7 @@ The model only notes what its mutators changed; the document registers changed
 formulas with the engine, recalculates and emits "changed".
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from gi.repository import GObject
@@ -37,8 +38,9 @@ class Document(GObject.Object):
         "preview-dropped": (GObject.SignalFlags.RUN_FIRST, None, ()),
     }
 
-    def __init__(self, workbook: Workbook | None = None):
-        """Calculates `workbook` (new one if None); undo history starts empty."""
+    def __init__(self, workbook: Workbook | None = None, check: Callable[[], None] | None = None):
+        """Calculates `workbook` (new one if None); undo history starts empty. `check` is called
+        before each formula and can raise to give up."""
         super().__init__()
         self.workbook = Workbook.new() if workbook is None else workbook
         self.workbook.bindings = BINDINGS
@@ -46,7 +48,9 @@ class Document(GObject.Object):
         self.calc = CalcEngine(self.workbook)
         self.history = UndoStack()
         self.preview = Preview(self)
+        self.calc.check = check
         self.flush()
+        self.calc.check = None
 
     # ---------------------------------------------------- commands
 
