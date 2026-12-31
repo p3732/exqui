@@ -159,8 +159,7 @@ class TableOptionsDialog(Adw.Dialog):
     def on_convert(self, *_args):
         self.document.execute(table_ops.convert_to_range(self.workbook, self.sheet, self.table))
         self.window.toast(
-            _("Converted “{name}” to a normal range (Ctrl+Z to undo)").format(name=self.table.name),
-            undo=True,
+            _("Converted “{name}” to a normal range").format(name=self.table.name), undo=True
         )
         self.close()
 

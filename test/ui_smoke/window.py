@@ -570,6 +570,54 @@ def toasts_replace(ctx):
     check(win._last_toast is None, "dismissed toast is forgotten")
 
 
+def toast_undo(ctx):
+    """Undo button of toasts."""
+    from exqui.core.editing.commands import SetScenarios
+    from exqui.core.model.scenario import Scenario
+
+    win, wb, sheet = ctx.win, ctx.wb, ctx.sheet
+
+    def toast_button():
+        buttons = find_buttons_in(win.toast_overlay)
+        return next((b for b in buttons if b.get_label() == _("Undo")), None)
+
+    win.toast("no button")
+    yield from frames(2)
+    check(toast_button() is None, "a plain toast has no undo button")
+    win.activate_action("win.add-sheet", None)
+    added = win.current_sheet()
+    win._delete_sheet(added)
+    yield from frames(3)
+    button = toast_button()
+    check(added not in wb.sheets and button is not None, "deleted sheet: toast with undo button")
+    yield from shot(win, "36-toast-undo")
+    button.grab_focus()
+    button.emit("clicked")
+    yield from frames(3)
+    check(
+        added in wb.sheets and win._last_toast is None and win.get_focus() is win.grid(),
+        "its button brings the sheet back and leaves the focus to the grid",
+    )
+    win.select_sheet(sheet)
+    yield
+    win.document.execute(SetScenarios(sheet, [Scenario("Best", (((1, 1), "5"),))]))
+    win.activate_action("win.scenarios", None)
+    yield from frames(3)
+    win.scenario_sidebar.scenario_list.get_row_at_index(0).emit("delete")
+    yield from frames(3)
+    button = toast_button()
+    check(not sheet.scenarios and button is not None, "deleted scenario: toast with undo button")
+    yield from shot(win, "36b-toast-undo-sidebar")
+    button.emit("clicked")
+    yield from frames(3)
+    check(
+        len(sheet.scenarios) == 1
+        and win.sidebar_split.get_show_sidebar()
+        and win.scenario_sidebar.list_group.get_visible(),
+        "its button brings the scenario back, also in the sidebar",
+    )
+
+
 def outdated_toasts(ctx):
     """Toasts about undoing go away as soon as that would undo another change."""
     from exqui.core.editing.document import Document

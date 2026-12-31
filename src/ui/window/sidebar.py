@@ -162,7 +162,7 @@ class SidebarMixin:
             return
         scope, defined = item.value
         self.document.execute(SetName(defined.name, None, "Delete Name", scope))
-        self.toast(_("Deleted name “{name}” (Ctrl+Z to undo)").format(name=defined.name), undo=True)
+        self.toast(_("Deleted name “{name}”").format(name=defined.name), undo=True)
 
     # ------------------------------------------------- conditional formatting
 
@@ -254,9 +254,7 @@ class SidebarMixin:
         sheet = self.current_sheet()
         remaining = [s for s in sheet.scenarios if s is not scenario]
         self.document.execute(SetScenarios(sheet, remaining, "Delete Scenario"))
-        self.toast(
-            _("Deleted scenario “{name}” (Ctrl+Z to undo)").format(name=scenario.name), undo=True
-        )
+        self.toast(_("Deleted scenario “{name}”").format(name=scenario.name), undo=True)
 
     def _on_scenario_summary(self, shown: list, positions: list) -> None:
         if not self._finish_edit():

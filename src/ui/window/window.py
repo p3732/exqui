@@ -1063,7 +1063,7 @@ class ExquiWindow(
             self.toast(_("Select several cells to merge them"))
             return
         if grid.toggle_merge():
-            self.toast(_("Merged cells keep only the top-left value (Ctrl+Z to undo)"), undo=True)
+            self.toast(_("Merged cells keep only the top-left value"), undo=True)
 
     def _insert_or_delete_lines(self, insert: bool):
         grid = self.grid()
@@ -1462,7 +1462,7 @@ class ExquiWindow(
             return
         if not self._run(lambda: book_ops.delete_sheet(self.workbook, sheet)):
             return
-        self.toast(_("Deleted sheet “{name}” (Ctrl+Z to undo)").format(name=sheet.name), undo=True)
+        self.toast(_("Deleted sheet “{name}”").format(name=sheet.name), undo=True)
 
     def _hide_sheet(self):
         sheet = self._menu_sheet()
@@ -1923,8 +1923,14 @@ class ExquiWindow(
         self._update_cell_ui()
 
     def toast(self, message: str, undo: bool = False):
-        """undo: about undoing the last change, the next one dismisses the toast."""
-        self.show_toast(Adw.Toast(title=GLib.markup_escape_text(message), timeout=4))
+        """undo: add a button to undo the last change, the next one dismisses the toast."""
+        toast = Adw.Toast(title=GLib.markup_escape_text(message), timeout=4)
+        if undo:
+            toast.set_timeout(5)
+            toast.set_button_label(_("Undo"))
+            toast.set_action_name("win.undo")
+            toast.connect("button-clicked", self._on_toast_button)
+        self.show_toast(toast)
         if undo:
             self._undo_toast_state = self._toast_change = self.document.history.state
 
@@ -1936,6 +1942,9 @@ class ExquiWindow(
         self._toast_change = self._new_change
         toast.connect("dismissed", self._on_toast_dismissed)
         self.toast_overlay.add_toast(toast)
+
+    def _on_toast_button(self, _toast: Adw.Toast):
+        self._focus_grid()  # else the button takes the focus with it
 
     def _on_toast_dismissed(self, toast: Adw.Toast):
         if self._last_toast is toast:
