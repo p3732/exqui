@@ -6,7 +6,7 @@
 from collections.abc import Callable
 from typing import Protocol
 
-from gi.repository import Adw, GLib, Gtk
+from gi.repository import Adw, GLib
 
 from ...core.editing import navigation
 from ...core.editing.commands import SetName, SetSheetAttr
@@ -16,6 +16,7 @@ from ...core.features import chart_series
 from ...core.model.workbook import Workbook
 from ..controls.chart_sidebar import ChartSidebar
 from ..controls.names_sidebar import NamesSidebar
+from ..controls.sidebar import Sidebar, SidebarContent
 from ..dialog.name_dialog import NameDialog
 from ..grid.view import GridView
 
@@ -24,7 +25,7 @@ class SidebarHost(Protocol):
     """Host attributes SidebarMixin uses beyond Adw.ApplicationWindow."""
 
     sidebar_split: Adw.OverlaySplitView
-    sidebar_stack: Gtk.Stack
+    sidebar: Sidebar
     names_sidebar: NamesSidebar
     chart_sidebar: ChartSidebar
     document: Document
@@ -38,6 +39,7 @@ class SidebarHost(Protocol):
     goto_name: Callable
     toast: Callable[[str], None]
     _finish_edit: Callable[[], bool]  # FilesMixin
+    _focus_grid: Callable[[], None]
     _blocked_reason: Callable[[str], str | None]
 
 
@@ -50,23 +52,30 @@ class SidebarMixin:
             self._last_chart = key
             if self._names_open and not self._chart_open and chart is not None:
                 self._chart_open = True  # not again if the user goes back to the names
-                self.chart_sidebar.page.scroll_to_top()
         if self._chart_open and (chart is None or self._blocked_reason("edit-chart")):
             self._chart_open = False
         if self._chart_open:
             self.chart_sidebar.show_chart(self.workbook, *chart, self.locale)
-            self.sidebar_stack.set_visible_child(self.chart_sidebar)
+            self._show_in_sidebar(self.chart_sidebar)
         elif self._names_open:
             grid = self.grid()
             # relative names and their values depend on the active cell
             cell = grid.selection.active if grid is not None else (0, 0)
             self.names_sidebar.show_names(self.workbook, self.current_sheet(), *cell, self.locale)
-            self.sidebar_stack.set_visible_child(self.names_sidebar)
+            self._show_in_sidebar(self.names_sidebar)
         names_shown = self._names_open and not self._chart_open
         self.lookup_action("names").set_state(GLib.Variant.new_boolean(names_shown))
         shown = self._chart_open or self._names_open
         self.lookup_action("sidebar").set_state(GLib.Variant.new_boolean(shown))
         self.sidebar_split.set_show_sidebar(shown)
+
+    def _show_in_sidebar(self, content: SidebarContent) -> None:
+        if self.sidebar.props.content is content:
+            return
+        focus = self.get_focus()
+        if focus is not None and focus.is_ancestor(self.sidebar):
+            self._focus_grid()  # else no widget has it once the old content is gone
+        self.sidebar.props.content = content
 
     def _on_sidebar_shown(self) -> None:
         if not self.sidebar_split.get_show_sidebar():  # maybe closed by a click beside it
@@ -141,7 +150,7 @@ class SidebarMixin:
         if self.sidebar_split.get_collapsed():
             self._names_open = False  # else closing the chart covers the sheet with them
         self._update_sidebar()
-        self.chart_sidebar.page.scroll_to_top()
+        self.sidebar.scroll_to_top()
 
     def _on_chart_changed(self, chart) -> None:
         sheet, index, _old = self._current_chart()

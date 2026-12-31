@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 The Exqui Contributors
 
-"""Pane beside the sheet listing the defined names."""
+"""Sidebar listing the defined names."""
 
 from gi.repository import Adw, Gio, GObject, Gtk
 
@@ -11,6 +11,7 @@ from ...core.model import names
 from ...core.text.formatting import format_value
 from ..util.lifetime import connect_weak, weak_callback
 from ..util.list_entry import ListEntry
+from .sidebar import SidebarContent
 
 
 @Gtk.Template(resource_path="/io/github/p3732/exqui/ui/defined_name_row.ui")
@@ -36,7 +37,7 @@ class DefinedNameRow(Adw.ActionRow):
 
 
 @Gtk.Template(resource_path="/io/github/p3732/exqui/ui/names_sidebar.ui")
-class NamesSidebar(Adw.Bin):
+class NamesSidebar(SidebarContent):
     """Emits "go-to", "edit" and "delete" with the name's ListEntry."""
 
     __gtype_name__ = "ExquiNamesSidebar"
@@ -56,6 +57,10 @@ class NamesSidebar(Adw.Bin):
     @Gtk.Template.Callback()
     def page(self, _stack, count: int) -> str:
         return "names" if count else "empty"
+
+    @Gtk.Template.Callback()
+    def heading(self, _sidebar, count: int) -> str:
+        return _("Names") if count else ""
 
     def _create_row(self, item: ListEntry) -> DefinedNameRow:
         row = DefinedNameRow(item=item)

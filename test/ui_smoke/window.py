@@ -444,7 +444,7 @@ def pane_focus(ctx):
 
     def pane():
         focus = win.get_focus()
-        for name in ("tab_view", "sidebar_stack", "sheet_switcher", "toolbar", "formula_bar"):
+        for name in ("tab_view", "sidebar", "sheet_switcher", "toolbar", "formula_bar"):
             if focus is not None and focus.is_ancestor(getattr(win, name)):
                 return name
         return None
@@ -466,7 +466,7 @@ def pane_focus(ctx):
     yield from frames(2)
     win.activate_action("win.next-pane", None)
     yield
-    check_eq(pane(), "sidebar_stack", "F6 includes the sidebar while it is shown")
+    check_eq(pane(), "sidebar", "F6 includes the sidebar while it is shown")
     win.activate_action("win.names", None)
     grid.grab_focus()
     win.activate_action("win.previous-pane", None)

@@ -43,6 +43,7 @@ from ..controls.formula_bar import FormulaBar  # noqa: F401  (used in window.blp
 from ..controls.names_sidebar import NamesSidebar
 from ..controls.selection_indicator import SelectionIndicator  # noqa: F401  (used in window.blp)
 from ..controls.sheet_switcher import SheetSwitcher  # noqa: F401  (used in window.blp)
+from ..controls.sidebar import Sidebar
 from ..dialog.alt_text_dialog import AltTextDialog
 from ..dialog.conditional_dialog import ConditionalDialog
 from ..dialog.crop_dialog import CropDialog
@@ -272,7 +273,7 @@ class ExquiWindow(
     ods_dialog = Gtk.Template.Child()
     toolbar_view: Adw.ToolbarView = Gtk.Template.Child()
     sidebar_split: Adw.OverlaySplitView = Gtk.Template.Child()
-    sidebar_stack: Gtk.Stack = Gtk.Template.Child()
+    sidebar: Sidebar = Gtk.Template.Child()
     names_sidebar: NamesSidebar = Gtk.Template.Child()
     chart_sidebar: ChartSidebar = Gtk.Template.Child()
     tab_view = Gtk.Template.Child()
@@ -971,7 +972,7 @@ class ExquiWindow(
         bar, ribbon)."""
         return [
             self.tab_view,
-            self.sidebar_stack,
+            self.sidebar,
             self.sheet_switcher,
             self.toolbar,
             self.formula_bar,
