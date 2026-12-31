@@ -58,6 +58,7 @@ STEPS = [
     drawings.pictures,
     drawings.charts,
     drawings.chart_sheets,
+    drawings.chart_settings_stay,
     clipboard.paste_extras,
     formatting.table_styles_and_notes,
     editing.formula_bar_locale,
