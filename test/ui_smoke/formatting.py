@@ -745,122 +745,128 @@ def borders(ctx):
 
 
 def conditional_formatting(ctx):
-    """Dialog, rule order, editing, color scales, drawing, print."""
+    """Sidebar, rule order, editing, color scales, drawing, print."""
     win, outdir = ctx.win, ctx.outdir
     grid, sheet = ctx.current()
-    from exqui.ui.dialog.conditional_dialog import ConditionalDialog
+    from exqui.ui.controls import conditional_sidebar as cfs
 
+    grid.grab_focus()
     grid.select_range(Range.parse("C2:C4"))
-    dialog = ConditionalDialog(win)
+    win.activate_action("win.conditional", None)
+    yield from frames(2)
+    sidebar = win.conditional_sidebar
     check(
-        dialog.empty_group.get_visible() and not dialog.list_group.get_visible(),
-        "conditional dialog shows a status page without rules",
+        win.sidebar.props.content is sidebar
+        and win.sidebar_split.get_show_sidebar()
+        and win.lookup_action("conditional").get_state().get_boolean()
+        and win.get_focus() is grid
+        and sidebar.new_group.get_description() == "C2:C4"
+        and not sidebar.list_group.get_visible(),
+        "conditional formatting: a sidebar for the selected cells, no list without rules",
     )
-    dialog.type_row.set_selected(0)  # greater than
-    dialog.value_row.set_text("5")
-    check(dialog.add_button.get_sensitive(), "rule can be added")
-    dialog.on_add()
+    sidebar.type_row.set_selected(0)  # greater than
+    sidebar.value_row.set_text("5")
+    check(sidebar.add_button.get_sensitive(), "rule can be added")
+    sidebar.on_add()
     check(len(sheet.conditional) == 1 and sheet.conditional[0].values == ("5",), "rule added")
-    dialog.type_row.set_selected(6)  # between
-    dialog.value_row.set_text("1")
+    sidebar.type_row.set_selected(6)  # between
+    sidebar.value_row.set_text("1")
     check(
-        not dialog.add_button.get_sensitive() and dialog.value2_row.get_visible(),
+        not sidebar.add_button.get_sensitive() and sidebar.value2_row.get_visible(),
         "between needs a second value",
     )
-    dialog.value2_row.set_text("=B2")
-    dialog.on_add()
+    sidebar.value2_row.set_text("=B2")
+    sidebar.on_add()
     check(
         sheet.conditional[0].operator == "between" and sheet.conditional[0].values == ("1", "B2"),
         f"between rule with a formula value ({sheet.conditional[0].values})",
     )
-    dialog.type_row.set_selected(12)  # formula
-    dialog.value_row.set_text("=SUM(")
+    sidebar.type_row.set_selected(12)  # formula
+    sidebar.value_row.set_text("=SUM(")
     check(
-        not dialog.add_button.get_sensitive() and dialog.value_row.has_css_class("error"),
+        not sidebar.add_button.get_sensitive() and sidebar.value_row.has_css_class("error"),
         "invalid formula is marked",
     )
-    dialog.present(win)
     yield from frames(2)
-    check(dialog.rules_list.get_row_at_index(1) is not None, "rules are listed")
+    check(sidebar.rules_list.get_row_at_index(1) is not None, "rules are listed")
     first, second = sheet.conditional
-    dialog.activate_action("rules.move", GLib.Variant("(ii)", (0, 1)))
+    sidebar.activate_action("rules.move", GLib.Variant("(ii)", (0, 1)))
     check_eq(sheet.conditional, [second, first], "move a rule down via its menu")
-    dialog._move(1, 0)  # as a drop does
+    sidebar._move(1, 0)  # as a drop does
     check_eq(sheet.conditional, [first, second], "move a rule by drag and drop")
-    menu = dialog._move_menu(0, 2)
+    menu = sidebar._move_menu(0, 2)
     labels = [
         menu.get_item_attribute_value(i, "label", None).get_string()
         for i in range(menu.get_n_items())
     ]
     check_eq(labels, [_("Move _Down"), _("Move to _Bottom")], "first rule cannot move up")
     yield
-    yield from shot(dialog, "17-conditional-dialog")
-    yield from shot(dialog.rules_list, "17c-conditional-rules")
+    yield from shot(win, "17-conditional-sidebar")
+    yield from shot(sidebar.rules_list, "17c-conditional-rules")
     # edited rule loads into the fields, saves in its place
-    from exqui.ui.dialog import conditional_dialog as cfd
-
     gt_index = next(i for i, r in enumerate(sheet.conditional) if r.operator == ">")
-    dialog.load_rule(gt_index)
+    sidebar.load_rule(gt_index)
     check(
-        dialog.value_row.get_text() == "5"
-        and dialog.add_button.get_label() == _("_Save Rule")
-        and dialog.cancel_button.get_visible(),
+        sidebar.value_row.get_text() == "5"
+        and sidebar.add_button.get_label() == _("_Save Rule")
+        and sidebar.cancel_button.get_visible(),
         "a rule is loaded for editing",
     )
-    dialog.value_row.set_text("7")
-    dialog.format_row.set_selected(cfd.CUSTOM_FORMAT)  # bold on light blue
+    sidebar.value_row.set_text("7")
+    sidebar.format_row.set_selected(cfs.CUSTOM_FORMAT)  # bold on light blue
     check(
-        dialog.style_row.get_visible() and dialog.colors_row.get_visible(),
+        sidebar.style_row.get_visible() and sidebar.colors_row.get_visible(),
         "custom format rows shown",
     )
-    dialog.bold_toggle.set_active(True)
+    sidebar.bold_toggle.set_active(True)
     blue = Gdk.RGBA()
     blue.parse("#99c1f1")
-    dialog.fill_color.set_rgba(blue)
-    dialog.on_add()
+    sidebar.fill_color.set_rgba(blue)
+    sidebar.on_add()
     edited = sheet.conditional[gt_index]
     check(
         len(sheet.conditional) == 2
         and edited.values == ("7",)
         and edited.changes() == {"bold": True, "bg": "#99c1f1"}
         and edited.ranges == (Range.parse("C2:C4"),)
-        and not dialog.cancel_button.get_visible(),
+        and not sidebar.cancel_button.get_visible(),
         f"edited rule saved in its place ({edited})",
     )
-    dialog.load_rule(gt_index)
+    sidebar.load_rule(gt_index)
     check(
-        dialog.format_row.get_selected() == cfd.CUSTOM_FORMAT
-        and dialog.bold_toggle.get_active()
-        and dialog.fill_color.get_rgba().equal(blue),
+        sidebar.format_row.get_selected() == cfs.CUSTOM_FORMAT
+        and sidebar.bold_toggle.get_active()
+        and sidebar.fill_color.get_rgba().equal(blue),
         "a custom format is loaded for editing",
     )
-    dialog.on_cancel_edit()
+    sidebar.on_cancel_edit()
     # color scale with thresholds
-    dialog.type_row.set_selected(len(cfd.RULE_TYPES) - 1)
-    dialog.scale_row.set_selected(2)  # white – green
+    sidebar.type_row.set_selected(len(cfs.RULE_TYPES) - 1)
+    sidebar.scale_row.set_selected(2)  # white – green
     check(
-        dialog.min_type_row.get_visible()
-        and not dialog.mid_type_row.get_visible()
-        and not dialog.min_value_row.get_visible(),
+        sidebar.min_type_row.get_visible()
+        and not sidebar.mid_type_row.get_visible()
+        and not sidebar.min_value_row.get_visible(),
         "threshold rows of a two-color scale",
     )
-    dialog.min_type_row.set_selected(cfd.MIN_KINDS.index("num"))
-    dialog.min_value_row.set_text("3")
-    dialog.on_add()
+    sidebar.min_type_row.set_selected(cfs.MIN_KINDS.index("num"))
+    sidebar.min_value_row.set_text("3")
+    sidebar.on_add()
     scale = sheet.conditional[0]
     check(
         scale.kind == "scale" and scale.thresholds == (("num", "3"), ("max", "")),
         f"color scale with a threshold ({scale.thresholds})",
     )
-    dialog.load_rule(0)
+    sidebar.load_rule(0)
     check(
-        dialog.min_type_row.get_selected() == cfd.MIN_KINDS.index("num")
-        and dialog.min_value_row.get_text() == "3",
+        sidebar.min_type_row.get_selected() == cfs.MIN_KINDS.index("num")
+        and sidebar.min_value_row.get_text() == "3",
         "thresholds are loaded for editing",
     )
-    yield from shot(dialog, "17d-conditional-edit")
-    dialog.on_cancel_edit()
-    dialog.close()
+    yield from shot(win, "17d-conditional-edit")
+    sidebar.on_cancel_edit()
+    win.activate_action("win.conditional", None)
+    check(not win.sidebar_split.get_show_sidebar(), "the same action closes the sidebar")
     yield
     styled = grid.conditional.styles(sheet, Range.parse("C2:C4"))
     # 12 > 7 bold (edited rule); color scale on top sets the background
@@ -881,3 +887,104 @@ def conditional_formatting(ctx):
     undo(win, 6)  # scale, edit, two moves, two added rules
     check_eq(sheet.conditional, [], "undo conditional formats")
     yield
+
+
+def conditional_sidebar(ctx):
+    """Changes of the selection, sheet or rules while the sidebar is open."""
+    from exqui.core.base.address import Axis
+    from exqui.core.editing.commands import InsertLines, SetConditional, SetSheetAttr
+    from exqui.core.model.protection import SheetProtection
+
+    win, grid, sheet = ctx.win, ctx.grid, ctx.sheet
+    sidebar, split = win.conditional_sidebar, win.sidebar_split
+    grid.select_range(Range.parse("B2:B4"))
+    win.activate_action("win.conditional", None)
+    sidebar.value_row.set_text("1")
+    grid.selection.set(1, 2)
+    grid.selection.add(3, 3)
+    grid._selection_changed()
+    ranges = tuple(grid.selection.ranges)
+    sidebar.on_add()
+    check(
+        len(ranges) == 2 and sheet.conditional[0].ranges == ranges,
+        f"a new rule is for all cells selected by then ({sheet.conditional})",
+    )
+    yield
+    sidebar.rules_list.get_row_at_index(0).emit("activate")
+    yield
+    check(
+        sidebar.cancel_button.get_visible() and win.get_focus().is_ancestor(sidebar.new_group),
+        "activating a rule loads it into the fields and goes there",
+    )
+    sidebar.value_row.set_text("2")
+    grid.select_range(Range.parse("A1"))
+    check(
+        sidebar.value_row.get_text() == "2" and sidebar.new_group.get_description() == "C2, D4",
+        "the edited rule keeps its inputs and cells when the selection changes",
+    )
+    win.document.execute(InsertLines(sheet, Axis.ROW, 0, 1))
+    check(
+        sidebar.new_group.get_description() == "C3, D5" and sidebar.value_row.get_text() == "2",
+        "and follows inserted rows",
+    )
+    sidebar.on_add()
+    check_eq(
+        [(r.values, r.ranges[0].to_a1()) for r in sheet.conditional],
+        [(("2",), "C3")],
+        "saving it changes the moved rule",
+    )
+    sidebar.load_rule(0)
+    undo(win)
+    check(
+        not sidebar.cancel_button.get_visible() and sidebar.value_row.get_text() == "",
+        "editing ends when the rule is changed by undo",
+    )
+    win.activate_action("win.add-sheet", None)
+    yield
+    other = win.current_sheet()
+    check(not sidebar.list_group.get_visible(), "another sheet: its own rules")
+    win.document.execute(SetConditional(other, sheet.conditional, ""))
+    win.select_sheet(sheet)
+    yield
+    sidebar.load_rule(0)
+    win.select_sheet(other)
+    yield
+    check(
+        sidebar.sheet is other and not sidebar.cancel_button.get_visible(),
+        "editing ends on another sheet, even with the same rule",
+    )
+    win.select_sheet(sheet)
+    yield
+    grid = win.grid()
+    win.document.execute(SetSheetAttr(sheet, "protection", SheetProtection()))
+    check(
+        split.get_show_sidebar() and not sidebar.is_sensitive(),
+        "protected sheet: the sidebar stays, but nothing can be changed",
+    )
+    undo(win)
+    check(sidebar.is_sensitive(), "and again after undoing it")
+    win.activate_action("win.names", None)
+    check(
+        win.sidebar.props.content is win.names_sidebar
+        and not win.lookup_action("conditional").get_state().get_boolean(),
+        "the names replace the conditional formatting",
+    )
+    win.activate_action("win.conditional", None)
+    win.activate_action("win.sidebar", None)
+    closed = not split.get_show_sidebar()
+    win.activate_action("win.sidebar", None)
+    check(
+        closed and split.get_show_sidebar() and win.sidebar.props.content is sidebar,
+        "the sidebar button opens the last page again",
+    )
+    wide = split.get_sidebar().get_width()
+    win.document.execute(SetConditional(sheet, [*sheet.conditional] * 2, ""))
+    sidebar.load_rule(0)
+    win.set_default_size(360, 500)
+    yield from frames(4)
+    narrow = win.sidebar.compute_bounds(win)[1]
+    check(
+        wide <= 360 and narrow.get_x() >= 60 and narrow.get_x() + narrow.get_width() <= 360,
+        f"fits into the sidebar, also in narrow windows ({wide}, {narrow.get_x()})",
+    )
+    yield from shot(win, "17e-conditional-narrow")

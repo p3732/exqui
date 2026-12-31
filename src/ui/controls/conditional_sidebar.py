@@ -1,15 +1,17 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 The Exqui Contributors
 
-"""Conditional formatting rules dialog."""
+"""Sidebar with the conditional formatting rules of a sheet."""
 
 from dataclasses import replace
 
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk
 
-from ...core.editing.commands import SetConditional
+from ...core.base.address import Range
 from ...core.features import conditional_formatting
 from ...core.model.format_rule import FormatRule, make_format
+from ...core.model.sheet import Sheet
+from ...core.text.localization import CANONICAL
 from ...core.text.userinput import localize_formula
 from ..util import color_conversion
 from ..util.feedback import mark_error
@@ -17,7 +19,7 @@ from ..util.lifetime import connect_weak, weak_callback
 from ..util.list_entry import ListEntry, show_entries
 from ..widgets import color_button  # noqa: F401  (registers ExquiColorButton)
 from ..widgets.color_blob import ColorBlob  # also registers ExquiColorBlob
-from .document_dialog import DocumentDialog
+from .sidebar import SidebarContent
 
 # entries of type_row, format_row (then "Custom Format"), the threshold type rows and scale_row
 RULE_TYPES = conditional_formatting.RULE_TYPES
@@ -52,13 +54,14 @@ class FormatRuleRow(Adw.ActionRow):
         self.emit("delete")
 
 
-@Gtk.Template(resource_path="/io/github/p3732/exqui/ui/conditional_dialog.ui")
-class ConditionalDialog(DocumentDialog):
-    """Add rules for the selection; list, edit, reorder and delete the sheet's rules."""
+@Gtk.Template(resource_path="/io/github/p3732/exqui/ui/conditional_sidebar.ui")
+class ConditionalSidebar(SidebarContent):
+    """Add rules for the selection; list, edit, reorder and delete the sheet's rules. Emits
+    "changed" with the new rules and a label for the undo step."""
 
-    __gtype_name__ = "ExquiConditionalDialog"
+    __gtype_name__ = "ExquiConditionalSidebar"
+    __gsignals__ = {"changed": (GObject.SignalFlags.RUN_FIRST, None, (object, str))}
 
-    window_title: Adw.WindowTitle = Gtk.Template.Child()
     new_group: Adw.PreferencesGroup = Gtk.Template.Child()
     type_row: Adw.ComboRow = Gtk.Template.Child()
     value_row: Adw.EntryRow = Gtk.Template.Child()
@@ -81,40 +84,72 @@ class ConditionalDialog(DocumentDialog):
     max_value_row: Adw.EntryRow = Gtk.Template.Child()
     cancel_button: Gtk.Button = Gtk.Template.Child()
     add_button: Gtk.Button = Gtk.Template.Child()
-    rules_list: Gtk.ListBox = Gtk.Template.Child()
     list_group: Adw.PreferencesGroup = Gtk.Template.Child()  # shown while there are entries
-    empty_group: Adw.PreferencesGroup = Gtk.Template.Child()
+    rules_list: Gtk.ListBox = Gtk.Template.Child()
     rule_entries: Gio.ListStore = Gtk.Template.Child()
 
-    def __init__(self, window, **kwargs):
-        super().__init__(window, **kwargs)
-        grid = window.grid()
-        self.sheet = grid.sheet
-        self.range = grid.selection.range
-        self.window_title.set_title(self.get_title())
-        self.window_title.set_subtitle(self.range.to_a1())
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.locale = CANONICAL
+        self.ranges: tuple[Range, ...] = ()  # selected
+        self._edited: tuple[int, FormatRule] | None = None  # index and rule
+        self._extra_colors = None  # edited scale's colors if not a preset
         # rows.move(i32 index, i32 position): reorder rules
         actions = Gio.SimpleActionGroup()
         move = Gio.SimpleAction.new("move", GLib.VariantType.new("(ii)"))
-        move.connect("activate", lambda _a, p: self._move(*p.unpack()))
+        connect_weak(move, "activate", self._on_move)
         actions.add_action(move)
         self.insert_action_group("rules", actions)
-        self._editing: int | None = None  # index of the rule being edited
-        self._extra_colors = None  # edited scale's colors if not a preset
         self.mid_type_row.set_selected(MID_KINDS.index("percentile"))
         self.mid_value_row.set_text("50")
-        self.on_type_changed()
         self.rules_list.bind_model(self.rule_entries, weak_callback(self._create_row))
-        self._refresh()
+        self.clear()
+
+    def clear(self) -> None:
+        """Forget the workbook."""
+        self.sheet = None
+        self.ranges = ()
+        self._shown: list[FormatRule] = []
+        self.rule_entries.remove_all()
+        self._stop_editing()
+
+    def show_rules(self, sheet: Sheet, ranges: tuple[Range, ...], locale) -> None:
+        """Rules of `sheet`, new ones are for `ranges`. Inputs stay while a rule is edited, as
+        long as it exists."""
+        if sheet is not self.sheet and self._edited is not None:
+            self._stop_editing()
+        rules = list(sheet.conditional)
+        listed = sheet is self.sheet and rules == self._shown and locale == self.locale
+        self.sheet, self.ranges, self.locale = sheet, ranges, locale
+        if not listed:
+            self._shown = rules
+            self._list_rules()
+            self._follow_edited_rule()
+        self._show_ranges()
+        self.on_changed()
+
+    def _show_ranges(self) -> None:
+        self.new_group.set_description(", ".join(r.to_a1() for r in self._ranges()))
+
+    def _follow_edited_rule(self) -> None:
+        """It may be moved, removed or changed by undo or by other edits."""
+        if self._edited is None:
+            return
+        index, rule = self._edited
+        if rule in self._shown:
+            self._edited = self._shown.index(rule), rule
+        elif (
+            index < len(self._shown) and replace(self._shown[index], ranges=rule.ranges) == rule
+        ):  # only its cells moved
+            self._edited = index, self._shown[index]
+        else:
+            self._stop_editing()
 
     # ------------------------------------------------------------ list
 
-    def on_document_changed(self) -> None:
-        self._refresh()
-
     def _describe(self, rule: FormatRule) -> str:
         if rule.kind in ("cell", "formula"):
-            loc = self.window.locale
+            loc = self.locale
             rule = replace(
                 rule, values=tuple(localize_formula("=" + v, loc)[1:] for v in rule.values)
             )
@@ -136,8 +171,7 @@ class ConditionalDialog(DocumentDialog):
                 color_conversion.rgba(changes.get("fg")),
             )
 
-    def _refresh(self):
-        count = len(self.sheet.conditional)
+    def _list_rules(self) -> None:
         show_entries(
             self.rule_entries,
             [
@@ -146,15 +180,13 @@ class ConditionalDialog(DocumentDialog):
                     ", ".join(r.to_a1() for r in rule.ranges),
                     (index, rule),
                 )
-                for index, rule in enumerate(self.sheet.conditional)
+                for index, rule in enumerate(self._shown)
             ],
         )
-        if self._editing is not None and self._editing >= count:
-            self._stop_editing()
 
     def _create_row(self, item: ListEntry) -> FormatRuleRow:
         index, rule = item.value
-        row = FormatRuleRow(item=item, moves=self._move_menu(index, len(self.sheet.conditional)))
+        row = FormatRuleRow(item=item, moves=self._move_menu(index, len(self._shown)))
         self._show_preview(row.preview, rule)
         self._make_draggable(row, index)
         connect_weak(row, "delete", self._on_delete)
@@ -197,26 +229,27 @@ class ConditionalDialog(DocumentDialog):
         paintable = Gtk.WidgetPaintable.new(row)
         source.set_icon(paintable, row.get_width() // 2, row.get_height() // 2)
 
+    def _on_move(self, _action, param) -> None:
+        self._move(*param.unpack())
+
     def _move(self, index: int, position: int) -> None:
         rules = list(self.sheet.conditional)
         if not (0 <= index < len(rules) and 0 <= position < len(rules)) or index == position:
             return
         rules.insert(position, rules.pop(index))
-        self.document.execute(SetConditional(self.sheet, rules, "Reorder Conditional Formats"))
+        self.emit("changed", rules, "Reorder Conditional Formats")
 
     def _on_delete(self, row: FormatRuleRow) -> None:
         index = row.item.value[0]
         rules = list(self.sheet.conditional)
         if 0 <= index < len(rules):
             del rules[index]
-            self.document.execute(SetConditional(self.sheet, rules, "Delete Conditional Format"))
+            self.emit("changed", rules, "Delete Conditional Format")
 
     # --------------------------------------------------------- new rule
 
     def _ranges(self) -> tuple:
-        if self._editing is not None:
-            return self.sheet.conditional[self._editing].ranges
-        return (self.range,)
+        return self.ranges if self._edited is None else self._edited[1].ranges
 
     def _scale_colors(self) -> tuple[str, ...]:
         index = self.scale_row.get_selected()
@@ -229,7 +262,7 @@ class ConditionalDialog(DocumentDialog):
             rows.append((self.mid_type_row, self.mid_value_row, MID_KINDS))
         rows.append((self.max_type_row, self.max_value_row, MAX_KINDS))
         stops = [(kinds[t.get_selected()], v.get_text()) for t, v, kinds in rows]
-        return conditional_formatting.parse_thresholds(stops, self.window.locale)
+        return conditional_formatting.parse_thresholds(stops, self.locale)
 
     def _custom_format(self) -> tuple:
         def hex_color(button):
@@ -248,8 +281,10 @@ class ConditionalDialog(DocumentDialog):
     def _rule_from_inputs(self) -> FormatRule | None:
         """None if the inputs are invalid."""
         kind, operator = RULE_TYPES[self.type_row.get_selected()]
-        loc = self.window.locale
+        loc = self.locale
         ranges = self._ranges()
+        if not ranges:
+            return None
         if kind == "scale":
             colors = self._scale_colors()
             thresholds = self._thresholds(len(colors))
@@ -283,7 +318,7 @@ class ConditionalDialog(DocumentDialog):
             type_row.set_visible(shown)
             value_row.set_visible(shown and kinds[type_row.get_selected()] not in ("min", "max"))
         self.value_row.set_title(
-            {"text": "Text", "formula": "Formula, e.g. =A1>B1"}.get(kind, "Value")
+            {"text": _("Text"), "formula": _("Formula, e.g. =A1>B1")}.get(kind, _("Value"))
         )
         self.on_changed()
 
@@ -315,19 +350,16 @@ class ConditionalDialog(DocumentDialog):
         rule = self._rule_from_inputs()
         if rule is None:
             return
-        if self._editing is not None:  # the edited rule keeps its place
-            rules = list(self.sheet.conditional)
-            rule = replace(rule, stop=rules[self._editing].stop)
-            rules[self._editing] = rule
+        rules = list(self.sheet.conditional)
+        if self._edited is not None:  # the edited rule keeps its place
+            index, edited = self._edited
+            rules[index] = replace(rule, stop=edited.stop)
+            self.emit("changed", rules, "Edit Conditional Format")
+        else:  # new rules take precedence
+            rules.insert(0, rule)
+            self.emit("changed", rules, "Add Conditional Format")
+        if self.sheet.conditional == rules:  # not refused
             self._stop_editing()
-            self.document.execute(SetConditional(self.sheet, rules, "Edit Conditional Format"))
-            return
-        # new rules take precedence
-        self.document.execute(
-            SetConditional(self.sheet, [rule] + self.sheet.conditional, "Add Conditional Format")
-        )
-        self.value_row.set_text("")
-        self.value2_row.set_text("")
 
     # ------------------------------------------------------------ editing
 
@@ -338,8 +370,8 @@ class ConditionalDialog(DocumentDialog):
     def load_rule(self, index: int) -> None:
         """Load rule `index` into the fields; saving replaces it."""
         rule = self.sheet.conditional[index]
-        self._editing = index
-        loc = self.window.locale
+        self._edited = index, rule
+        loc = self.locale
         self.type_row.set_selected(RULE_TYPES.index((rule.kind, rule.operator)))
         if rule.kind == "scale":
             self._set_scale(rule)
@@ -348,10 +380,12 @@ class ConditionalDialog(DocumentDialog):
             self.value_row.set_text(texts[0] if texts else "")
             self.value2_row.set_text(texts[1] if len(texts) > 1 else "")
             self._set_format(rule.format)
-        self.window_title.set_subtitle(", ".join(r.to_a1() for r in rule.ranges))
+        self.new_group.set_title(_("Edit Rule"))
         self.add_button.set_label(_("_Save Rule"))
         self.cancel_button.set_visible(True)
+        self._show_ranges()
         self.on_type_changed()
+        self.type_row.grab_focus()  # also scrolls up to it
 
     def _set_format(self, fmt: tuple) -> None:
         if fmt in FORMATS:
@@ -382,15 +416,16 @@ class ConditionalDialog(DocumentDialog):
         rows.append((self.max_type_row, self.max_value_row, MAX_KINDS))
         for (type_row, value_row, kinds), (kind, text) in zip(rows, stops, strict=True):
             type_row.set_selected(kinds.index(kind))
-            value_row.set_text(text.replace(".", self.window.locale.decimal) if text else "")
+            value_row.set_text(text.replace(".", self.locale.decimal) if text else "")
 
     @Gtk.Template.Callback()
     def on_cancel_edit(self, *_args):
         self._stop_editing()
 
     def _stop_editing(self) -> None:
-        self._editing = None
-        self.window_title.set_subtitle(self.range.to_a1())
+        self._edited = None
+        self.new_group.set_title(_("New Rule"))
+        self._show_ranges()
         self.add_button.set_label(_("_Add Rule"))
         self.cancel_button.set_visible(False)
         self.value_row.set_text("")

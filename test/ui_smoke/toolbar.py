@@ -998,8 +998,6 @@ def data_menu(ctx):
 
 
 def conditional_button(ctx):
-    from exqui.ui.dialog.conditional_dialog import ConditionalDialog
-
     win, grid = ctx.win, ctx.grid
     _expand_sections(win)
     grid.select_range(Range.parse("B2:C3"))
@@ -1011,11 +1009,16 @@ def conditional_button(ctx):
     )
     button.emit("clicked")
     yield
-    dialog = win.get_visible_dialog()
-    check(isinstance(dialog, ConditionalDialog), f"conditional formatting button opens {dialog}")
-    if dialog is not None:
-        dialog.close()
+    check(
+        button.get_active() and win.sidebar.props.content is win.conditional_sidebar,
+        "conditional formatting button opens the sidebar and is pressed",
+    )
+    button.emit("clicked")
     yield
+    check(
+        not button.get_active() and not win.sidebar_split.get_show_sidebar(),
+        "and closes it when released",
+    )
 
 
 def table_button(ctx):
@@ -1131,9 +1134,10 @@ def _section_menu(win, group):
             for b in buttons
             if b.get_accessible_role() != Gtk.AccessibleRole.BUTTON
         ],
-        {"data": ["win.filter"], "rules": ["win.circle-invalid", "win.protect-sheet"]}.get(
-            section, []
-        ),
+        {
+            "data": ["win.filter"],
+            "rules": ["win.conditional", "win.circle-invalid", "win.protect-sheet"],
+        }.get(section, []),
         f"{section} section: only actions with a state are toggles for screen readers",
     )
     yield from shot(group.content, f"28k-{section}-icons")

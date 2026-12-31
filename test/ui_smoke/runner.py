@@ -94,6 +94,7 @@ STEPS = [
     toolbar.layout,
     structure.hidden,
     formatting.conditional_formatting,
+    formatting.conditional_sidebar,
     data.data_validation,
     data.tables,
     data.sort_and_filter,

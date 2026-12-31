@@ -8,7 +8,7 @@
     <file>ui/chart_sheet_view.ui</file>
     <file>ui/chart_sidebar.ui</file>
     <file>ui/chart_slice_row.ui</file>
-    <file>ui/conditional_dialog.ui</file>
+    <file>ui/conditional_sidebar.ui</file>
     <file>ui/confirm_unprotect_dialog.ui</file>
     <file>ui/crop_dialog.ui</file>
     <file>ui/csv_save_dialog.ui</file>
@@ -83,7 +83,6 @@
     <file preprocess="xml-stripblanks" alias="exqui-clock-symbolic.svg">clock-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="exqui-comment-symbolic.svg">comment-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="exqui-crop-symbolic.svg">crop-symbolic.svg</file>
-    <file preprocess="xml-stripblanks" alias="exqui-drag-handle-symbolic.svg">draggable-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="exqui-eraser-symbolic.svg">eraser-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="exqui-eye-closed-symbolic.svg">eye-closed-symbolic.svg</file>
     <file preprocess="xml-stripblanks" alias="exqui-font-symbolic.svg">font-symbolic.svg</file>

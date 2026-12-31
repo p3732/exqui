@@ -39,13 +39,13 @@ from ...core.text.userinput import edit_text
 from ...core.util.image_type import image_type
 from ...core.util.mainloop import SourceId
 from ..controls.chart_sidebar import ChartSidebar
+from ..controls.conditional_sidebar import ConditionalSidebar
 from ..controls.formula_bar import FormulaBar  # noqa: F401  (used in window.blp)
 from ..controls.names_sidebar import NamesSidebar
 from ..controls.selection_indicator import SelectionIndicator  # noqa: F401  (used in window.blp)
 from ..controls.sheet_switcher import SheetSwitcher  # noqa: F401  (used in window.blp)
 from ..controls.sidebar import Sidebar
 from ..dialog.alt_text_dialog import AltTextDialog
-from ..dialog.conditional_dialog import ConditionalDialog
 from ..dialog.crop_dialog import CropDialog
 from ..dialog.dialogs import RenameDialog
 from ..dialog.link_dialog import LinkDialog
@@ -74,6 +74,7 @@ from .file_watch import FileWatchMixin
 from .files import FilesMixin
 from .format import FormatMixin
 from .search import SearchMixin
+from .sidebar import PAGES as SIDEBAR_PAGES
 from .sidebar import SidebarMixin
 from .workbook_links import LinksMixin
 
@@ -226,7 +227,6 @@ SINGLE_RANGE = frozenset(
         "delete-cells",
         "merge",
         "toggle-merge",
-        "conditional",
         "validation",
         "add-name",
         "scenarios",
@@ -276,6 +276,7 @@ class ExquiWindow(
     sidebar: Sidebar = Gtk.Template.Child()
     names_sidebar: NamesSidebar = Gtk.Template.Child()
     chart_sidebar: ChartSidebar = Gtk.Template.Child()
+    conditional_sidebar: ConditionalSidebar = Gtk.Template.Child()
     tab_view = Gtk.Template.Child()
     selection_slot: Gtk.Box = Gtk.Template.Child()
     selection_button: Gtk.MenuButton = Gtk.Template.Child()
@@ -364,7 +365,8 @@ class ExquiWindow(
         self._new_change_over = SourceId()
         self._last_border = "all"  # last-used border preset
         self.locale = system_locale()
-        self._names_open = self._chart_open = False
+        self._sidebar_page = "names"
+        self._page_open = self._chart_open = False
         self._last_chart = None
         self._narrow = False
         self._zoom = 100  # percent, all sheets
@@ -543,9 +545,13 @@ class ExquiWindow(
             GLib.Variant.new_string("thin"),
         )
         add("sidebar", lambda *_: self._toggle_sidebar(), state=GLib.Variant.new_boolean(False))
-        add("names", lambda *_: self._toggle_names(), state=GLib.Variant.new_boolean(False))
+        for name in SIDEBAR_PAGES:
+            add(
+                name,
+                lambda *_, name=name: self._toggle_page(name),
+                state=GLib.Variant.new_boolean(False),
+            )
         add("add-name", open_dialog(NameDialog))
-        add("conditional", open_dialog(ConditionalDialog))
         add("validation", open_dialog(ValidationDialog))
         add("scenarios", open_dialog(ScenarioDialog))
         add("pivot-table", lambda *_: self._pivot_dialog())
@@ -1118,7 +1124,8 @@ class ExquiWindow(
             self._peeked = None
         finally:
             self._syncing = False
-        self.chart_sidebar.clear()  # it keeps the last workbook
+        for content in (self.chart_sidebar, self.conditional_sidebar):
+            content.clear()  # they keep the last workbook
         self._document_signals.set_target(document)
         self._history_signals.set_target(document.history)
         self._history_bindings.set_source(document.history)
@@ -1850,6 +1857,10 @@ class ExquiWindow(
     @Gtk.Template.Callback()
     def on_name_delete(self, _sidebar, item):
         self._on_name_delete(item)
+
+    @Gtk.Template.Callback()
+    def on_rules_changed(self, _sidebar, rules: list, label: str):
+        self._on_rules_changed(rules, label)
 
     @Gtk.Template.Callback()
     def on_chart_changed(self, _sidebar, chart):
