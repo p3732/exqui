@@ -114,7 +114,7 @@ def number_formats(ctx):
     missing = [name for name in signs.values() if name not in texts.values()]
     missing = [name for name in missing if not theme.has_icon(name)]
     check(not missing, f"cell type menu: icons exist ({missing})")
-    shown, widths, cut = {}, set(), []
+    shown, widths, texts, cut = {}, set(), [], []
     for kind in (r.kind for r in button.rows() if r.kind != "custom"):
         button.show_format(cell_type_format(kind, loc))
         yield
@@ -122,19 +122,23 @@ def number_formats(ctx):
         widths.add(button.get_width())
     del signs["custom"]
     check_eq(shown, signs, "cell type button: same signs as in its menu")
-    for custom in ('0 "CHF"', '0 "MAD$"', "0 [$USD-409]", '"x"', '0.0 "pcs"'):
+    for custom in ('0 "CHF"', '0 "MAD$"', "0 [$USD-409]", "0 [$Taler]", '"x"', '0.0 "pcs"'):
         button.show_format(custom)
         yield
         widths.add(button.get_width())
         page = button.type_icon.get_child().get_visible_child()
         if not isinstance(page, Gtk.Image):
+            texts.append(page.props.text)
             needed = page.create_pango_layout(page.props.text).get_pixel_size()[0]
             if needed > page.get_width():
                 cut.append(page.props.text)
-        if custom == '0 "CHF"':
-            yield from shot(button, "03f-cell-type-chf")
+        if custom in ('0 "CHF"', "0 [$Taler]"):
+            yield from shot(button, f"03f-cell-type-{'chf' if 'CHF' in custom else 'taler'}")
     check(len(widths) == 1, f"cell type button: as wide for every type and currency ({widths})")
-    check_eq(cut, ["MAD$"], "cell type button: room for three characters, more are scaled down")
+    check_eq(
+        texts, ["CHF", "MA…", "USD", "Ta…"], "cell type button: ellipsis after three characters"
+    )
+    check(not {"CHF", "USD"} & {*cut}, f"cell type button: room for three characters ({cut})")
     shown = []
     for cell in ("A23", "A24"):
         grid.select_range(Range.parse(cell))
