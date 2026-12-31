@@ -164,6 +164,7 @@ def number_formats(ctx):
     yield from shot(button.popover, "03b-cell-types")
     button.popdown()
     from exqui.ui.dialog.custom_format_dialog import CustomFormatDialog
+    from exqui.ui.paint.sheet_plan import text_color
 
     grid.select_range(Range.parse("A22"))
     button.choose("custom")
@@ -172,19 +173,70 @@ def number_formats(ctx):
     check(isinstance(dialog, CustomFormatDialog), "Custom… opens its dialog")
     if isinstance(dialog, CustomFormatDialog):
         check_eq(dialog.page(), "number", "custom number page shown")
-        dialog.number_row.set_text('0.0 "pcs"')
-        check(
-            dialog.preview.get_label().startswith(f"1234{loc.decimal}5 pcs"),
-            f"custom preview ({dialog.preview.get_label()!r})",
-        )
-        dialog.stack.set_visible_child_name("currency")
+        preview = dialog.preview
+
+        def previewed():
+            """(text, its left and right distance from the cell) of the drawn cells."""
+            out = []
+            for text, _cell in preview.placed():
+                x, _y, width, _height = text.clip
+                right = x + width - text.x - text.layout.get_pixel_size()[0]
+                out.append((text.layout.get_text(), text.x - x, right))
+            return out
+
         yield from frames(20)  # dialog opening animation
-        check(
-            loc.currency_symbol in dialog.preview.get_label() and dialog.get_focus() is not None,
-            f"currency page previews the locale's currency ({dialog.preview.get_label()!r})",
+        dialog.number_row.set_text('0.0 "pcs";[Red]-0.0;"none"')
+        cells = previewed()
+        check_eq(
+            [text for text, _left, _right in cells],
+            [f"1234{loc.decimal}5 pcs", f"-1234{loc.decimal}5", "none"],
+            "custom format: a cell for each kind of number",
         )
+        check(
+            all(right == PAD < left for _text, left, right in cells),
+            f"custom format: aligned as in the sheet ({cells})",
+        )
+        colors = [text_color(cell) for _text, cell in preview.placed()]
+        check(colors[1] and not colors[0], f"custom format: colors of the sections ({colors})")
+        yield from shot(dialog, "03g-custom-number")
+        dialog.number_row.set_text("")
+        check(
+            dialog.preview_stack.get_visible_child() is dialog.invalid_label
+            and not dialog.apply_button.get_sensitive(),
+            "custom format: a message instead of the cells without a code",
+        )
+        dialog.stack.set_visible_child_name("datetime")
+        dialog.datetime_row.set_text('dddd, d. mmmm yyyy hh:mm:ss "and more text"')
+        cells = previewed()
+        check(
+            len(cells) == 3 and not any("#" in text for text, _left, _right in cells),
+            f"custom format: room for long values ({cells})",
+        )
+        yield from shot(dialog, "03h-custom-long-date")
+        dialog.stack.set_visible_child_name("currency")
+        dialog.accounting_row.set_active(True)
+        cells = previewed()
+        check(
+            all(loc.currency_symbol in text and left <= PAD + 4 for text, left, _right in cells)
+            and dialog.get_focus() is not None,
+            f"currency page: accounting fills the cells ({cells})",
+        )
+        yield from frames(20)
         yield from shot(dialog, "03c-custom-format")
+        win.set_default_size(360, 294)
+        yield from frames(20)
+        entry = dialog.symbol_row.compute_bounds(dialog)[1]
+        entry_end = entry.get_y() + entry.get_height()
+        bar_start = dialog.bottom_box.compute_bounds(dialog)[1].get_y()
+        check(
+            entry_end <= bar_start and preview.get_mapped() and dialog.apply_button.get_mapped(),
+            f"custom format: input, cells and button in the smallest window ({entry_end}, {bar_start})",
+        )
+        yield from shot(win, "03i-custom-format-narrow")
+        win.set_default_size(1000, 640)
+        yield from frames(20)
         dialog.stack.set_visible_child_name("number")
+        dialog.number_row.set_text('0.0 "pcs"')
         check_eq(dialog.code(), '0.0 "pcs"', "number code kept across pages")
         dialog.on_apply()
     pages = [
