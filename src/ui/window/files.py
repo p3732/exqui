@@ -300,6 +300,11 @@ class FilesMixin:
 
             GLib.idle_add(update)
 
+        def show_calculating():
+            # no percentage: a single formula can take most of the time
+            toast.set_title(GLib.markup_escape_text(_("Calculating “{name}”…").format(name=name)))
+            return GLib.SOURCE_REMOVE
+
         def converted(result):
             if isinstance(result, Exception):
                 failed(result)
@@ -317,6 +322,7 @@ class FilesMixin:
                 try:
                     contents, tag = gfile.read(file, cancellable) if data is None else (data, etag)
                     wb, report = load_data(contents, show_progress, cancellable)
+                    GLib.idle_add(show_calculating)
                     # calculated here, not in the UI thread
                     result = Document(wb), report, tag
                 except (OSError, error, gfile.Canceled) as e:
