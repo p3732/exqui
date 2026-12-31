@@ -321,6 +321,9 @@ class ExquiWindow(
             "changed", weak_callback(self._on_document_changed), False
         )
         self._document_signals.connect_closure(
+            "applied", weak_callback(self._on_document_applied), False
+        )
+        self._document_signals.connect_closure(
             "preview-dropped", weak_callback(self._on_preview_dropped), False
         )
         self._history_signals = GObject.SignalGroup.new(UndoStack)
@@ -356,6 +359,9 @@ class ExquiWindow(
         self._closed = False  # released by _release(); background results go elsewhere
         self._last_toast: Adw.Toast | None = None
         self._undo_toast_state: int | None = None  # of the history, None: nothing to undo
+        self._toast_change: int | None = None  # state after the change the toast is about
+        self._new_change: int | None = None  # state, until the main loop goes on
+        self._new_change_over = SourceId()
         self._last_border = "all"  # last-used border preset
         self.locale = system_locale()
         self._names_open = self._chart_open = False
@@ -1087,7 +1093,9 @@ class ExquiWindow(
     ):
         """Show the document saved in file. etag: of file, else origin, as read; origin:
         imported from; csv_format: file is a CSV of the first sheet."""
-        self._dismiss_undo_toast()
+        self._new_change = None
+        if self._toast_change is not None:
+            self._last_toast.dismiss()
         self.document = document
         self.workbook = workbook = document.workbook
         self.file = file
@@ -1146,6 +1154,7 @@ class ExquiWindow(
             dialog.force_close()
         self._grid_signals.set_target(None)
         self._pivot_refresher.stop()
+        self._new_change_over.remove()
         for grid in self._grids.values():
             grid.detach()
         self._document_signals.set_target(None)
@@ -1534,6 +1543,16 @@ class ExquiWindow(
         self._update_title()
         if history.previewing or history.state != self._undo_toast_state:
             self._dismiss_undo_toast()  # undo is about something else now
+        if self._toast_change is not None and not history.is_applied(self._toast_change):
+            self._last_toast.dismiss()
+
+    def _on_document_applied(self, document, _command) -> None:
+        """Toasts until the main loop goes on are about this change."""
+        self._new_change = document.history.state
+        self._new_change_over.add_idle(weak_callback(self._forget_new_change))
+
+    def _forget_new_change(self) -> None:
+        self._new_change = None
 
     def _on_grid_selection(self, _grid):
         self._update_cell_ui()
@@ -1875,19 +1894,20 @@ class ExquiWindow(
         """undo: about undoing the last change, the next one dismisses the toast."""
         self.show_toast(Adw.Toast(title=GLib.markup_escape_text(message), timeout=4))
         if undo:
-            self._undo_toast_state = self.document.history.state
+            self._undo_toast_state = self._toast_change = self.document.history.state
 
     def show_toast(self, toast: Adw.Toast):
         """Show a toast, dismiss potential previous toast."""
         if self._last_toast is not None:
             self._last_toast.dismiss()
         self._last_toast = toast
+        self._toast_change = self._new_change
         toast.connect("dismissed", self._on_toast_dismissed)
         self.toast_overlay.add_toast(toast)
 
     def _on_toast_dismissed(self, toast: Adw.Toast):
         if self._last_toast is toast:
-            self._last_toast = self._undo_toast_state = None
+            self._last_toast = self._undo_toast_state = self._toast_change = None
 
     def _dismiss_undo_toast(self) -> None:
         if self._undo_toast_state is not None:
