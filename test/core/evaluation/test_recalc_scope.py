@@ -19,6 +19,7 @@ from exqui.core.editing.commands import (
     SetName,
     SetSizes,
 )
+from exqui.core.editing.document import Document
 from exqui.core.evaluation import engine as calc
 from exqui.core.features import filters
 from exqui.core.model.filter_state import Criterion
@@ -238,3 +239,22 @@ def test_renaming_a_name_updates_users(evaluations):
     assert sheet.raw(0, 1) == "=rate*2"
     assert val(sheet, "B1") == 10
     # known limitation: undo renames back by text, so C1 (=tax) becomes =rate, not #NAME?
+
+
+def test_calculating_a_new_document_can_be_given_up():
+    doc, sheet = make({"A1": "=1", "A2": "=A1+1", "A3": "=A2+1", "B1": "5"})
+    calls = []
+    again = Document(doc.workbook, lambda: calls.append(1))
+    assert len(calls) == 3
+    put(again, sheet, {"A1": "=2"})
+    assert val(sheet, "A3") == 4 and len(calls) == 3  # only while loading
+    calls.clear()
+
+    def give_up():
+        calls.append(1)
+        if len(calls) == 2:
+            raise InterruptedError
+
+    with pytest.raises(InterruptedError):
+        Document(doc.workbook, give_up)
+    assert len(calls) == 2

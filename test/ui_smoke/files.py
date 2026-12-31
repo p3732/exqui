@@ -13,6 +13,7 @@ from gi.repository import Adw, Gio, GObject, Gtk
 from .util import (
     check,
     check_eq,
+    find_buttons_in,
     frames,
     iter_children,
     put,
@@ -367,6 +368,38 @@ def calculating(ctx):
     )
     win.destroy()
     yield
+
+
+def cancel_calculation(ctx):
+    """Before other formulas and during the last one."""
+    path = os.path.join(ctx.outdir, "cancel-calculation.xlsx")
+    for count in (3, 1):
+        _workbook_with_formulas(path, count)
+        win = ctx.app.new_window()
+        win.present()
+        yield
+        book, windows = win.workbook, len(ctx.app.get_windows())
+        with _held_calculation() as (started, go_on):
+            win.load_file_async(path)
+            button = None
+            for _frame in range(300):
+                yield
+                buttons = find_buttons_in(win.toast_overlay)
+                button = next((b for b in buttons if b.get_label() == _("_Cancel")), None)
+                if started and button is not None:
+                    break
+            button.emit("clicked")
+            go_on.set()
+            yield from until(lambda win=win: not win.is_loading(), 300)
+        check(
+            len(started) == 1
+            and not win.is_loading()
+            and win.workbook is book
+            and len(ctx.app.get_windows()) == windows,
+            f"canceled: no other of {count} formulas, nothing is opened ({len(started)})",
+        )
+        win.destroy()
+        yield
 
 
 def xlsx(ctx):

@@ -13,7 +13,7 @@ on the formula cell; cells newly covered by a grown area recalc in another round
 """
 
 from collections import defaultdict, deque
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import suppress
 from graphlib import CycleError, TopologicalSorter
 from typing import TYPE_CHECKING
@@ -49,6 +49,7 @@ _SPILL_ROUNDS = 8  # recalculation rounds for spill areas that changed size
 class CalcEngine:
     def __init__(self, workbook: Workbook):
         self.workbook = workbook
+        self.check: Callable[[], None] | None = None  # see Document
         self.clear()
 
     def clear(self) -> None:
@@ -320,6 +321,8 @@ class CalcEngine:
             sheet, r, c = key
             cell = sheet.cells.get((r, c))
             if cell is not None and cell.formula is not None:
+                if self.check is not None:
+                    self.check()
                 if cell.fallback is not None and key not in start:
                     cell.fallback = None  # input changed -> imported result is stale
                 if cell.fallback is not None:
