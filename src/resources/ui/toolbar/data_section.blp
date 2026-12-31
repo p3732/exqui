@@ -18,10 +18,11 @@ template $ExquiDataSection: $ExquiMenuSection {
       in-menu: bind template.collapsed;
     }
 
-    // edits the one at the active cell, else creates one
     $ExquiSectionButton {
+      accessible-role: toggle_button;
       icon: "exqui-pivot-table-symbolic";
       title: _("Pivot Table");
+      check-space: true;
       action-name: "win.pivot-table";
       in-menu: bind template.collapsed;
     }

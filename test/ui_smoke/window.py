@@ -204,11 +204,11 @@ def closed_window_freed(ctx):
 
 
 def closed_data_dialogs_freed(ctx):
-    """Own window: pivot and scenario dialogs (code-built rows connect to them), and a chart
-    sheet's page once the window goes."""
+    """Own window: scenario dialog (code-built rows connect to it), and a chart sheet's page once the
+    window goes, also with fields of a pivot table."""
     from exqui.core.editing.commands import SetCells
     from exqui.core.model.sheet import DEFAULT_STYLE
-    from exqui.ui.dialog.pivot_dialog import ROLES, PivotDialog
+    from exqui.ui.controls.pivot_sidebar import ROLES
     from exqui.ui.dialog.scenario_dialog import ScenarioDialog
 
     app = ctx.app
@@ -223,22 +223,18 @@ def closed_data_dialogs_freed(ctx):
     )
     win.grid().select_range(Range.parse("A1:B4"))
     refs = {}
-    for action, kind in (("win.pivot-table", PivotDialog), ("win.scenarios", ScenarioDialog)):
-        win.activate_action(action, None)
-        yield
-        dialog = win.get_visible_dialog()
-        check(isinstance(dialog, kind), f"{action} opens its dialog")
-        if not isinstance(dialog, kind):
-            continue
-        if isinstance(dialog, PivotDialog):
-            dialog.field_entries.get_item(0).role_index = ROLES.index("filter")
-            check(dialog._filter_rows, "a filter field gets its switches")
-        else:
-            check(dialog._value_rows, "the scenario's cells get value rows")
-        refs[kind.__name__] = weakref.ref(dialog)
-        dialog.close()
-        del dialog
-        yield
+    win.activate_action("win.pivot-table", None)
+    win.pivot_sidebar.field_entries.get_item(0).role_index = ROLES.index("filter")
+    check(win.pivot_sidebar._filter_rows, "a filter field gets its switches")
+    win.activate_action("win.scenarios", None)
+    yield
+    dialog = win.get_visible_dialog()
+    check(isinstance(dialog, ScenarioDialog), "win.scenarios opens its dialog")
+    check(dialog._value_rows, "the scenario's cells get value rows")
+    refs["ScenarioDialog"] = weakref.ref(dialog)
+    dialog.close()
+    del dialog
+    yield
 
     def freed(names):
         gc.collect()
@@ -247,7 +243,7 @@ def closed_data_dialogs_freed(ctx):
     dialogs = list(refs)
     yield from until(lambda: freed(dialogs), 30)
     alive = [n for n in dialogs if refs[n]() is not None]
-    check(not alive, f"closed pivot and scenario dialogs freed {alive or ''}")
+    check(not alive, f"closed scenario dialog freed {alive or ''}")
 
     win.activate_action("win.insert-chart", None)
     yield

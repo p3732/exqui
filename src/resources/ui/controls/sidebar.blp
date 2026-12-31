@@ -6,35 +6,44 @@ using Adw 1;
 template $ExquiSidebar: Adw.Bin {
   notify::content => $on_content();
 
-  child: ScrolledWindow scroller {
-    hscrollbar-policy: never;
+  child: Box {
+    orientation: vertical;
 
-    child: Box {
-      orientation: vertical;
+    ScrolledWindow scroller {
+      vexpand: true;
+      hscrollbar-policy: never;
 
-      CenterBox {
-        visible: bind $has_title(template.content as <$ExquiSidebarContent>.title) as <bool>;
-        height-request: 34; // also without a button
-        margin-top: 6;
-        margin-bottom: 6;
-        margin-start: bind template.content as <$ExquiSidebarContent>.heading-margin;
-        margin-end: bind template.content as <$ExquiSidebarContent>.heading-margin;
+      child: Box {
+        orientation: vertical;
 
-        start-widget: Label {
-          label: bind template.content as <$ExquiSidebarContent>.title;
+        CenterBox {
+          visible: bind $has_title(template.content as <$ExquiSidebarContent>.title) as <bool>;
+          height-request: 34; // also without a button
+          margin-top: 6;
+          margin-bottom: 6;
+          margin-start: bind template.content as <$ExquiSidebarContent>.heading-margin;
+          margin-end: bind template.content as <$ExquiSidebarContent>.heading-margin;
 
-          styles [
-            "heading",
-          ]
-        };
+          start-widget: Label {
+            label: bind template.content as <$ExquiSidebarContent>.title;
 
-        end-widget: bind template.content as <$ExquiSidebarContent>.heading-suffix;
-      }
+            styles [
+              "heading",
+            ]
+          };
 
-      Adw.Bin {
-        vexpand: true;
-        child: bind template.content;
-      }
-    };
+          end-widget: bind template.content as <$ExquiSidebarContent>.heading-suffix;
+        }
+
+        Adw.Bin {
+          vexpand: true;
+          child: bind template.content;
+        }
+      };
+    }
+
+    Adw.Bin {
+      child: bind template.content as <$ExquiSidebarContent>.footer;
+    }
   };
 }

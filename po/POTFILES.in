@@ -35,6 +35,9 @@ src/resources/ui/controls/filter_value_check.blp
 src/resources/ui/controls/format_rule_row.blp
 src/resources/ui/controls/formula_bar.blp
 src/resources/ui/controls/names_sidebar.blp
+src/resources/ui/controls/pivot_function_row.blp
+src/resources/ui/controls/pivot_role_row.blp
+src/resources/ui/controls/pivot_sidebar.blp
 src/resources/ui/controls/selection_indicator.blp
 src/resources/ui/controls/sheet_switcher.blp
 src/resources/ui/dialog/alt_text_dialog.blp
@@ -52,9 +55,6 @@ src/resources/ui/dialog/name_dialog.blp
 src/resources/ui/dialog/network_links_dialog.blp
 src/resources/ui/dialog/note_dialog.blp
 src/resources/ui/dialog/picture_border_dialog.blp
-src/resources/ui/dialog/pivot_dialog.blp
-src/resources/ui/dialog/pivot_function_row.blp
-src/resources/ui/dialog/pivot_role_row.blp
 src/resources/ui/dialog/preferences_dialog.blp
 src/resources/ui/dialog/protect_dialog.blp
 src/resources/ui/dialog/reload_dialog.blp
@@ -89,6 +89,7 @@ src/resources/ui/window.blp
 src/ui/controls/chart_sidebar.py
 src/ui/controls/conditional_sidebar.py
 src/ui/controls/names_sidebar.py
+src/ui/controls/pivot_sidebar.py
 src/ui/controls/sheet_switcher.py
 src/ui/dialog/crop_dialog.py
 src/ui/dialog/custom_format_dialog.py
@@ -97,7 +98,6 @@ src/ui/dialog/editable_range_row.py
 src/ui/dialog/link_dialog.py
 src/ui/dialog/name_dialog.py
 src/ui/dialog/note_dialog.py
-src/ui/dialog/pivot_dialog.py
 src/ui/dialog/protect_dialog.py
 src/ui/dialog/scenario_dialog.py
 src/ui/dialog/sort_dialog.py

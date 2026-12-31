@@ -7,6 +7,7 @@ using Adw 1;
 template $ExquiPivotFunctionRow: Adw.ComboRow {
   title: bind $summarize_title(template.item as <$ExquiPivotField>.field) as <string>;
   use-markup: false; // column names are cell text
+  use-subtitle: true;
   visible: bind $is_values(template.item as <$ExquiPivotField>.role-index) as <bool>;
   // pivots.FUNCTIONS; before `selected`: a new model resets it
   model: StringList {
@@ -21,4 +22,8 @@ template $ExquiPivotFunctionRow: Adw.ComboRow {
 
   selected: bind template.item as <$ExquiPivotField>.function-index;
   notify::selected => $on_selected();
+
+  styles [
+    "property",
+  ]
 }

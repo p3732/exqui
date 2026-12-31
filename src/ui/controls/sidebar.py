@@ -14,6 +14,7 @@ class SidebarContent(Adw.Bin):
     title = GObject.Property(type=str, default="")
     heading_suffix = GObject.Property(type=Gtk.Widget)
     heading_margin = GObject.Property(type=int, default=12)  # to align it with the content
+    footer = GObject.Property(type=Gtk.Widget)  # below the scrolled area
 
 
 @Gtk.Template(resource_path="/io/github/p3732/exqui/ui/sidebar.ui")

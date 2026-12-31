@@ -24,7 +24,7 @@ from ...core.editing.commands import (
 from ...core.editing.document import ChangeSet, Document
 from ...core.editing.pivot_refresh import PivotRefresher
 from ...core.editing.selection import SelectionMode
-from ...core.features import external, linking, pivots, protection_checks
+from ...core.features import external, linking, protection_checks
 from ...core.fileio import csv_io, gfile, xlsx_io
 from ...core.formula import to_formula
 from ...core.model import names, tables
@@ -42,6 +42,7 @@ from ..controls.chart_sidebar import ChartSidebar
 from ..controls.conditional_sidebar import ConditionalSidebar
 from ..controls.formula_bar import FormulaBar  # noqa: F401  (used in window.blp)
 from ..controls.names_sidebar import NamesSidebar
+from ..controls.pivot_sidebar import PivotSidebar
 from ..controls.selection_indicator import SelectionIndicator  # noqa: F401  (used in window.blp)
 from ..controls.sheet_switcher import SheetSwitcher  # noqa: F401  (used in window.blp)
 from ..controls.sidebar import Sidebar
@@ -52,7 +53,6 @@ from ..dialog.link_dialog import LinkDialog
 from ..dialog.name_dialog import NameDialog
 from ..dialog.note_dialog import NoteDialog
 from ..dialog.picture_border_dialog import PictureBorderDialog
-from ..dialog.pivot_dialog import PivotDialog
 from ..dialog.protect_dialog import ProtectDialog, unprotect
 from ..dialog.scenario_dialog import ScenarioDialog
 from ..dialog.sort_dialog import SortDialog
@@ -230,7 +230,6 @@ SINGLE_RANGE = frozenset(
         "validation",
         "add-name",
         "scenarios",
-        "pivot-table",
         "create-table",
         "table-options",
         "sort-ascending",
@@ -277,6 +276,7 @@ class ExquiWindow(
     names_sidebar: NamesSidebar = Gtk.Template.Child()
     chart_sidebar: ChartSidebar = Gtk.Template.Child()
     conditional_sidebar: ConditionalSidebar = Gtk.Template.Child()
+    pivot_sidebar: PivotSidebar = Gtk.Template.Child()
     tab_view = Gtk.Template.Child()
     selection_slot: Gtk.Box = Gtk.Template.Child()
     selection_button: Gtk.MenuButton = Gtk.Template.Child()
@@ -554,7 +554,6 @@ class ExquiWindow(
         add("add-name", open_dialog(NameDialog))
         add("validation", open_dialog(ValidationDialog))
         add("scenarios", open_dialog(ScenarioDialog))
-        add("pivot-table", lambda *_: self._pivot_dialog())
         add("choose-from-list", on_grid(lambda g: g.show_list()))
         add("edit-note", open_dialog(NoteDialog))
         add("delete-notes", on_grid(lambda g: g.delete_notes()))
@@ -1124,7 +1123,7 @@ class ExquiWindow(
             self._peeked = None
         finally:
             self._syncing = False
-        for content in (self.chart_sidebar, self.conditional_sidebar):
+        for content in (self.chart_sidebar, self.conditional_sidebar, self.pivot_sidebar):
             content.clear()  # they keep the last workbook
         self._document_signals.set_target(document)
         self._history_signals.set_target(document.history)
@@ -1173,6 +1172,7 @@ class ExquiWindow(
 
     def _on_workbook_changed(self, cs: ChangeSet):
         self._pivot_refresher.changed(cs)
+        self.pivot_sidebar.data_changed(cs)
         if cs.structure:
             self._sync_tabs()
         # a formula may name another workbook
@@ -1243,15 +1243,6 @@ class ExquiWindow(
             if p is page:
                 return sheet
         return None
-
-    def _pivot_dialog(self) -> None:
-        """Edit the pivot table at the active cell, else create one from the selection
-        (or the data around the active cell)."""
-        grid = self.grid()
-        if grid is None or not self._finish_edit():
-            return
-        pivot = pivots.at(grid.sheet, *grid.selection.active)
-        PivotDialog(self, pivot).present(self)
 
     def refresh_pivots(self) -> None:
         """Recompute all pivot tables now (after their definitions changed)."""
@@ -1861,6 +1852,14 @@ class ExquiWindow(
     @Gtk.Template.Callback()
     def on_rules_changed(self, _sidebar, rules: list, label: str):
         self._on_rules_changed(rules, label)
+
+    @Gtk.Template.Callback()
+    def on_pivot_apply(self, _sidebar, sheet, old, new, on_new_sheet: bool):
+        self._on_pivot_apply(sheet, old, new, on_new_sheet)
+
+    @Gtk.Template.Callback()
+    def on_pivot_delete(self, _sidebar, sheet, pivot):
+        self._on_pivot_delete(sheet, pivot)
 
     @Gtk.Template.Callback()
     def on_chart_changed(self, _sidebar, chart):
