@@ -15,7 +15,7 @@ A spreadsheet editor for GNOME.
 
 ## Installation
 
-[TODO]
+Get the latest release for Linux (Flatpak) and Windows [from GitHub](https://github.com/p3732/exqui/releases).
 
 ### Dependencies
 
