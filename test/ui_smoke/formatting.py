@@ -173,6 +173,8 @@ def number_formats(ctx):
     check(isinstance(dialog, CustomFormatDialog), "Custom… opens its dialog")
     if isinstance(dialog, CustomFormatDialog):
         check_eq(dialog.page(), "number", "custom number page shown")
+        minimum = dialog.get_size_request()
+        check(min(minimum) > 0, f"custom format: minimum size for the breakpoints ({minimum})")
         preview = dialog.preview
 
         def previewed():
