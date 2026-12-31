@@ -27,16 +27,17 @@ src/resources/ui/controls/chart_axis_row.blp
 src/resources/ui/controls/chart_series_row.blp
 src/resources/ui/controls/chart_sidebar.blp
 src/resources/ui/controls/chart_slice_row.blp
+src/resources/ui/controls/conditional_sidebar.blp
 src/resources/ui/controls/defined_name_row.blp
 src/resources/ui/controls/filter_condition_row.blp
 src/resources/ui/controls/filter_popover.blp
 src/resources/ui/controls/filter_value_check.blp
+src/resources/ui/controls/format_rule_row.blp
 src/resources/ui/controls/formula_bar.blp
 src/resources/ui/controls/names_sidebar.blp
 src/resources/ui/controls/selection_indicator.blp
 src/resources/ui/controls/sheet_switcher.blp
 src/resources/ui/dialog/alt_text_dialog.blp
-src/resources/ui/dialog/conditional_dialog.blp
 src/resources/ui/dialog/confirm_unprotect_dialog.blp
 src/resources/ui/dialog/crop_dialog.blp
 src/resources/ui/dialog/csv_save_dialog.blp
@@ -44,7 +45,6 @@ src/resources/ui/dialog/custom_format_dialog.blp
 src/resources/ui/dialog/editable_range_row.blp
 src/resources/ui/dialog/external_links_dialog.blp
 src/resources/ui/dialog/file_changed_dialog.blp
-src/resources/ui/dialog/format_rule_row.blp
 src/resources/ui/dialog/import_report_dialog.blp
 src/resources/ui/dialog/link_dialog.blp
 src/resources/ui/dialog/linked_file_row.blp
@@ -87,9 +87,9 @@ src/resources/ui/toolbar/toolbar.blp
 src/resources/ui/widgets/font_button.blp
 src/resources/ui/window.blp
 src/ui/controls/chart_sidebar.py
+src/ui/controls/conditional_sidebar.py
 src/ui/controls/names_sidebar.py
 src/ui/controls/sheet_switcher.py
-src/ui/dialog/conditional_dialog.py
 src/ui/dialog/crop_dialog.py
 src/ui/dialog/custom_format_dialog.py
 src/ui/dialog/dialogs.py

@@ -363,6 +363,10 @@ $ExquiNamesSidebar names_sidebar {
   delete => $on_name_delete();
 }
 
+$ExquiConditionalSidebar conditional_sidebar {
+  changed => $on_rules_changed();
+}
+
 $ExquiChartSidebar chart_sidebar {
   covers-sheet: bind sidebar_split.collapsed;
   changed => $on_chart_changed();

@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 The Exqui Contributors
 
-"""Window mixin: pane beside the sheet with the defined names or the settings of a chart."""
+"""Window mixin: pane beside the sheet with the defined names, the conditional formatting or the
+settings of a chart."""
 
 from collections.abc import Callable
 from typing import Protocol
@@ -9,12 +10,13 @@ from typing import Protocol
 from gi.repository import Adw, GLib
 
 from ...core.editing import navigation
-from ...core.editing.commands import SetName, SetSheetAttr
+from ...core.editing.commands import SetConditional, SetName, SetSheetAttr
 from ...core.editing.document import Document
 from ...core.editing.preview import PREVIEW_TIMEOUT
 from ...core.features import chart_series
 from ...core.model.workbook import Workbook
 from ..controls.chart_sidebar import ChartSidebar
+from ..controls.conditional_sidebar import ConditionalSidebar
 from ..controls.names_sidebar import NamesSidebar
 from ..controls.sidebar import Sidebar, SidebarContent
 from ..dialog.name_dialog import NameDialog
@@ -28,11 +30,13 @@ class SidebarHost(Protocol):
     sidebar: Sidebar
     names_sidebar: NamesSidebar
     chart_sidebar: ChartSidebar
+    conditional_sidebar: ConditionalSidebar
     document: Document
     workbook: Workbook
     locale: object
-    _names_open: bool
-    _chart_open: bool  # over the names, which come back once it closes
+    _sidebar_page: str  # of PAGES, last one opened
+    _page_open: bool
+    _chart_open: bool  # over the page, which comes back once it closes
     _last_chart: tuple | None  # (sheet id, drawing index), to notice another one
     grid: Callable[[], GridView | None]
     current_sheet: Callable
@@ -43,6 +47,9 @@ class SidebarHost(Protocol):
     _blocked_reason: Callable[[str], str | None]
 
 
+PAGES = ("names", "conditional")  # window actions of the same names
+
+
 class SidebarMixin:
     def _update_sidebar(self) -> None:
         """Show the open page for the current sheet, cell and chart."""
@@ -50,22 +57,21 @@ class SidebarMixin:
         key = (chart[0].id, chart[1]) if chart is not None else None
         if key != self._last_chart:
             self._last_chart = key
-            if self._names_open and not self._chart_open and chart is not None:
-                self._chart_open = True  # not again if the user goes back to the names
+            if self._page_open and not self._chart_open and chart is not None:
+                self._chart_open = True  # not again if the user goes back to the page
         if self._chart_open and (chart is None or self._blocked_reason("edit-chart")):
             self._chart_open = False
         if self._chart_open:
             self.chart_sidebar.show_chart(self.workbook, *chart, self.locale)
             self._show_in_sidebar(self.chart_sidebar)
-        elif self._names_open:
-            grid = self.grid()
-            # relative names and their values depend on the active cell
-            cell = grid.selection.active if grid is not None else (0, 0)
-            self.names_sidebar.show_names(self.workbook, self.current_sheet(), *cell, self.locale)
-            self._show_in_sidebar(self.names_sidebar)
-        names_shown = self._names_open and not self._chart_open
-        self.lookup_action("names").set_state(GLib.Variant.new_boolean(names_shown))
-        shown = self._chart_open or self._names_open
+        elif self._page_open and self._sidebar_page == "conditional":
+            self._show_conditional()
+        elif self._page_open:
+            self._show_names()
+        for name in PAGES:
+            state = GLib.Variant.new_boolean(self._is_page_shown(name))
+            self.lookup_action(name).set_state(state)
+        shown = self._chart_open or self._page_open
         self.lookup_action("sidebar").set_state(GLib.Variant.new_boolean(shown))
         self.sidebar_split.set_show_sidebar(shown)
 
@@ -79,25 +85,36 @@ class SidebarMixin:
 
     def _on_sidebar_shown(self) -> None:
         if not self.sidebar_split.get_show_sidebar():  # maybe closed by a click beside it
-            self._names_open = self._chart_open = False
+            self._page_open = self._chart_open = False
             self._update_sidebar()
 
     def _toggle_sidebar(self) -> None:
-        """Opens with the settings of the current chart, else with the names."""
-        if self._chart_open or self._names_open:
-            self._names_open = self._chart_open = False
+        """Opens with the settings of the current chart, else with the last page."""
+        if self._chart_open or self._page_open:
+            self._page_open = self._chart_open = False
             self._update_sidebar()
         elif self._current_chart() is not None and not self._blocked_reason("edit-chart"):
             self._edit_chart()
         else:
-            self._toggle_names()
+            self._toggle_page(self._sidebar_page)
+
+    def _is_page_shown(self, name: str) -> bool:
+        return self._page_open and not self._chart_open and self._sidebar_page == name
+
+    def _toggle_page(self, name: str) -> None:
+        self._page_open = not self._is_page_shown(name)
+        self._sidebar_page = name
+        self._chart_open = False
+        self._update_sidebar()
 
     # ------------------------------------------------------------- names
 
-    def _toggle_names(self) -> None:
-        self._names_open = self._chart_open or not self._names_open
-        self._chart_open = False
-        self._update_sidebar()
+    def _show_names(self) -> None:
+        grid = self.grid()
+        # relative names and their values depend on the active cell
+        cell = grid.selection.active if grid is not None else (0, 0)
+        self.names_sidebar.show_names(self.workbook, self.current_sheet(), *cell, self.locale)
+        self._show_in_sidebar(self.names_sidebar)
 
     def _on_name_go_to(self, item) -> None:
         if not self._finish_edit():
@@ -117,6 +134,20 @@ class SidebarMixin:
         scope, defined = item.value
         self.document.execute(SetName(defined.name, None, "Delete Name", scope))
         self.toast(_("Deleted name “{name}” (Ctrl+Z to undo)").format(name=defined.name), undo=True)
+
+    # ------------------------------------------------- conditional formatting
+
+    def _show_conditional(self) -> None:
+        grid = self.grid()
+        ranges = tuple(grid.selection.ranges) if grid is not None else ()
+        self.conditional_sidebar.show_rules(self.current_sheet(), ranges, self.locale)
+        allowed = grid is not None and self._blocked_reason("conditional") is None
+        self.conditional_sidebar.set_sensitive(allowed)
+        self._show_in_sidebar(self.conditional_sidebar)
+
+    def _on_rules_changed(self, rules: list, label: str) -> None:
+        if self._finish_edit():
+            self.document.execute(SetConditional(self.current_sheet(), rules, label))
 
     # ------------------------------------------------------------- chart
 
@@ -148,7 +179,7 @@ class SidebarMixin:
             return
         self._chart_open = True
         if self.sidebar_split.get_collapsed():
-            self._names_open = False  # else closing the chart covers the sheet with them
+            self._page_open = False  # else closing the chart covers the sheet with it
         self._update_sidebar()
         self.sidebar.scroll_to_top()
 

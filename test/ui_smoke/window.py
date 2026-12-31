@@ -148,7 +148,6 @@ def closed_dialogs_freed(ctx):
     for group, action in (
         (win, "win.edit-note"),
         (win, "win.add-name"),  # a DocumentDialog
-        (win, "win.conditional"),
         (win, "win.validation"),
         (win, "win.sort-dialog"),
         (app, "preferences"),
