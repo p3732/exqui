@@ -688,6 +688,10 @@ class UndoStack(GObject.Object):
     def state(self) -> int:
         return self._undo[-1][0] if self._undo else self._base
 
+    def is_applied(self, state: int) -> bool:
+        """Whether the step that led to `state` is not undone."""
+        return any(sid == state for sid, _label, _inverse in self._undo)
+
     @GObject.Property(type=bool, default=False)
     def modified(self) -> bool:
         return self._previewing or self.state != self.saved_state

@@ -503,9 +503,25 @@ def outdated_toasts(ctx):
     from exqui.core.editing.document import Document
 
     win, grid, sheet = ctx.win, ctx.grid, ctx.sheet
+    grid.set_cell_text(9, 8, "1")
+    yield
     win.toast("plain")
     grid.set_cell_text(9, 9, "1")
-    check(win._last_toast is not None, "a plain toast stays after a change")
+    undo(win, 2)
+    check(win._last_toast is not None, "a toast about no change stays")
+    grid.select_range(Range.parse("H1:H2"))
+    win.formula_bar.name_box.set_text("Marker")
+    win.formula_bar.name_box.emit("activate")
+    defined = "Marker" in win._last_toast.get_title()
+    yield
+    grid.set_cell_text(9, 9, "1")
+    stays = win._last_toast is not None
+    undo(win)
+    check(
+        defined and stays and win._last_toast is not None, "one about a change stays after others"
+    )
+    undo(win)
+    check(win._last_toast is None, "and goes away when its change is undone")
 
     def merge():
         grid.select_range(Range.parse("A1:B2"))
@@ -525,8 +541,13 @@ def outdated_toasts(ctx):
     check(merged and win._last_toast is None, "and a change that is not an undo step yet")
     undo(win, 2)
     merged = merge()
+    win.toast("plain")
+    grid.set_cell_text(9, 9, "3")
+    check(merged and win._last_toast is not None, "the next toast is independent of it")
+    undo(win, 2)
+    merged = merge()
     win.set_document(Document(), None)
-    check(merged and win._last_toast is None, "and another workbook")
+    check(merged and win._last_toast is None, "another workbook dismisses it as well")
     yield
 
 
