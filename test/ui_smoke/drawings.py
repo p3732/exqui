@@ -583,8 +583,8 @@ def charts(ctx):
         f"narrow: the settings start with a preview ({top})",
     )
     yield from shot(win, "30f-chart-sidebar-narrow")
-    pane.emit("close")
-    check(not split.get_show_sidebar(), "the close button hides the settings")
+    toggle.emit("clicked")
+    check(not split.get_show_sidebar(), "narrow: the sidebar button hides the settings")
     win.set_default_size(1000, 640)
     yield from frames(4)
     grid._on_context_menu(FakeGesture(cx, cy), 1, cx, cy)

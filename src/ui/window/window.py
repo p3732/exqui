@@ -1831,10 +1831,6 @@ class ExquiWindow(
     def on_chart_changed(self, _sidebar, chart):
         self._on_chart_changed(chart)
 
-    @Gtk.Template.Callback()
-    def on_chart_close(self, _sidebar):
-        self._on_chart_close()
-
     def _name_for_selection(self, grid) -> str | None:
         """A name (seen from this sheet) of exactly the selected range."""
         r, c = grid.selection.active

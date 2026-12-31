@@ -4,193 +4,164 @@ using Gtk 4.0;
 using Adw 1;
 // pane beside the sheet: settings of the selected chart or shown chart sheet, applied at once
 template $ExquiChartSidebar: Adw.Bin {
-  child: Adw.ToolbarView {
-    [top]
-    CenterBox {
-      margin-top: 6;
-      margin-bottom: 6;
-      margin-start: 12;
-      margin-end: 6;
+  child: Adw.PreferencesPage page {
+    Adw.PreferencesGroup {
+      visible: bind template.covers-sheet;
 
-      [start]
-      Label {
-        label: _("Chart");
+      DrawingArea preview {
+        height-request: 160;
 
         styles [
-          "heading",
-        ]
-      }
-
-      [end]
-      Button {
-        focus-on-click: false;
-        icon-name: "sidebar-show-right-symbolic";
-        tooltip-text: _("Close");
-        clicked => $on_close();
-
-        styles [
-          "flat",
+          "card",
         ]
       }
     }
 
-    content: Adw.PreferencesPage page {
-      Adw.PreferencesGroup {
-        visible: bind template.covers-sheet;
+    Adw.PreferencesGroup {
+      title: _("Chart");
 
-        DrawingArea preview {
-          height-request: 160;
+      Adw.ComboRow type_row {
+        title: _("_Type");
+        use-underline: true;
+        use-subtitle: true;
+        notify::selected => $on_changed();
 
-          styles [
-            "card",
-          ]
-        }
-      }
-
-      Adw.PreferencesGroup {
-        Adw.ComboRow type_row {
-          title: _("_Type");
-          use-underline: true;
-          use-subtitle: true;
-          notify::selected => $on_changed();
-
-          model: StringList {
-            strings [
-              _("Column"),
-              _("Bar"),
-              _("Line"),
-              _("Area"),
-              _("Pie"),
-              _("Donut"),
-              _("Scatter"),
-            ]
-          };
-
-          styles [
-            "property",
-          ]
-        }
-
-        Adw.ComboRow grouping_row {
-          title: _("_Grouping");
-          use-underline: true;
-          use-subtitle: true;
-          notify::selected => $on_changed();
-
-          model: StringList {
-            strings [
-              _("Clustered"),
-              _("Stacked"),
-              _("100 %"),
-            ]
-          };
-
-          styles [
-            "property",
-          ]
-        }
-      }
-
-      Adw.PreferencesGroup data_group {
-        title: _("Data");
-
-        Adw.EntryRow range_row {
-          title: _("Data _Range");
-          use-underline: true;
-          changed => $on_range_changed();
-        }
-
-        Adw.SwitchRow transpose_row {
-          title: _("_Transpose");
-          subtitle: _("Series in columns");
-          use-underline: true;
-          notify::active => $on_transpose();
-        }
-      }
-
-      // an $ExquiChartSeriesRow per series
-      Adw.PreferencesGroup series_group {
-        title: _("Series");
-
-        header-suffix: Button {
-          icon-name: "list-add-symbolic";
-          tooltip-text: _("Add Series");
-          valign: center;
-          clicked => $on_add_series();
-
-          styles [
-            "flat",
+        model: StringList {
+          strings [
+            _("Column"),
+            _("Bar"),
+            _("Line"),
+            _("Area"),
+            _("Pie"),
+            _("Donut"),
+            _("Scatter"),
           ]
         };
+
+        styles [
+          "property",
+        ]
       }
 
-      Adw.PreferencesGroup axes_group {
-        title: _("Axes");
+      Adw.ComboRow grouping_row {
+        title: _("_Grouping");
+        use-underline: true;
+        use-subtitle: true;
+        notify::selected => $on_changed();
 
-        $ExquiChartAxisRow value_axis_row {
-          title: _("Value Axis");
-          changed => $on_changed();
-        }
-
-        $ExquiChartAxisRow secondary_axis_row {
-          title: _("Secondary Value Axis");
-          changed => $on_changed();
-        }
-
-        $ExquiChartAxisRow x_axis_row {
-          title: _("Horizontal Value Axis");
-          changed => $on_changed();
-        }
-      }
-
-      Adw.PreferencesGroup {
-        title: _("Labels");
-
-        Adw.EntryRow title_row {
-          title: _("Ti_tle");
-          use-underline: true;
-          changed => $on_changed();
-        }
-
-        Adw.EntryRow x_title_row {
-          title: _("_Horizontal Axis Title");
-          use-underline: true;
-          changed => $on_changed();
-        }
-
-        Adw.EntryRow y_title_row {
-          title: _("_Vertical Axis Title");
-          use-underline: true;
-          changed => $on_changed();
-        }
-
-        Adw.ComboRow legend_row {
-          title: _("_Legend");
-          use-underline: true;
-          use-subtitle: true;
-          notify::selected => $on_changed();
-
-          model: StringList {
-            strings [
-              _("Right"),
-              _("Bottom"),
-              _("Top"),
-              _("Left"),
-              _("None"),
-            ]
-          };
-
-          styles [
-            "property",
+        model: StringList {
+          strings [
+            _("Clustered"),
+            _("Stacked"),
+            _("100 %"),
           ]
-        }
+        };
 
-        Adw.SwitchRow labels_row {
-          title: _("_Data Labels");
-          use-underline: true;
-          notify::active => $on_changed();
-        }
+        styles [
+          "property",
+        ]
       }
-    };
+    }
+
+    Adw.PreferencesGroup data_group {
+      title: _("Data");
+
+      Adw.EntryRow range_row {
+        title: _("Data _Range");
+        use-underline: true;
+        changed => $on_range_changed();
+      }
+
+      Adw.SwitchRow transpose_row {
+        title: _("_Transpose");
+        subtitle: _("Series in columns");
+        use-underline: true;
+        notify::active => $on_transpose();
+      }
+    }
+
+    // an $ExquiChartSeriesRow per series
+    Adw.PreferencesGroup series_group {
+      title: _("Series");
+
+      header-suffix: Button {
+        icon-name: "list-add-symbolic";
+        tooltip-text: _("Add Series");
+        valign: center;
+        clicked => $on_add_series();
+
+        styles [
+          "flat",
+        ]
+      };
+    }
+
+    Adw.PreferencesGroup axes_group {
+      title: _("Axes");
+
+      $ExquiChartAxisRow value_axis_row {
+        title: _("Value Axis");
+        changed => $on_changed();
+      }
+
+      $ExquiChartAxisRow secondary_axis_row {
+        title: _("Secondary Value Axis");
+        changed => $on_changed();
+      }
+
+      $ExquiChartAxisRow x_axis_row {
+        title: _("Horizontal Value Axis");
+        changed => $on_changed();
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Labels");
+
+      Adw.EntryRow title_row {
+        title: _("Ti_tle");
+        use-underline: true;
+        changed => $on_changed();
+      }
+
+      Adw.EntryRow x_title_row {
+        title: _("_Horizontal Axis Title");
+        use-underline: true;
+        changed => $on_changed();
+      }
+
+      Adw.EntryRow y_title_row {
+        title: _("_Vertical Axis Title");
+        use-underline: true;
+        changed => $on_changed();
+      }
+
+      Adw.ComboRow legend_row {
+        title: _("_Legend");
+        use-underline: true;
+        use-subtitle: true;
+        notify::selected => $on_changed();
+
+        model: StringList {
+          strings [
+            _("Right"),
+            _("Bottom"),
+            _("Top"),
+            _("Left"),
+            _("None"),
+          ]
+        };
+
+        styles [
+          "property",
+        ]
+      }
+
+      Adw.SwitchRow labels_row {
+        title: _("_Data Labels");
+        use-underline: true;
+        notify::active => $on_changed();
+      }
+    }
   };
 }
