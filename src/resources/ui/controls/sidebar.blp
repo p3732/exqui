@@ -17,18 +17,19 @@ template $ExquiSidebar: Adw.Bin {
         orientation: vertical;
 
         CenterBox {
-          visible: bind $has_title(template.content as <$ExquiSidebarContent>.title) as <bool>;
-          height-request: 34; // also without a button
           margin-top: 6;
           margin-bottom: 6;
-          margin-start: bind template.content as <$ExquiSidebarContent>.heading-margin;
-          margin-end: bind template.content as <$ExquiSidebarContent>.heading-margin;
+          margin-start: 3; // the text aligned with the content
+          margin-end: bind template.content as <$ExquiSidebarContent>.suffix-margin;
 
-          start-widget: Label {
+          start-widget: MenuButton page_button {
+            focus-on-click: false;
             label: bind template.content as <$ExquiSidebarContent>.title;
+            tooltip-text: _("Switch Sidebar");
+            menu-model: page_menu;
 
             styles [
-              "heading",
+              "flat",
             ]
           };
 
@@ -46,4 +47,35 @@ template $ExquiSidebar: Adw.Bin {
       child: bind template.content as <$ExquiSidebarContent>.footer;
     }
   };
+}
+
+menu page_menu {
+  section {
+    item {
+      label: _("Names");
+      action: "win.sidebar-page";
+      target: "names";
+    }
+
+    item {
+      label: _("Conditional Formatting");
+      action: "win.sidebar-page";
+      target: "conditional";
+    }
+
+    item {
+      label: _("Pivot Table");
+      action: "win.sidebar-page";
+      target: "pivot-table";
+    }
+
+    item {
+      label: _("Scenarios");
+      action: "win.sidebar-page";
+      target: "scenarios";
+    }
+  }
+
+  // an item while there is a chart to edit
+  section chart_section {}
 }

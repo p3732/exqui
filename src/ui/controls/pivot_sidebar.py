@@ -191,7 +191,6 @@ class PivotSidebar(SidebarContent):
 
     def _load_pivot(self, sheet, pivot: PivotTable) -> None:
         self.sheet, self.editing, self._data, self._changed = sheet, pivot, None, False
-        self.title = _("Edit Pivot Table")
         with self._load():
             self.source_row.set_text(_local(pivot.source_text, sheet.name))
             self.name_row.set_text(pivot.name)
@@ -221,7 +220,6 @@ class PivotSidebar(SidebarContent):
         if known and data in (None, self._data):
             return
         self.sheet, self.editing, self._data = sheet, None, data
-        self.title = _("New Pivot Table")
         with self._load():
             self.source_row.set_text(data.to_a1() if data is not None else "")
             self.name_row.set_text(pivots.unique_name(self.workbook))
@@ -387,6 +385,7 @@ class PivotSidebar(SidebarContent):
     def _update(self) -> None:
         """Everything that depends on the inputs."""
         edit = self.editing is not None
+        self.data_group.set_title(_("Edit Pivot Table") if edit else _("New Pivot Table"))
         self.data_group.set_description(
             _("Pivot table on “{sheet}”").format(sheet=self.sheet.name)
             if edit

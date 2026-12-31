@@ -5,6 +5,8 @@ using Adw 1;
 using Gio 2.0;
 // sidebar content: settings of a pivot table or for a new one (see core.pivots)
 template $ExquiPivotSidebar: $ExquiSidebarContent {
+  title: _("Pivot Table");
+
   child: Box {
     orientation: vertical;
     spacing: 24;
@@ -13,8 +15,6 @@ template $ExquiPivotSidebar: $ExquiSidebarContent {
     margin-bottom: 24;
 
     Adw.PreferencesGroup data_group {
-      title: _("Data");
-
       Adw.EntryRow source_row {
         title: _("Source Range");
         changed => $on_source_changed();

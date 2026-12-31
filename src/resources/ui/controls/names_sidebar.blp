@@ -5,10 +5,11 @@ using Adw 1;
 using Gio 2.0;
 // sidebar content: names of the workbook and its sheets
 template $ExquiNamesSidebar: $ExquiSidebarContent {
-  title: bind $heading(name_entries.n-items) as <string>;
-  heading-margin: 26; // as the rows
+  title: _("Names");
+  suffix-margin: 26; // as the rows
 
   heading-suffix: Button add_button {
+    visible: bind name_entries.n-items as <bool>; // else the page has one
     focus-on-click: false;
     icon-name: "list-add-symbolic";
     tooltip-text: _("Add Name");

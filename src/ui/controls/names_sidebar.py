@@ -58,10 +58,6 @@ class NamesSidebar(SidebarContent):
     def page(self, _stack, count: int) -> str:
         return "names" if count else "empty"
 
-    @Gtk.Template.Callback()
-    def heading(self, _sidebar, count: int) -> str:
-        return _("Names") if count else ""
-
     def _create_row(self, item: ListEntry) -> DefinedNameRow:
         row = DefinedNameRow(item=item)
         connect_weak(row, "edit", self._on_row_signal, "edit")

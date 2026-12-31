@@ -69,8 +69,9 @@ class SidebarMixin:
             self._last_chart = key
             if self._page_open and not self._chart_open and chart is not None:
                 self._chart_open = True  # not again if the user goes back to the page
-        if self._chart_open and (chart is None or self._blocked_reason("edit-chart")):
-            self._chart_open = False
+        editable = chart is not None and not self._blocked_reason("edit-chart")
+        self._chart_open = self._chart_open and editable
+        self.sidebar.offer_chart(editable)
         if self._chart_open:
             self.chart_sidebar.show_chart(self.workbook, *chart, self.locale)
             self._show_in_sidebar(self.chart_sidebar)
@@ -89,6 +90,8 @@ class SidebarMixin:
         for name in PAGES:
             state = GLib.Variant.new_boolean(self._is_page_shown(name))
             self.lookup_action(name).set_state(state)
+        page = "chart" if self._chart_open else page or ""
+        self.lookup_action("sidebar-page").set_state(GLib.Variant.new_string(page))
         shown = self._chart_open or self._page_open
         self.lookup_action("sidebar").set_state(GLib.Variant.new_boolean(shown))
         self.sidebar_split.set_show_sidebar(shown)
@@ -97,7 +100,8 @@ class SidebarMixin:
         if self.sidebar.props.content is content:
             return
         focus = self.get_focus()
-        if focus is not None and focus.is_ancestor(self.sidebar):
+        in_menu = focus is not None and focus.is_ancestor(self.sidebar.page_button)
+        if focus is not None and focus.is_ancestor(self.sidebar) and not in_menu:
             self._focus_grid()  # else no widget has it once the old content is gone
         self.sidebar.props.content = content
 
@@ -124,6 +128,13 @@ class SidebarMixin:
         self._sidebar_page = name
         self._chart_open = False
         self._update_sidebar()
+
+    def _switch_page(self, name: str) -> None:
+        """One of PAGES or "chart"."""
+        if name == "chart":
+            self._edit_chart()
+        elif not self._is_page_shown(name):
+            self._toggle_page(name)
 
     # ------------------------------------------------------------- names
 
