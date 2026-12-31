@@ -6,7 +6,7 @@
 from exqui.core.base.address import MAX_COLS, MAX_ROWS, Range
 from exqui.core.features import filters
 from exqui.core.model.filter_state import CONDITIONS
-from gi.repository import Adw, Gdk, Gtk
+from gi.repository import Adw, Gdk, GLib, Gtk
 
 from .util import (
     FakeGesture,
@@ -35,7 +35,6 @@ def scenarios(ctx):
     win, wb, grid, sheet = ctx.win, ctx.wb, ctx.grid, ctx.sheet
     from exqui.core.editing.commands import SetCells as _SetCells
     from exqui.core.model.sheet import DEFAULT_STYLE as _STYLE
-    from exqui.ui.dialog.scenario_dialog import ScenarioDialog
 
     sheets_before = len(wb.sheets)
     win.document.execute(
@@ -44,34 +43,35 @@ def scenarios(ctx):
         )
     )
     grid.select_range(Range.parse("Z1:Z2"))
-    dialog = ScenarioDialog(win)
-    dialog.present(win)
+    win.activate_action("win.scenarios", None)
     yield
-    rows = dialog._value_rows
+    sidebar = win.scenario_sidebar
+    rows = sidebar._value_rows
     check(
-        dialog.empty_group.get_visible()
+        win.sidebar.props.content is sidebar
+        and not sidebar.list_group.get_visible()
         and list(rows) == [(0, 25), (1, 25)]
         and [r.get_text() for r in rows.values()] == ["10", "3"],
-        "scenario dialog: the selection's cells with their current values",
+        "scenario sidebar: the selection's cells with their current values",
     )
-    dialog.name_row.set_text("Best")
+    sidebar.name_row.set_text("Best")
     rows[(0, 25)].set_text("12")
-    check(dialog.save_button.get_sensitive(), "a named scenario with constants can be added")
-    dialog.on_save()
+    check(sidebar.save_button.get_sensitive(), "a named scenario with constants can be added")
+    sidebar.on_save()
     check(
         len(sheet.scenarios) == 1
         and sheet.scenarios[0].cells == (((0, 25), "12"), ((1, 25), "3"))
-        and dialog.list_group.get_visible(),
+        and sidebar.list_group.get_visible(),
         f"scenario added ({sheet.scenarios})",
     )
-    dialog.show_scenario(sheet.scenarios[0])
+    sidebar.scenario_list.get_row_at_index(0).emit("show-scenario")
     check_eq(sheet.value(2, 25), 36, "Show writes the scenario's values")
     undo(win)
     check_eq(sheet.value(2, 25), 30, "showing a scenario is undoable")
-    dialog.result_row.set_text("Z3")
-    check(dialog.summary_button.get_sensitive(), "summary needs result cells")
-    yield from shot(dialog, "07c-scenarios")
-    dialog.on_summary()
+    sidebar.result_row.set_text("Z3")
+    check(sidebar.summary_button.get_sensitive(), "summary needs result cells")
+    yield from shot(win, "07c-scenarios")
+    sidebar.on_summary()
     yield
     report = wb.sheets[wb.sheets.index(sheet) + 1]
     check(
@@ -88,6 +88,126 @@ def scenarios(ctx):
     )
     win.select_sheet(sheet)
     yield
+
+
+def scenario_sidebar(ctx):
+    """Following the selection, typed inputs, editing, undo, protection."""
+    from exqui.core.base.address import Axis
+    from exqui.core.editing.commands import InsertLines, SetSheetAttr
+    from exqui.core.model.protection import SheetProtection
+
+    win, grid, sheet, loc = ctx.win, ctx.grid, ctx.sheet, ctx.loc
+    sidebar = win.scenario_sidebar
+
+    def cells():
+        return sidebar.cells_row.get_text(), [r.get_text() for r in sidebar._value_rows.values()]
+
+    grid.select_range(Range.parse("C2"))
+    grid.grab_focus()
+    win.activate_action("win.names", None)
+    yield from frames(2)
+    width = win.sidebar.get_width()
+    win.activate_action("win.scenarios", None)
+    yield from frames(2)
+    check(win.sidebar.get_width() == width, f"as wide as other pages ({width})")
+    check(cells() == ("C2", ["4"]) and win.get_focus() is grid, f"for the active cell ({cells()})")
+    sidebar.name_row.set_text("High")
+    grid.select_range(Range.parse("C2:C4"))
+    check_eq(cells(), ("C2:C4", ["4", "12", "7"]), "the cells follow the selection, the name stays")
+    grid.set_cell_text(1, 2, "5")
+    check_eq(cells()[1], ["5", "12", "7"], "and so do their values")
+    grid.select_range(Range.parse("A1:Z99"))
+    check_eq(cells()[0], "C2:C4", "too many cells keep the last ones")
+    sidebar._value_rows[(1, 2)].set_text("50")
+    grid.select_range(Range.parse("B2"))
+    check(
+        cells() == ("C2:C4", ["50", "12", "7"]) and sidebar.cancel_button.get_visible(),
+        "typed values stay with their cells",
+    )
+    sidebar.cells_row.set_text("C2, B3")
+    check_eq(cells()[1], ["50", f"0{loc.decimal}25"], "typed cells keep the typed values")
+    sidebar.save_button.emit("clicked")
+    scenario = sheet.scenarios[0]
+    check(
+        scenario.name == "High"
+        and scenario.cells == (((1, 2), "50"), ((2, 1), "0.25"))
+        and cells() == ("B2", [f"1{loc.decimal}5"])
+        and sidebar.name_row.get_text() == "",
+        f"added, the inputs are for the selection again ({scenario})",
+    )
+    row = sidebar.scenario_list.get_row_at_index(0)
+    row.emit("show-scenario")
+    title = GLib.markup_escape_text(_("Showing scenario “{name}”").format(name="High"))
+    check(
+        sheet.value(1, 2) == 50 and win._last_toast.get_title() == title,
+        "show: its values in the sheet, with a message",
+    )
+    undo(win)
+    yield
+    row.emit("edit")
+    check(
+        cells() == ("C2, B3", ["50", f"0{loc.decimal}25"])
+        and win.get_focus().is_ancestor(sidebar.name_row)
+        and sidebar.save_button.get_label() == _("_Save"),
+        "edit: loads the scenario and goes to its name",
+    )
+    sidebar.comment_row.set_text("best case")
+    grid.select_range(Range.parse("A1"))
+    check(cells()[0] == "C2, B3", "an edited scenario keeps its cells")
+    sidebar.save_button.emit("clicked")
+    check(
+        len(sheet.scenarios) == 1 and sheet.scenarios[0].comment == "best case",
+        "saving replaces it",
+    )
+    sidebar.edit(sheet.scenarios[0])
+    undo(win)
+    check(
+        sidebar.editing is None and sidebar.name_row.get_text() == "",
+        "undo ends editing a changed scenario",
+    )
+    sidebar.edit(sheet.scenarios[0])
+    win.document.execute(InsertLines(sheet, Axis.ROW, 9, 1))
+    check(sidebar.editing is sheet.scenarios[0], "other changes do not")
+    win.activate_action("win.add-sheet", None)
+    yield
+    check(
+        sidebar.editing is None and not sidebar.list_group.get_visible(),
+        "another sheet has its own scenarios",
+    )
+    sidebar._value_rows[(0, 0)].set_text("typed")
+    win.select_sheet(sheet)
+    yield
+    check(
+        cells() == ("A1", ["Item"]) and not sidebar.cancel_button.get_visible(),
+        f"typed values are dropped on another sheet ({cells()})",
+    )
+    win.document.execute(SetSheetAttr(sheet, "protection", SheetProtection()))
+    row = sidebar.scenario_list.get_row_at_index(0)
+    buttons = [b.is_sensitive() for b in find_buttons_in(row)]
+    check(
+        not sidebar.edit_group.is_sensitive() and buttons == [True, False, False],
+        f"protected sheet: scenarios are only shown ({buttons})",
+    )
+    undo(win)
+    sidebar.scenario_list.get_row_at_index(0).emit("delete")
+    check(not sheet.scenarios and not sidebar.list_group.get_visible(), "deleted")
+    undo(win)
+    sidebar.name_row.set_text("Unsaved")
+    win.activate_action("win.scenarios", None)
+    closed = not win.sidebar_split.get_show_sidebar()
+    win.activate_action("win.scenarios", None)
+    check(closed and sidebar.name_row.get_text() == "", "closing drops the inputs")
+    win.set_default_size(360, 500)
+    yield from frames(4)
+    x = win.sidebar.compute_bounds(win)[1].get_x()
+    check(x >= 60, f"narrow: fits into the sidebar ({x})")
+    yield from shot(win, "07g-scenarios-narrow")
+    sidebar.summary_button.emit("clicked")
+    yield from frames(2)
+    check(
+        win.current_sheet() is not sheet and not win.sidebar_split.get_show_sidebar(),
+        "narrow: the sidebar makes room for the summary",
+    )
 
 
 def pivot_tables(ctx):

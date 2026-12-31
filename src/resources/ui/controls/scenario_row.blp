@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 The Exqui Contributors
 using Gtk 4.0;
 using Adw 1;
-// scenario manager: a scenario (title), its changing cells and comment (subtitle)
+// scenario sidebar: a scenario (title), its changing cells and comment (subtitle)
 template $ExquiScenarioRow: Adw.ActionRow {
   title: bind template.item as <$ExquiListEntry>.title;
   subtitle: bind template.item as <$ExquiListEntry>.subtitle;
@@ -12,6 +12,7 @@ template $ExquiScenarioRow: Adw.ActionRow {
   Button {
     icon-name: "media-playback-start-symbolic";
     valign: center;
+    focus-on-click: false;
     tooltip-text: _("Show");
     clicked => $on_show();
 
@@ -24,7 +25,9 @@ template $ExquiScenarioRow: Adw.ActionRow {
   Button {
     icon-name: "document-edit-symbolic";
     valign: center;
+    focus-on-click: false;
     tooltip-text: _("Edit");
+    sensitive: bind template.editable;
     clicked => $on_edit();
 
     styles [
@@ -36,7 +39,9 @@ template $ExquiScenarioRow: Adw.ActionRow {
   Button {
     icon-name: "user-trash-symbolic";
     valign: center;
+    focus-on-click: false;
     tooltip-text: _("Delete");
+    sensitive: bind template.editable;
     clicked => $on_delete();
 
     styles [

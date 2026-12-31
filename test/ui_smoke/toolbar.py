@@ -1136,7 +1136,12 @@ def _section_menu(win, group):
         ],
         {
             "data": ["win.pivot-table", "win.filter"],
-            "rules": ["win.conditional", "win.circle-invalid", "win.protect-sheet"],
+            "rules": [
+                "win.conditional",
+                "win.circle-invalid",
+                "win.scenarios",
+                "win.protect-sheet",
+            ],
         }.get(section, []),
         f"{section} section: only actions with a state are toggles for screen readers",
     )

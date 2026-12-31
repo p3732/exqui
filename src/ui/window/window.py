@@ -43,6 +43,7 @@ from ..controls.conditional_sidebar import ConditionalSidebar
 from ..controls.formula_bar import FormulaBar  # noqa: F401  (used in window.blp)
 from ..controls.names_sidebar import NamesSidebar
 from ..controls.pivot_sidebar import PivotSidebar
+from ..controls.scenario_sidebar import ScenarioSidebar
 from ..controls.selection_indicator import SelectionIndicator  # noqa: F401  (used in window.blp)
 from ..controls.sheet_switcher import SheetSwitcher  # noqa: F401  (used in window.blp)
 from ..controls.sidebar import Sidebar
@@ -54,7 +55,6 @@ from ..dialog.name_dialog import NameDialog
 from ..dialog.note_dialog import NoteDialog
 from ..dialog.picture_border_dialog import PictureBorderDialog
 from ..dialog.protect_dialog import ProtectDialog, unprotect
-from ..dialog.scenario_dialog import ScenarioDialog
 from ..dialog.sort_dialog import SortDialog
 from ..dialog.table_dialog import TableDialog, TableOptionsDialog
 from ..dialog.validation_alert import ValidationAlert
@@ -229,7 +229,6 @@ SINGLE_RANGE = frozenset(
         "toggle-merge",
         "validation",
         "add-name",
-        "scenarios",
         "create-table",
         "table-options",
         "sort-ascending",
@@ -277,6 +276,7 @@ class ExquiWindow(
     chart_sidebar: ChartSidebar = Gtk.Template.Child()
     conditional_sidebar: ConditionalSidebar = Gtk.Template.Child()
     pivot_sidebar: PivotSidebar = Gtk.Template.Child()
+    scenario_sidebar: ScenarioSidebar = Gtk.Template.Child()
     tab_view = Gtk.Template.Child()
     selection_slot: Gtk.Box = Gtk.Template.Child()
     selection_button: Gtk.MenuButton = Gtk.Template.Child()
@@ -553,7 +553,6 @@ class ExquiWindow(
             )
         add("add-name", open_dialog(NameDialog))
         add("validation", open_dialog(ValidationDialog))
-        add("scenarios", open_dialog(ScenarioDialog))
         add("choose-from-list", on_grid(lambda g: g.show_list()))
         add("edit-note", open_dialog(NoteDialog))
         add("delete-notes", on_grid(lambda g: g.delete_notes()))
@@ -1125,6 +1124,7 @@ class ExquiWindow(
             self._syncing = False
         for content in (self.chart_sidebar, self.conditional_sidebar, self.pivot_sidebar):
             content.clear()  # they keep the last workbook
+        self.scenario_sidebar.reset()
         self._document_signals.set_target(document)
         self._history_signals.set_target(document.history)
         self._history_bindings.set_source(document.history)
@@ -1860,6 +1860,22 @@ class ExquiWindow(
     @Gtk.Template.Callback()
     def on_pivot_delete(self, _sidebar, sheet, pivot):
         self._on_pivot_delete(sheet, pivot)
+
+    @Gtk.Template.Callback()
+    def on_scenario_show(self, _sidebar, scenario):
+        self._on_scenario_show(scenario)
+
+    @Gtk.Template.Callback()
+    def on_scenario_save(self, _sidebar, old, new):
+        self._on_scenario_save(old, new)
+
+    @Gtk.Template.Callback()
+    def on_scenario_delete(self, _sidebar, scenario):
+        self._on_scenario_delete(scenario)
+
+    @Gtk.Template.Callback()
+    def on_scenario_summary(self, _sidebar, shown: list, positions: list):
+        self._on_scenario_summary(shown, positions)
 
     @Gtk.Template.Callback()
     def on_chart_changed(self, _sidebar, chart):
