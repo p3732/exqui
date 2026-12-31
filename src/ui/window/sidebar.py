@@ -45,6 +45,7 @@ class SidebarHost(Protocol):
     _page_open: bool
     _chart_open: bool  # over the page, which comes back once it closes
     _last_chart: tuple | None  # (sheet id, drawing index), to notice another one
+    _shown_chart: tuple | None  # (sheet, number of drawings, index, drawing)
     grid: Callable[[], GridView | None]
     current_sheet: Callable
     goto_name: Callable
@@ -72,7 +73,11 @@ class SidebarMixin:
         editable = chart is not None and not self._blocked_reason("edit-chart")
         self._chart_open = self._chart_open and editable
         self.sidebar.offer_chart(editable)
+        self._shown_chart = None
         if self._chart_open:
+            sheet, index, _chart = chart
+            if index is not None:
+                self._shown_chart = sheet, len(sheet.drawings), index, sheet.drawings[index]
             self.chart_sidebar.show_chart(self.workbook, *chart, self.locale)
             self._show_in_sidebar(self.chart_sidebar)
         elif self._page_open:
@@ -276,14 +281,27 @@ class SidebarMixin:
 
     def _current_chart(self) -> tuple | None:
         """(sheet, drawing index, chart) of the selected chart or shown chart sheet (index
-        None)."""
+        None), else of the one with open settings, unless a page is behind them."""
         sheet, grid = self.current_sheet(), self.grid()
         if sheet is not None and sheet.chart is not None:
             return sheet, None, sheet.chart
         drawing = grid.selected_drawing() if grid is not None else None
-        if drawing is None or drawing.chart is None:
+        if drawing is not None and drawing.chart is not None:
+            return sheet, grid.drawing, drawing.chart
+        if self._chart_open and not self._page_open:
+            return self._find_shown_chart(sheet)
+        return None
+
+    def _find_shown_chart(self, sheet) -> tuple | None:
+        """Other drawings may have been added, moved or deleted since."""
+        if self._shown_chart is None or self._shown_chart[0] is not sheet:
             return None
-        return sheet, grid.drawing, drawing.chart
+        _sheet, count, index, shown = self._shown_chart
+        drawings = sheet.drawings
+        found = next((i for i, d in enumerate(drawings) if d is shown), None)
+        if found is None and len(drawings) == count and drawings[index].chart is not None:
+            found = index  # edited or moved with its cells
+        return (sheet, found, drawings[found].chart) if found is not None else None
 
     def _insert_chart(self) -> None:
         """Insert a chart of the selection (or the region around the active cell) and open its

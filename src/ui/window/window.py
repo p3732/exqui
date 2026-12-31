@@ -367,7 +367,7 @@ class ExquiWindow(
         self.locale = system_locale()
         self._sidebar_page = "names"
         self._page_open = self._chart_open = False
-        self._last_chart = None
+        self._last_chart = self._shown_chart = None
         self._narrow = False
         self._zoom = 100  # percent, all sheets
         self._search_matches: list = []

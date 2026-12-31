@@ -665,6 +665,76 @@ def charts(ctx):
     check(not failed, f"all chart types draw ({len(variants)} variants, failed: {failed})")
 
 
+def chart_settings_stay(ctx):
+    """Without a selected chart, until the sheet changes."""
+    from dataclasses import replace
+
+    from exqui.core.base.address import Axis
+    from exqui.core.editing.commands import InsertLines, SetDrawings
+
+    win, grid, sheet = ctx.win, ctx.grid, ctx.sheet
+    pane, split = win.chart_sidebar, win.sidebar_split
+
+    def shown():
+        return split.get_show_sidebar() and win.sidebar.props.content is pane
+
+    for _chart in range(2):
+        grid.select_range(Range.parse("A1:B4"))
+        win.activate_action("win.insert-chart", None)
+    grid.select_range(Range.parse("A1"))
+    grid.select_drawing(None)
+    yield
+    check(shown() and grid.selected_drawing() is None, "settings stay without a selected chart")
+    pane.title_row.set_text("Second")
+    yield
+    titles = [d.chart.title for d in sheet.drawings]
+    check(titles[1] == "Second" != titles[0] and shown(), f"and still change it ({titles})")
+    win.document.execute(InsertLines(sheet, Axis.ROW, 0, 1))
+    check(shown() and pane.title_row.get_text() == "Second", "also after inserting a row")
+    win.document.execute(SetDrawings(sheet, sheet.drawings[1:]))
+    pane.title_row.set_text("Still second")
+    yield
+    check(
+        len(sheet.drawings) == 1 and sheet.drawings[0].chart.title == "Still second",
+        "and after deleting another chart",
+    )
+    win.activate_action("win.sidebar", None)
+    closed = not split.get_show_sidebar()
+    win.activate_action("win.sidebar", None)
+    check(
+        closed and win.sidebar.props.content is win.names_sidebar,
+        "closed and opened again: no chart is selected",
+    )
+    grid.select_drawing(0)
+    grid.select_drawing(None)
+    check(win.sidebar.props.content is win.names_sidebar, "a page opened before comes back")
+    win.activate_action("win.sidebar", None)
+    win.activate_action("win.add-sheet", None)
+    yield
+    other = win.current_sheet()
+    win.document.execute(SetDrawings(other, sheet.drawings))
+    win.select_sheet(sheet)
+    yield
+    grid = win.grid()
+    grid.select_drawing(0)
+    win.activate_action("win.sidebar", None)
+    grid.select_drawing(None)
+    before = shown()
+    win.select_sheet(other)
+    yield
+    check(before and not split.get_show_sidebar(), "another sheet closes them, even with a chart")
+    win.select_sheet(sheet)
+    yield
+    win.grid().select_drawing(0)
+    win.activate_action("win.edit-chart", None)
+    win.grid().select_drawing(None)
+    chart = sheet.drawings[0]
+    win.document.execute(SetDrawings(sheet, [chart, replace(chart, name="Copy")]))
+    before = shown()
+    win.document.execute(SetDrawings(sheet, sheet.drawings[1:]))
+    check(before and not split.get_show_sidebar(), "deleting the chart closes them, others or not")
+
+
 def chart_sheets(ctx):
     """Move a chart to its own sheet, edit and print it there, move it back."""
     win, wb, grid, sheet, outdir = ctx.win, ctx.wb, ctx.grid, ctx.sheet, ctx.outdir
