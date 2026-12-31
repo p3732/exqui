@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 The Exqui Contributors
+using Gtk 4.0;
+using Adw 1;
+using Gio 2.0;
+// sidebar content: settings of a pivot table or for a new one (see core.pivots)
+template $ExquiPivotSidebar: $ExquiSidebarContent {
+  child: Box {
+    orientation: vertical;
+    spacing: 24;
+    margin-start: 12;
+    margin-end: 12;
+    margin-bottom: 24;
+
+    Adw.PreferencesGroup data_group {
+      title: _("Data");
+
+      Adw.EntryRow source_row {
+        title: _("Source Range");
+        changed => $on_source_changed();
+      }
+
+      Adw.EntryRow name_row {
+        title: _("Name");
+        changed => $on_changed();
+      }
+
+      Adw.SwitchRow new_sheet_row {
+        title: _("Put on a New Sheet");
+        active: true;
+        notify::active => $on_changed();
+      }
+
+      Adw.EntryRow location_row {
+        title: _("Location");
+        tooltip-text: _("Top-left cell of the pivot table on this sheet");
+        changed => $on_changed();
+      }
+    }
+
+    // per entry of field_entries a $ExquiPivotRoleRow and $ExquiPivotFunctionRow (in Python)
+    Adw.PreferencesGroup fields_group {
+      title: _("Fields");
+      description: _("Group by rows and columns, summarize values, or filter by a column");
+    }
+
+    // an expander with the shown items per filter field
+    Adw.PreferencesGroup filters_group {
+      title: _("Filters");
+      visible: false;
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Totals");
+
+      Adw.SwitchRow row_totals_row {
+        title: _("Grand Total Row");
+        active: true;
+      }
+
+      Adw.SwitchRow col_totals_row {
+        title: _("Grand Total Columns");
+        subtitle: _("With column fields");
+        active: true;
+      }
+    }
+
+    Button delete_button {
+      label: _("_Delete");
+      use-underline: true;
+      halign: center;
+      clicked => $on_delete();
+
+      styles [
+        "pill",
+        "destructive-action",
+      ]
+    }
+  };
+
+  footer: Box {
+    halign: center;
+    spacing: 6;
+    margin-top: 6;
+    margin-bottom: 6;
+    margin-start: 12;
+    margin-end: 12;
+    // back to the saved settings
+    Button cancel_button {
+      label: _("_Cancel");
+      use-underline: true;
+      can-shrink: true;
+      clicked => $on_cancel();
+    }
+
+    Button apply_button {
+      use-underline: true;
+      can-shrink: true;
+      clicked => $on_apply();
+
+      styles [
+        "suggested-action",
+      ]
+    }
+  };
+}
+
+// the source's columns, their roles and functions
+Gio.ListStore field_entries {
+  item-type: typeof<$ExquiPivotField>;
+}

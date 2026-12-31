@@ -1135,7 +1135,7 @@ def _section_menu(win, group):
             if b.get_accessible_role() != Gtk.AccessibleRole.BUTTON
         ],
         {
-            "data": ["win.filter"],
+            "data": ["win.pivot-table", "win.filter"],
             "rules": ["win.conditional", "win.circle-invalid", "win.protect-sheet"],
         }.get(section, []),
         f"{section} section: only actions with a state are toggles for screen readers",

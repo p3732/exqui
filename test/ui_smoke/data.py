@@ -95,7 +95,6 @@ def pivot_tables(ctx):
     win, wb, grid, sheet = ctx.win, ctx.wb, ctx.grid, ctx.sheet
     from exqui.core.editing.commands import SetCells as _SetCells
     from exqui.core.model.sheet import DEFAULT_STYLE as _STYLE
-    from exqui.ui.dialog.pivot_dialog import PivotDialog
 
     sheets_before = len(wb.sheets)
     from exqui.core.editing import pivot_refresh
@@ -114,16 +113,16 @@ def pivot_tables(ctx):
     grid.select_range(Range.parse("AA1:AB4"))
     win.activate_action("win.pivot-table", None)
     yield
-    dialog = win.get_visible_dialog()
+    sidebar = win.pivot_sidebar
     check(
-        isinstance(dialog, PivotDialog)
-        and dialog.source_row.get_text() == "AA1:AB4"
-        and [f.role for f in dialog._fields] == ["rows", "values"]
-        and dialog.apply_button.get_sensitive(),
-        "pivot dialog proposes rows of the text column and the sum of the number column",
+        win.sidebar.props.content is sidebar
+        and sidebar.source_row.get_text() == "AA1:AB4"
+        and [f.role for f in sidebar._fields] == ["rows", "values"]
+        and sidebar.apply_button.get_sensitive(),
+        "pivot sidebar proposes rows of the text column and the sum of the number column",
     )
-    yield from shot(dialog, "07d-pivot-dialog")
-    dialog.on_apply()
+    yield from shot(win, "07d-pivot-sidebar")
+    sidebar.apply_button.emit("clicked")
     yield
     pivot_sheet = win.current_sheet()
     pgrid = win.grid()
@@ -134,6 +133,14 @@ def pivot_tables(ctx):
         == [["Region", "Sum of Sales"], ["North", 15], ["South", 20], ["Grand Total", 35]],
         "the pivot table appears on a new sheet",
     )
+    check(
+        sidebar.editing is pivot_sheet.pivots[0]
+        and sidebar.title == _("Edit Pivot Table")
+        and sidebar.delete_button.get_visible()
+        and not sidebar.apply_button.get_sensitive(),
+        "the sidebar then shows its settings",
+    )
+    yield from shot(win, "07e-pivot-settings")
     pgrid.select_range(Range.parse("B2"))
     type_text(pgrid, "99")
     check_eq(pivot_sheet.value(1, 1), 15, "pivot output cannot be typed over")
@@ -147,22 +154,137 @@ def pivot_tables(ctx):
     check_eq(pivot_sheet.value(1, 1), 105, "the pivot table follows its data by itself")
     check(not win._pivot_refresher._source.added, "no refresh pending without changes")
     pivot_refresh.MIN_INTERVAL = 5.0
-    win.activate_action("win.pivot-table", None)  # active cell B2 is in the output
-    yield
-    dialog = win.get_visible_dialog()
-    check(
-        isinstance(dialog, PivotDialog)
-        and dialog.editing is pivot_sheet.pivots[0]
-        and dialog.delete_button.get_visible(),
-        "the action edits the pivot at the active cell",
-    )
-    dialog.close()
-    yield
+    win.activate_action("win.pivot-table", None)
+    check(not win.sidebar_split.get_show_sidebar(), "the same action closes the sidebar")
     undo(win, 3)  # data change, pivot, data
     yield
     check(len(wb.sheets) == sheets_before and not sheet.cells.get((0, 26)), "pivot steps undone")
     win.select_sheet(sheet)
     yield
+
+
+def pivot_sidebar(ctx):
+    """Following the selection, changed inputs, undo, deletion."""
+    from exqui.core.editing.commands import SetCells
+    from exqui.core.model.sheet import DEFAULT_STYLE
+    from exqui.ui.controls.pivot_sidebar import ROLES
+
+    win, grid, sheet = ctx.win, ctx.grid, ctx.sheet
+    sidebar = win.pivot_sidebar
+    data = {(0, 26): "Region", (0, 27): "Kind", (0, 28): "Sales"}
+    for r, row in enumerate((("North", "a", "10"), ("South", "b", "20"), ("North", "b", "5")), 1):
+        data |= {(r, 26 + c): text for c, text in enumerate(row)}
+    win.document.execute(SetCells(sheet, {p: (v, DEFAULT_STYLE) for p, v in data.items()}))
+
+    def source():
+        return sidebar.source_row.get_text()
+
+    grid.select_range(Range.parse("B2"))
+    grid.grab_focus()
+    win.activate_action("win.pivot-table", None)
+    check(source() == "A1:D5" and win.get_focus() is grid, "data around the active cell")
+    grid.select_range(Range.parse("AB3"))
+    waits = source() == "A1:D5"
+    yield from until(lambda: source() != "A1:D5", 60)
+    check(waits and source() == "AA1:AC4", f"other data after a short wait ({source()})")
+    grid.select_range(Range.parse("AZ90"))
+    yield from until(lambda: not sidebar._selection_timer.added, 60)
+    check(source() == "AA1:AC4", "an empty cell keeps the source")
+    sidebar._fields[1].role_index = ROLES.index("filter")
+    switches = sidebar._filter_rows["Kind"][1]
+    switches["a"].set_active(False)
+    grid.select_range(Range.parse("B2"))
+    yield from until(lambda: not sidebar._selection_timer.added, 60)
+    check(
+        source() == "AA1:AC4"
+        and sidebar.cancel_button.get_visible()
+        and not sidebar._filter_rows["Kind"][1]["a"].get_active(),
+        "changed inputs stay when the selection changes",
+    )
+    win.document.execute(
+        SetCells(sheet, {(4, 26): ("East", DEFAULT_STYLE), (4, 27): ("c", DEFAULT_STYLE)})
+    )
+    sidebar.source_row.set_text("AA1:AC5")
+    shown = {i: row.get_active() for i, row in sidebar._filter_rows["Kind"][1].items()}
+    check_eq(shown, {"a": False, "b": True, "c": False}, "a larger source keeps the filter")
+    sidebar.source_row.set_text("AA1:")
+    check(
+        sidebar.source_row.has_css_class("error")
+        and not sidebar.apply_button.get_sensitive()
+        and len(sidebar._fields) == 3,
+        "an incomplete range is marked, the fields stay",
+    )
+    sidebar.cancel_button.emit("clicked")
+    check(
+        source() == "A1:D5" and not sidebar.cancel_button.get_visible(),
+        "canceling goes back to the selected data",
+    )
+    grid.select_range(Range.parse("AA1:AC4"))
+    yield from until(lambda: source() == "AA1:AC4", 60)
+    sidebar.new_sheet_row.set_active(False)
+    sidebar.location_row.set_text("AF1")
+    sidebar.apply_button.emit("clicked")
+    yield
+    check(
+        [sheet.value(1, 31), sheet.value(1, 32)] == ["North", 15]
+        and grid.selection.active == (0, 31)
+        and sidebar.editing is sheet.pivots[0],
+        "inserted on this sheet and selected",
+    )
+    sidebar._fields[2].function_index = 1  # count
+    win.activate_action("win.add-sheet", None)
+    yield
+    check(
+        sidebar.editing is sheet.pivots[0] and sidebar._fields[2].function == "count",
+        "unsaved changes stay on another sheet",
+    )
+    sidebar.apply_button.emit("clicked")
+    yield
+    check(
+        win.current_sheet() is sheet
+        and sheet.value(1, 32) == 2
+        and not sidebar.cancel_button.get_visible(),
+        f"saving them shows the pivot table ({sheet.value(1, 32)})",
+    )
+    sidebar.name_row.set_text("Other")
+    undo(win)
+    yield
+    check(
+        sidebar.name_row.get_text() == sheet.pivots[0].name
+        and sidebar._fields[2].function == "sum"
+        and not sidebar.cancel_button.get_visible(),
+        "undo shows the settings from before",
+    )
+    sidebar.delete_button.emit("clicked")
+    yield
+    check(
+        not sheet.pivots and sidebar.editing is None and sheet.value(1, 31) is None,
+        "deleted, the sidebar is for a new one",
+    )
+    undo(win)
+    yield
+    grid.select_range(Range.parse("AF2"))
+    editing = sidebar.editing is not None
+    undo(win, 2)  # added sheet, pivot table
+    check(editing and sidebar.editing is None and not sheet.pivots, "gone with its insertion")
+    sidebar.name_row.set_text("Unsaved")
+    win.activate_action("win.sidebar", None)
+    win.activate_action("win.sidebar", None)
+    check(
+        win.sidebar.props.content is sidebar and sidebar.name_row.get_text() != "Unsaved",
+        "closing the sidebar drops unsaved changes",
+    )
+    win.set_default_size(360, 500)
+    yield from frames(4)
+    bounds = win.sidebar.compute_bounds(win)[1]
+    footer = sidebar.footer.compute_bounds(win)[1]
+    check(
+        bounds.get_x() >= 60
+        and sidebar.apply_button.get_mapped()
+        and footer.get_y() + footer.get_height() <= bounds.get_y() + bounds.get_height(),
+        f"narrow: fits, the buttons stay below the settings ({bounds.get_x()})",
+    )
+    yield from shot(win, "07f-pivot-narrow")
 
 
 def data_validation(ctx):

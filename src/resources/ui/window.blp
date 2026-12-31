@@ -367,6 +367,11 @@ $ExquiConditionalSidebar conditional_sidebar {
   changed => $on_rules_changed();
 }
 
+$ExquiPivotSidebar pivot_sidebar {
+  apply => $on_pivot_apply();
+  delete => $on_pivot_delete();
+}
+
 $ExquiChartSidebar chart_sidebar {
   covers-sheet: bind sidebar_split.collapsed;
   changed => $on_chart_changed();

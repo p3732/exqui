@@ -72,6 +72,7 @@ STEPS = [
     files.remote,
     data.scenarios,
     data.pivot_tables,
+    data.pivot_sidebar,
     grid.scrolling,
     grid.text_overflow,
     grid.mouse,

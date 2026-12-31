@@ -2,14 +2,15 @@
 # SPDX-FileCopyrightText: 2026 The Exqui Contributors
 
 """Window mixin: pane beside the sheet with the defined names, the conditional formatting or the
-settings of a chart."""
+settings of a pivot table or chart."""
 
 from collections.abc import Callable
 from typing import Protocol
 
 from gi.repository import Adw, GLib
 
-from ...core.editing import navigation
+from ...core.base.address import Range
+from ...core.editing import book_ops, navigation
 from ...core.editing.commands import SetConditional, SetName, SetSheetAttr
 from ...core.editing.document import Document
 from ...core.editing.preview import PREVIEW_TIMEOUT
@@ -18,6 +19,7 @@ from ...core.model.workbook import Workbook
 from ..controls.chart_sidebar import ChartSidebar
 from ..controls.conditional_sidebar import ConditionalSidebar
 from ..controls.names_sidebar import NamesSidebar
+from ..controls.pivot_sidebar import PivotSidebar
 from ..controls.sidebar import Sidebar, SidebarContent
 from ..dialog.name_dialog import NameDialog
 from ..grid.view import GridView
@@ -31,6 +33,7 @@ class SidebarHost(Protocol):
     names_sidebar: NamesSidebar
     chart_sidebar: ChartSidebar
     conditional_sidebar: ConditionalSidebar
+    pivot_sidebar: PivotSidebar
     document: Document
     workbook: Workbook
     locale: object
@@ -42,12 +45,15 @@ class SidebarHost(Protocol):
     current_sheet: Callable
     goto_name: Callable
     toast: Callable[..., None]
+    refresh_pivots: Callable[[], None]
+    select_sheet: Callable
+    _run: Callable[..., bool]
     _finish_edit: Callable[[], bool]  # FilesMixin
     _focus_grid: Callable[[], None]
     _blocked_reason: Callable[[str], str | None]
 
 
-PAGES = ("names", "conditional")  # window actions of the same names
+PAGES = ("names", "conditional", "pivot-table")  # window actions of the same names
 
 
 class SidebarMixin:
@@ -66,8 +72,12 @@ class SidebarMixin:
             self._show_in_sidebar(self.chart_sidebar)
         elif self._page_open and self._sidebar_page == "conditional":
             self._show_conditional()
+        elif self._page_open and self._sidebar_page == "pivot-table":
+            self._show_pivot()
         elif self._page_open:
             self._show_names()
+        if not self._page_open or self._sidebar_page != "pivot-table":
+            self.pivot_sidebar.reset()
         for name in PAGES:
             state = GLib.Variant.new_boolean(self._is_page_shown(name))
             self.lookup_action(name).set_state(state)
@@ -148,6 +158,43 @@ class SidebarMixin:
     def _on_rules_changed(self, rules: list, label: str) -> None:
         if self._finish_edit():
             self.document.execute(SetConditional(self.current_sheet(), rules, label))
+
+    # ------------------------------------------------------------- pivot table
+
+    def _show_pivot(self) -> None:
+        grid = self.grid()
+        selected = (
+            (grid.selection.range, grid.selection.active) if grid is not None else (None, None)
+        )
+        self.pivot_sidebar.show_selection(self.workbook, self.current_sheet(), *selected)
+        self._show_in_sidebar(self.pivot_sidebar)
+
+    def _on_pivot_apply(self, sheet, old, new, on_new_sheet: bool) -> None:
+        if not self._finish_edit():
+            return
+        shown_on = sheet
+
+        def build():
+            nonlocal shown_on
+            if old is not None:
+                return book_ops.change_pivot(sheet, old, new)
+            command, shown_on = book_ops.add_pivot(self.workbook, sheet, new, on_new_sheet)
+            return command
+
+        if not self._run(build):
+            return
+        self.pivot_sidebar.reset()
+        self.refresh_pivots()
+        self.select_sheet(shown_on)
+        if old is None:  # shows its settings
+            pivot = shown_on.pivots[-1]
+            self.grid().select_range(Range.cell(*pivot.anchor))
+        self._update_sidebar()
+
+    def _on_pivot_delete(self, sheet, pivot) -> None:
+        if self._finish_edit() and self._run(lambda: book_ops.delete_pivot(sheet, pivot)):
+            self.pivot_sidebar.reset()
+            self._update_sidebar()
 
     # ------------------------------------------------------------- chart
 
