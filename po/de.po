@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: exqui\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30 21:30+0100\n"
+"POT-Creation-Date: 2026-12-31 01:42+0100\n"
 "PO-Revision-Date: 2026-12-01 03:30+0100\n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -1035,10 +1035,6 @@ msgid "Chart"
 msgstr "Diagramm"
 
 #: src/resources/ui/controls/chart_sidebar.blp
-msgid "Close"
-msgstr "Schließen"
-
-#: src/resources/ui/controls/chart_sidebar.blp
 msgid "Bar"
 msgstr "Balken"
 
@@ -1071,7 +1067,7 @@ msgid "100 %"
 msgstr "100 %"
 
 #: src/resources/ui/controls/chart_sidebar.blp
-#: src/resources/ui/dialog/pivot_dialog.blp
+#: src/resources/ui/controls/pivot_sidebar.blp
 #: src/resources/ui/dialog/validation_dialog.blp
 msgid "Data"
 msgstr "Daten"
@@ -1153,17 +1149,17 @@ msgid "_Data Labels"
 msgstr "_Datenbeschriftungen"
 
 #: src/resources/ui/controls/defined_name_row.blp
-#: src/resources/ui/dialog/scenario_row.blp
+#: src/resources/ui/controls/scenario_row.blp
 msgid "Edit"
 msgstr "Bearbeiten"
 
 #: src/resources/ui/controls/defined_name_row.blp
-#: src/resources/ui/dialog/scenario_row.blp src/resources/ui/grid_view.blp
+#: src/resources/ui/controls/scenario_row.blp src/resources/ui/grid_view.blp
 msgid "Delete"
 msgstr "Löschen"
 
 #: src/resources/ui/controls/filter_popover.blp
-#: src/resources/ui/dialog/pivot_role_row.blp
+#: src/resources/ui/controls/pivot_role_row.blp
 #: src/resources/ui/toolbar/data_section.blp
 msgid "Filter"
 msgstr "Filter"
@@ -1229,31 +1225,31 @@ msgid "Does Not Equal"
 msgstr "Ungleich"
 
 #: src/resources/ui/controls/filter_popover.blp
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 #: src/resources/ui/dialog/validation_dialog.blp
 msgid "Greater Than"
 msgstr "Größer als"
 
 #: src/resources/ui/controls/filter_popover.blp
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 #: src/resources/ui/dialog/validation_dialog.blp
 msgid "Greater Than or Equal To"
 msgstr "Größer als oder gleich"
 
 #: src/resources/ui/controls/filter_popover.blp
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 #: src/resources/ui/dialog/validation_dialog.blp
 msgid "Less Than"
 msgstr "Kleiner als"
 
 #: src/resources/ui/controls/filter_popover.blp
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 #: src/resources/ui/dialog/validation_dialog.blp
 msgid "Less Than or Equal To"
 msgstr "Kleiner als oder gleich"
 
 #: src/resources/ui/controls/filter_popover.blp
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 #: src/resources/ui/dialog/validation_dialog.blp
 msgid "Between"
 msgstr "Zwischen"
@@ -1355,6 +1351,10 @@ msgid "Find (Ctrl+F)"
 msgstr "Suchen (Strg+F)"
 
 #: src/resources/ui/controls/formula_bar.blp
+msgid "Show or Hide Sidebar (F9)"
+msgstr "Seitenleiste ein- oder ausblenden (F9)"
+
+#: src/resources/ui/controls/formula_bar.blp
 msgid "Match Whole _Cell"
 msgstr "Ganze _Zelle"
 
@@ -1369,10 +1369,6 @@ msgstr "Nur aktuelles _Tabellenblatt"
 #: src/resources/ui/controls/formula_bar.blp
 msgid "Replace _All"
 msgstr "_Alle ersetzen"
-
-#: src/resources/ui/controls/names_sidebar.blp
-msgid "Names"
-msgstr "Namen"
 
 #: src/resources/ui/controls/names_sidebar.blp
 msgid "No Names"
@@ -1393,7 +1389,7 @@ msgid "Filled Cells"
 msgstr "Gefüllte Zellen"
 
 #: src/resources/ui/controls/selection_indicator.blp
-#: src/resources/ui/dialog/pivot_function_row.blp
+#: src/resources/ui/controls/pivot_function_row.blp
 msgid "Sum"
 msgstr "Summe"
 
@@ -1402,7 +1398,7 @@ msgid "Approximately"
 msgstr "Ungefähr"
 
 #: src/resources/ui/controls/selection_indicator.blp
-#: src/resources/ui/dialog/pivot_function_row.blp
+#: src/resources/ui/controls/pivot_function_row.blp
 msgid "Average"
 msgstr "Mittelwert"
 
@@ -1431,7 +1427,7 @@ msgid "Describe the picture for people who cannot see it."
 msgstr "Beschreiben Sie das Bild für Menschen, die es nicht sehen können."
 
 #: src/resources/ui/dialog/alt_text_dialog.blp
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 #: src/resources/ui/dialog/confirm_unprotect_dialog.blp
 #: src/resources/ui/dialog/csv_save_dialog.blp
 #: src/resources/ui/dialog/external_links_dialog.blp
@@ -1441,7 +1437,7 @@ msgstr "Beschreiben Sie das Bild für Menschen, die es nicht sehen können."
 #: src/resources/ui/dialog/reload_dialog.blp
 #: src/resources/ui/dialog/rename_dialog.blp
 #: src/resources/ui/dialog/save_changes_dialog.blp
-#: src/resources/ui/dialog/scenario_dialog.blp
+#: src/resources/ui/controls/scenario_sidebar.blp
 #: src/resources/ui/dialog/sort_dialog.blp
 #: src/resources/ui/dialog/table_options_dialog.blp
 #: src/resources/ui/dialog/unprotect_dialog.blp
@@ -1454,225 +1450,222 @@ msgstr "_Abbrechen"
 #: src/resources/ui/dialog/alt_text_dialog.blp
 #: src/resources/ui/dialog/note_dialog.blp
 #: src/resources/ui/dialog/save_changes_dialog.blp src/resources/ui/window.blp
-#: src/ui/dialog/name_dialog.py src/ui/dialog/pivot_dialog.py
-#: src/ui/dialog/scenario_dialog.py
+#: src/ui/dialog/name_dialog.py src/ui/controls/pivot_sidebar.py
+#: src/ui/controls/scenario_sidebar.py
 msgid "_Save"
 msgstr "_Speichern"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 #: src/resources/ui/toolbar/rules_section.blp
 msgid "Conditional Formatting"
 msgstr "Bedingte Formatierung"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 msgid "Format Cells If"
 msgstr "Zellen formatieren, wenn"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 #: src/resources/ui/dialog/validation_dialog.blp
 msgid "Equal To"
 msgstr "Gleich"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 #: src/resources/ui/dialog/validation_dialog.blp
 msgid "Not Equal To"
 msgstr "Ungleich"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 #: src/resources/ui/dialog/validation_dialog.blp
 msgid "Not Between"
 msgstr "Nicht zwischen"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 msgid "Text Contains"
 msgstr "Text enthält"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 msgid "Text Does Not Contain"
 msgstr "Text enthält nicht"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 msgid "Text Begins With"
 msgstr "Text beginnt mit"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 msgid "Text Ends With"
 msgstr "Text endet mit"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 msgid "Formula Is True"
 msgstr "Formel ist wahr"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 msgid "Color Scale"
 msgstr "Farbskala"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 msgid "Value"
 msgstr "Wert"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 msgid "And"
 msgstr "Und"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 msgid "Format"
 msgstr "Format"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 msgid "Failed"
 msgstr "Fehlgeschlagen"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 msgid "Warning"
 msgstr "Warnung"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 msgid "Passed"
 msgstr "Bestanden"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 msgid "Red Background"
 msgstr "Roter Hintergrund"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 msgid "Red Text"
 msgstr "Roter Text"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 msgid "Bold Text"
 msgstr "Fetter Text"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 #: src/resources/ui/dialog/custom_format_dialog.blp
 msgid "Custom Format"
 msgstr "Benutzerdefiniertes Format"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 msgid "Text Style"
 msgstr "Textstil"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 #: src/resources/ui/shortcuts-dialog.blp
 msgid "Bold"
 msgstr "Fett"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 #: src/resources/ui/shortcuts-dialog.blp
 msgid "Italic"
 msgstr "Kursiv"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 #: src/resources/ui/shortcuts-dialog.blp
 msgid "Underline"
 msgstr "Unterstrichen"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 #: src/resources/ui/shortcuts-dialog.blp
 msgid "Strikethrough"
 msgstr "Durchgestrichen"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 msgid "Colors"
 msgstr "Farben"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 msgid "Text Color"
 msgstr "Schriftfarbe"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 msgid "Fill Color"
 msgstr "Füllfarbe"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 msgid "Green – Yellow – Red"
 msgstr "Grün – Gelb – Rot"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 msgid "Red – Yellow – Green"
 msgstr "Rot – Gelb – Grün"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 msgid "White – Green"
 msgstr "Weiß – Grün"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 msgid "White – Red"
 msgstr "Weiß – Rot"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
-#: src/resources/ui/dialog/pivot_function_row.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
+#: src/resources/ui/controls/pivot_function_row.blp
 #: src/resources/ui/dialog/validation_dialog.blp
 msgid "Minimum"
 msgstr "Minimum"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 msgid "Lowest Value"
 msgstr "Niedrigster Wert"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 #: src/resources/ui/toolbar/cell_type_button.blp
 msgid "Number"
 msgstr "Zahl"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 #: src/resources/ui/toolbar/cell_type_button.blp
 msgid "Percent"
 msgstr "Prozent"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 msgid "Percentile"
 msgstr "Quantil"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 msgid "Minimum Value"
 msgstr "Wert für Minimum"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 msgid "Midpoint"
 msgstr "Mittelpunkt"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 msgid "Midpoint Value"
 msgstr "Wert für Mittelpunkt"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
-#: src/resources/ui/dialog/pivot_function_row.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
+#: src/resources/ui/controls/pivot_function_row.blp
 #: src/resources/ui/dialog/validation_dialog.blp
 msgid "Maximum"
 msgstr "Maximum"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 msgid "Highest Value"
 msgstr "Höchster Wert"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 msgid "Maximum Value"
 msgstr "Wert für Maximum"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
-#: src/ui/dialog/conditional_dialog.py
+#: src/resources/ui/controls/conditional_sidebar.blp
+#: src/ui/controls/conditional_sidebar.py
 msgid "_Add Rule"
 msgstr "Regel _hinzufügen"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/ui/controls/conditional_sidebar.py
+msgid "New Rule"
+msgstr "Neue Regel"
+
+#: src/ui/controls/conditional_sidebar.py
+msgid "Edit Rule"
+msgstr "Regel bearbeiten"
+
+#: src/resources/ui/controls/conditional_sidebar.blp
 msgid "Rules on This Sheet"
 msgstr "Regeln auf diesem Tabellenblatt"
 
-#: src/resources/ui/dialog/conditional_dialog.blp
+#: src/resources/ui/controls/conditional_sidebar.blp
 msgid "Rules higher in the list take precedence"
 msgstr "Weiter oben stehende Regeln haben Vorrang"
-
-#: src/resources/ui/dialog/conditional_dialog.blp
-msgid "No Conditional Formatting"
-msgstr "Keine bedingte Formatierung"
-
-#: src/resources/ui/dialog/conditional_dialog.blp
-msgid ""
-"Add a rule above to highlight the selected cells depending on their values"
-msgstr ""
-"Fügen Sie oben eine Regel hinzu, um die ausgewählten Zellen abhängig von "
-"ihren Werten hervorzuheben"
 
 #: src/resources/ui/dialog/confirm_unprotect_dialog.blp
 msgid "Unprotect Sheet?"
@@ -1799,6 +1792,10 @@ msgstr "Symbol am Zellrand ausgerichtet, Strich für null"
 msgid "Preview"
 msgstr "Vorschau"
 
+#: src/resources/ui/dialog/custom_format_dialog.blp
+msgid "Not a valid format code"
+msgstr "Kein gültiger Formatcode"
+
 #: src/resources/ui/dialog/editable_range_row.blp
 msgid "Asks before the first change"
 msgstr "Fragt vor der ersten Änderung nach"
@@ -1832,11 +1829,11 @@ msgstr "Datei auf dem Datenträger geändert"
 msgid "_Overwrite"
 msgstr "_Überschreiben"
 
-#: src/resources/ui/dialog/format_rule_row.blp
+#: src/resources/ui/controls/format_rule_row.blp
 msgid "Delete Rule"
 msgstr "Regel löschen"
 
-#: src/resources/ui/dialog/format_rule_row.blp
+#: src/resources/ui/controls/format_rule_row.blp
 msgid "More"
 msgstr "Mehr"
 
@@ -1878,8 +1875,8 @@ msgstr ""
 "verwendet"
 
 #: src/resources/ui/dialog/name_dialog.blp
-#: src/resources/ui/dialog/pivot_dialog.blp
-#: src/resources/ui/dialog/scenario_dialog.blp
+#: src/resources/ui/controls/pivot_sidebar.blp
+#: src/resources/ui/controls/scenario_sidebar.blp
 msgid "Name"
 msgstr "Name"
 
@@ -1888,7 +1885,7 @@ msgid "Refers To"
 msgstr "Bezieht sich auf"
 
 #: src/resources/ui/dialog/name_dialog.blp
-#: src/resources/ui/dialog/scenario_dialog.blp
+#: src/resources/ui/controls/scenario_sidebar.blp
 msgid "Comment"
 msgstr "Kommentar"
 
@@ -1937,12 +1934,12 @@ msgstr "_Rahmen"
 msgid "_Width (px)"
 msgstr "_Breite (px)"
 
-#: src/resources/ui/dialog/pivot_dialog.blp
+#: src/resources/ui/controls/pivot_sidebar.blp
 #: src/resources/ui/toolbar/data_section.blp
 msgid "Pivot Table"
 msgstr "Pivot-Tabelle"
 
-#: src/resources/ui/dialog/pivot_dialog.blp
+#: src/resources/ui/controls/pivot_sidebar.blp
 msgid ""
 "A range with column names in its first row; the table updates when the data "
 "changes"
@@ -1950,78 +1947,78 @@ msgstr ""
 "Ein Bereich mit Spaltennamen in der ersten Zeile; die Tabelle wird "
 "aktualisiert, wenn sich die Daten ändern"
 
-#: src/resources/ui/dialog/pivot_dialog.blp
+#: src/resources/ui/controls/pivot_sidebar.blp
 msgid "Source Range"
 msgstr "Quellbereich"
 
-#: src/resources/ui/dialog/pivot_dialog.blp
+#: src/resources/ui/controls/pivot_sidebar.blp
 msgid "Put on a New Sheet"
 msgstr "Auf neuem Tabellenblatt einfügen"
 
-#: src/resources/ui/dialog/pivot_dialog.blp
+#: src/resources/ui/controls/pivot_sidebar.blp
 msgid "Location"
 msgstr "Position"
 
-#: src/resources/ui/dialog/pivot_dialog.blp
+#: src/resources/ui/controls/pivot_sidebar.blp
 msgid "Top-left cell of the pivot table on this sheet"
 msgstr "Linke obere Zelle der Pivot-Tabelle auf diesem Tabellenblatt"
 
-#: src/resources/ui/dialog/pivot_dialog.blp
+#: src/resources/ui/controls/pivot_sidebar.blp
 msgid "Fields"
 msgstr "Felder"
 
-#: src/resources/ui/dialog/pivot_dialog.blp
+#: src/resources/ui/controls/pivot_sidebar.blp
 msgid "Group by rows and columns, summarize values, or filter by a column"
 msgstr ""
 "Nach Zeilen und Spalten gruppieren, Werte zusammenfassen oder nach einer "
 "Spalte filtern"
 
-#: src/resources/ui/dialog/pivot_dialog.blp
+#: src/resources/ui/controls/pivot_sidebar.blp
 msgid "Filters"
 msgstr "Filter"
 
-#: src/resources/ui/dialog/pivot_dialog.blp
+#: src/resources/ui/controls/pivot_sidebar.blp
 msgid "Totals"
 msgstr "Ergebnisse"
 
-#: src/resources/ui/dialog/pivot_dialog.blp
+#: src/resources/ui/controls/pivot_sidebar.blp
 msgid "Grand Total Row"
 msgstr "Gesamtergebniszeile"
 
-#: src/resources/ui/dialog/pivot_dialog.blp
+#: src/resources/ui/controls/pivot_sidebar.blp
 msgid "Grand Total Columns"
 msgstr "Gesamtergebnisspalten"
 
-#: src/resources/ui/dialog/pivot_dialog.blp
+#: src/resources/ui/controls/pivot_sidebar.blp
 msgid "With column fields"
 msgstr "Bei Spaltenfeldern"
 
-#: src/resources/ui/dialog/pivot_dialog.blp src/resources/ui/window.blp
+#: src/resources/ui/controls/pivot_sidebar.blp src/resources/ui/window.blp
 msgid "_Delete"
 msgstr "_Löschen"
 
-#: src/resources/ui/dialog/pivot_dialog.blp
+#: src/resources/ui/controls/pivot_sidebar.blp
 msgid "_Insert"
 msgstr "_Einfügen"
 
-#: src/resources/ui/dialog/pivot_function_row.blp
+#: src/resources/ui/controls/pivot_function_row.blp
 msgid "Count"
 msgstr "Anzahl"
 
-#: src/resources/ui/dialog/pivot_role_row.blp
+#: src/resources/ui/controls/pivot_role_row.blp
 msgid "Not Used"
 msgstr "Nicht verwendet"
 
-#: src/resources/ui/dialog/pivot_role_row.blp
+#: src/resources/ui/controls/pivot_role_row.blp
 msgid "Rows"
 msgstr "Zeilen"
 
-#: src/resources/ui/dialog/pivot_role_row.blp
+#: src/resources/ui/controls/pivot_role_row.blp
 msgid "Columns"
 msgstr "Spalten"
 
-#: src/resources/ui/dialog/pivot_role_row.blp
-#: src/resources/ui/dialog/scenario_dialog.blp
+#: src/resources/ui/controls/pivot_role_row.blp
+#: src/resources/ui/controls/scenario_sidebar.blp
 msgid "Values"
 msgstr "Werte"
 
@@ -2179,67 +2176,61 @@ msgstr ""
 msgid "_Discard"
 msgstr "_Verwerfen"
 
-#: src/resources/ui/dialog/scenario_dialog.blp
+#: src/resources/ui/controls/scenario_sidebar.blp
 #: src/resources/ui/toolbar/rules_section.blp
 msgid "Scenarios"
 msgstr "Szenarien"
 
-#: src/resources/ui/dialog/scenario_dialog.blp src/ui/dialog/scenario_dialog.py
+#: src/resources/ui/controls/scenario_sidebar.blp src/ui/controls/scenario_sidebar.py
 msgid "New Scenario"
 msgstr "Neues Szenario"
 
-#: src/resources/ui/dialog/scenario_dialog.blp
+#: src/resources/ui/controls/scenario_sidebar.blp
 msgid "Values for input cells, shown together to compare results"
 msgstr ""
 "Werte für Eingabezellen, gemeinsam angezeigt, um Ergebnisse zu vergleichen"
 
-#: src/resources/ui/dialog/scenario_dialog.blp
+#: src/resources/ui/controls/scenario_sidebar.blp
 msgid "Changing Cells"
 msgstr "Veränderbare Zellen"
 
-#: src/resources/ui/dialog/scenario_dialog.blp
+#: src/resources/ui/controls/scenario_sidebar.blp
 msgid "For example B2:B4, D7 (at most 32 cells)"
 msgstr "Zum Beispiel B2:B4, D7 (höchstens 32 Zellen)"
 
-#: src/resources/ui/dialog/scenario_dialog.blp
+#: src/resources/ui/controls/scenario_sidebar.blp
 msgid "Prevent Changes"
 msgstr "Änderungen verhindern"
 
-#: src/resources/ui/dialog/scenario_dialog.blp
+#: src/resources/ui/controls/scenario_sidebar.blp
 msgid "While the sheet is protected"
 msgstr "Solange das Tabellenblatt geschützt ist"
 
-#: src/resources/ui/dialog/scenario_dialog.blp
+#: src/resources/ui/controls/scenario_sidebar.blp
 msgid "Hide"
 msgstr "Ausblenden"
 
-#: src/resources/ui/dialog/scenario_dialog.blp
+#: src/resources/ui/controls/scenario_sidebar.blp
 msgid "Constants; formulas are not allowed"
 msgstr "Konstanten; Formeln sind nicht erlaubt"
 
-#: src/resources/ui/dialog/scenario_dialog.blp src/ui/dialog/scenario_dialog.py
+#: src/resources/ui/controls/scenario_sidebar.blp src/ui/controls/scenario_sidebar.py
 msgid "_Add Scenario"
 msgstr "Szenario _hinzufügen"
 
-#: src/resources/ui/dialog/scenario_dialog.blp
+#: src/resources/ui/controls/sidebar.blp
+msgid "Switch Sidebar"
+msgstr "Seitenleiste wechseln"
+
+#: src/resources/ui/controls/scenario_sidebar.blp
 msgid "Scenarios of This Sheet"
 msgstr "Szenarien dieses Tabellenblatts"
 
-#: src/resources/ui/dialog/scenario_dialog.blp
-msgid "No Scenarios"
-msgstr "Keine Szenarien"
-
-#: src/resources/ui/dialog/scenario_dialog.blp
-msgid "Add one above: its changing cells start with their current values"
-msgstr ""
-"Fügen Sie oben eines hinzu: Seine veränderbaren Zellen beginnen mit ihren "
-"aktuellen Werten"
-
-#: src/resources/ui/dialog/scenario_dialog.blp
+#: src/resources/ui/controls/scenario_sidebar.blp
 msgid "Summary"
 msgstr "Zusammenfassung"
 
-#: src/resources/ui/dialog/scenario_dialog.blp
+#: src/resources/ui/controls/scenario_sidebar.blp
 msgid ""
 "A new sheet comparing the changing cells and these result cells across all "
 "scenarios"
@@ -2247,15 +2238,15 @@ msgstr ""
 "Ein neues Tabellenblatt, das die veränderbaren Zellen und diese "
 "Ergebniszellen über alle Szenarien hinweg vergleicht"
 
-#: src/resources/ui/dialog/scenario_dialog.blp
+#: src/resources/ui/controls/scenario_sidebar.blp
 msgid "Result Cells"
 msgstr "Ergebniszellen"
 
-#: src/resources/ui/dialog/scenario_dialog.blp
+#: src/resources/ui/controls/scenario_sidebar.blp
 msgid "Create _Summary"
 msgstr "_Zusammenfassung erstellen"
 
-#: src/resources/ui/dialog/scenario_row.blp
+#: src/resources/ui/controls/scenario_row.blp
 msgid "Show"
 msgstr "Anzeigen"
 
@@ -2711,7 +2702,7 @@ msgstr "Notiz hinzufügen oder bearbeiten"
 msgid "Choose from List"
 msgstr "Aus Liste auswählen"
 
-#: src/resources/ui/shortcuts-dialog.blp
+#: src/resources/ui/shortcuts-dialog.blp src/ui/window/window.py
 msgid "Undo"
 msgstr "Rückgängig"
 
@@ -2842,8 +2833,8 @@ msgstr ""
 "Bearbeitungsleiste"
 
 #: src/resources/ui/shortcuts-dialog.blp
-msgid "Show or Hide Names"
-msgstr "Namen ein- oder ausblenden"
+msgid "Show or Hide Sidebar"
+msgstr "Seitenleiste ein- oder ausblenden"
 
 #: src/resources/ui/shortcuts-dialog.blp
 msgid "Formatting"
@@ -3365,6 +3356,10 @@ msgstr "Datenreihen in Zeilen"
 msgid "Vertical Value Axis"
 msgstr "Vertikale Größenachse"
 
+#: src/ui/controls/names_sidebar.py
+msgid "Names"
+msgstr "Namen"
+
 #. Excel's hidden names: kept, not in the name box
 #: src/ui/controls/names_sidebar.py
 msgid "hidden"
@@ -3405,37 +3400,33 @@ msgid_plural "{count} Sheets"
 msgstr[0] "{count} Tabellenblatt"
 msgstr[1] "{count} Tabellenblätter"
 
-#: src/ui/dialog/conditional_dialog.py
+#: src/ui/controls/conditional_sidebar.py
 msgid "Move _Up"
 msgstr "Nach _oben"
 
-#: src/ui/dialog/conditional_dialog.py
+#: src/ui/controls/conditional_sidebar.py
 msgid "Move to _Top"
 msgstr "_Ganz nach oben"
 
-#: src/ui/dialog/conditional_dialog.py
+#: src/ui/controls/conditional_sidebar.py
 msgid "Move _Down"
 msgstr "Nach _unten"
 
-#: src/ui/dialog/conditional_dialog.py
+#: src/ui/controls/conditional_sidebar.py
 msgid "Move to _Bottom"
 msgstr "Ganz nach u_nten"
 
-#: src/ui/dialog/conditional_dialog.py
+#: src/ui/controls/conditional_sidebar.py
 msgid "_Save Rule"
 msgstr "Regel _speichern"
 
-#: src/ui/dialog/conditional_dialog.py
+#: src/ui/controls/conditional_sidebar.py
 msgid "Current Colors"
 msgstr "Aktuelle Farben"
 
 #: src/ui/dialog/crop_dialog.py
 msgid "At least 5 % of the picture must stay"
 msgstr "Mindestens 5 % des Bildes müssen erhalten bleiben"
-
-#: src/ui/dialog/custom_format_dialog.py
-msgid "Not a valid format code"
-msgstr "Kein gültiger Formatcode"
 
 #: src/ui/dialog/dialogs.py
 #, python-brace-format
@@ -3531,20 +3522,25 @@ msgstr "Name bearbeiten"
 msgid "Edit Note"
 msgstr "Notiz bearbeiten"
 
-#: src/ui/dialog/pivot_dialog.py
+#: src/ui/controls/pivot_sidebar.py
 #, python-brace-format
 msgid "Summarize “{field}” by"
 msgstr "„{field}“ zusammenfassen nach"
 
-#: src/ui/dialog/pivot_dialog.py
+#: src/ui/controls/pivot_sidebar.py
 msgid "New Pivot Table"
 msgstr "Neue Pivot-Tabelle"
 
-#: src/ui/dialog/pivot_dialog.py
+#: src/ui/controls/pivot_sidebar.py
+#, python-brace-format
+msgid "Pivot table on “{sheet}”"
+msgstr "Pivot-Tabelle auf „{sheet}“"
+
+#: src/ui/controls/pivot_sidebar.py
 msgid "Edit Pivot Table"
 msgstr "Pivot-Tabelle bearbeiten"
 
-#: src/ui/dialog/pivot_dialog.py
+#: src/ui/controls/pivot_sidebar.py
 #, python-brace-format
 msgid "{shown} of {count} shown"
 msgstr "{shown} von {count} angezeigt"
@@ -3572,19 +3568,19 @@ msgstr "Arbeitsmappenschutz aufheben"
 msgid "Incorrect password"
 msgstr "Falsches Passwort"
 
-#: src/ui/dialog/scenario_dialog.py
+#: src/ui/controls/scenario_sidebar.py
 #, python-brace-format
 msgid "Showing scenario “{name}”"
 msgstr "Szenario „{name}“ wird angezeigt"
 
-#: src/ui/dialog/scenario_dialog.py
+#: src/ui/controls/scenario_sidebar.py
 msgid "Edit Scenario"
 msgstr "Szenario bearbeiten"
 
-#: src/ui/dialog/scenario_dialog.py
+#: src/ui/controls/scenario_sidebar.py
 #, python-brace-format
-msgid "Deleted scenario “{name}” (Ctrl+Z to undo)"
-msgstr "Szenario „{name}“ gelöscht (Strg+Z zum Rückgängigmachen)"
+msgid "Deleted scenario “{name}”"
+msgstr "Szenario „{name}“ gelöscht"
 
 #: src/ui/dialog/sort_dialog.py
 #, python-brace-format
@@ -3637,9 +3633,8 @@ msgstr "Aktuelle Formatvorlage"
 
 #: src/ui/dialog/table_dialog.py
 #, python-brace-format
-msgid "Converted “{name}” to a normal range (Ctrl+Z to undo)"
-msgstr ""
-"„{name}“ in einen normalen Bereich umgewandelt (Strg+Z zum Rückgängigmachen)"
+msgid "Converted “{name}” to a normal range"
+msgstr "„{name}“ in einen normalen Bereich umgewandelt"
 
 #: src/ui/dialog/text_import_dialog.py
 msgid "Comma"
@@ -3708,8 +3703,8 @@ msgid "For the selected cells {range}"
 msgstr "Für die ausgewählten Zellen {range}"
 
 #: src/ui/dialog/validation_dialog.py
-msgid "Removed data validation (Ctrl+Z to undo)"
-msgstr "Datenüberprüfung entfernt (Strg+Z zum Rückgängigmachen)"
+msgid "Removed data validation"
+msgstr "Datenüberprüfung entfernt"
 
 #: src/ui/grid/drawings.py
 msgid "Move Picture"
@@ -4037,6 +4032,11 @@ msgstr "„{name}“ wird abgerufen…"
 
 #: src/ui/window/files.py
 #, python-brace-format
+msgid "Calculating “{name}”…"
+msgstr "„{name}“ wird berechnet…"
+
+#: src/ui/window/files.py
+#, python-brace-format
 msgid "Opening “{name}”…"
 msgstr "„{name}“ wird geöffnet…"
 
@@ -4139,8 +4139,8 @@ msgstr "Nichts ersetzt"
 
 #: src/ui/window/sidebar.py
 #, python-brace-format
-msgid "Deleted name “{name}” (Ctrl+Z to undo)"
-msgstr "Name „{name}“ gelöscht (Strg+Z zum Rückgängigmachen)"
+msgid "Deleted name “{name}”"
+msgstr "Name „{name}“ gelöscht"
 
 #: src/ui/window/window.py
 msgid "This command cannot be used on multiple selections"
@@ -4160,10 +4160,8 @@ msgid "Select several cells to merge them"
 msgstr "Wählen Sie mehrere Zellen aus, um sie zu verbinden"
 
 #: src/ui/window/window.py
-msgid "Merged cells keep only the top-left value (Ctrl+Z to undo)"
-msgstr ""
-"Verbundene Zellen behalten nur den Wert oben links (Strg+Z zum "
-"Rückgängigmachen)"
+msgid "Merged cells keep only the top-left value"
+msgstr "Verbundene Zellen behalten nur den Wert oben links"
 
 #: src/ui/window/window.py
 msgid "Select whole rows or columns to insert or delete them"
@@ -4200,8 +4198,8 @@ msgstr[1] ""
 
 #: src/ui/window/window.py
 #, python-brace-format
-msgid "Deleted sheet “{name}” (Ctrl+Z to undo)"
-msgstr "Tabellenblatt „{name}“ gelöscht (Strg+Z zum Rückgängigmachen)"
+msgid "Deleted sheet “{name}”"
+msgstr "Tabellenblatt „{name}“ gelöscht"
 
 #. it still shows the dropped filter
 #: src/ui/window/window.py
@@ -4294,6 +4292,12 @@ msgstr[1] "{count} verknüpfte Arbeitsmappen aktualisiert"
 #, python-brace-format
 msgid "Open “{name}”"
 msgstr "„{name}“ öffnen"
+
+#~ msgid "Removed data validation (Ctrl+Z to undo)"
+#~ msgstr "Datenüberprüfung entfernt (Strg+Z zum Rückgängigmachen)"
+
+#~ msgid "Close"
+#~ msgstr "Schließen"
 
 #, python-brace-format
 #~ msgid "{title} – Exqui"
