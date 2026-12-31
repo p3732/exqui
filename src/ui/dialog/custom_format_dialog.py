@@ -10,9 +10,9 @@ from ...core.text.formatting import (
     cell_type,
     currency_code,
     currency_symbol,
-    format_value,
 )
 from ..util.feedback import mark_error
+from ..widgets.cell_samples import CellSamples
 
 # three per page so the preview height stays constant
 _SAMPLES = {
@@ -39,7 +39,10 @@ class CustomFormatDialog(Adw.Dialog):
     position_row: Adw.ComboRow = Gtk.Template.Child()
     decimals_row: Adw.SpinRow = Gtk.Template.Child()
     accounting_row: Adw.SwitchRow = Gtk.Template.Child()
-    preview: Gtk.Label = Gtk.Template.Child()
+    bottom_box: Gtk.Box = Gtk.Template.Child()
+    preview_stack: Gtk.Stack = Gtk.Template.Child()
+    preview: CellSamples = Gtk.Template.Child()
+    invalid_label: Gtk.Label = Gtk.Template.Child()
     apply_button: Gtk.Button = Gtk.Template.Child()
 
     def __init__(self, current: str, loc, page: str | None = None, **kwargs):
@@ -96,14 +99,14 @@ class CustomFormatDialog(Adw.Dialog):
             return
         code, page = self.code(), self.page()
         try:
-            shown = [format_value(v, code, self.loc) for v in _SAMPLES[page]]
+            self.preview.show_values(_SAMPLES[page], code, self.loc)
             valid = bool(code)
         except Exception:  # unparsable code
-            shown, valid = [], False
+            valid = False
         for row, name in ((self.number_row, "number"), (self.datetime_row, "datetime")):
             mark_error(row, not valid and page == name)
         self.apply_button.set_sensitive(valid)
-        self.preview.set_label("\n".join(shown) if valid else _("Not a valid format code"))
+        self.preview_stack.set_visible_child(self.preview if valid else self.invalid_label)
 
     @Gtk.Template.Callback()
     def on_apply(self, *_args):

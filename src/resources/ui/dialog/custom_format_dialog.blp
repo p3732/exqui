@@ -19,6 +19,18 @@ template $ExquiCustomFormatDialog: Adw.Dialog {
     }
   }
 
+  // room for an input in the smallest window
+  Adw.Breakpoint {
+    condition ("max-width: 420sp and max-height: 300sp")
+
+    setters {
+      switcher.policy: narrow;
+      bottom_box.spacing: 6;
+      bottom_box.margin-top: 6;
+      bottom_box.margin-bottom: 6;
+    }
+  }
+
   child: Adw.ToolbarView {
     [top]
     Adw.HeaderBar {
@@ -129,26 +141,33 @@ template $ExquiCustomFormatDialog: Adw.Dialog {
     };
 
     [bottom]
-    Box {
+    Box bottom_box {
       orientation: vertical;
       spacing: 12;
-      margin-start: 18;
-      margin-end: 18;
+      margin-start: 12;
+      margin-end: 12;
       margin-top: 12;
       margin-bottom: 18;
 
-      Label preview {
-        justify: center;
-        selectable: true;
-        wrap: true;
+      Stack preview_stack {
+        $ExquiCellSamples preview {
+          accessible-role: img;
+          overflow: hidden;
 
-        accessibility {
-          label: _("Preview");
+          accessibility {
+            label: _("Preview");
+          }
+
+          styles [
+            "view",
+            "exqui-grid",
+          ]
         }
 
-        styles [
-          "numeric",
-        ]
+        Label invalid_label {
+          label: _("Not a valid format code");
+          wrap: true;
+        }
       }
 
       Button apply_button {
