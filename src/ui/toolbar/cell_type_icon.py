@@ -38,4 +38,6 @@ class CellTypeIcon(Adw.Bin):
 
     @Gtk.Template.Callback()
     def text(self, _icon, kind: str, currency: str) -> str:
-        return "%" if kind == "percent" else currency
+        if kind == "percent":
+            return "%"
+        return currency if len(currency) <= 3 else currency[:2] + "…"
