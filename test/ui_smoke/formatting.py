@@ -235,6 +235,10 @@ def number_formats(ctx):
             f"custom format: input, cells and button in the smallest window ({entry_end}, {bar_start})",
         )
         yield from shot(win, "03i-custom-format-narrow")
+        win.set_default_size(800, 294)
+        yield from frames(20)
+        needed = dialog.get_child().measure(Gtk.Orientation.VERTICAL, -1)[0]
+        check(needed <= minimum[1], f"custom format: fits into short, wide windows ({needed})")
         win.set_default_size(1000, 640)
         yield from frames(20)
         dialog.stack.set_visible_child_name("number")

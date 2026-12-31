@@ -20,7 +20,18 @@ template $ExquiCustomFormatDialog: Adw.Dialog {
     }
   }
 
-  // room for an input in the smallest window
+  // room for an input in short windows
+  Adw.Breakpoint {
+    condition ("max-height: 300sp")
+
+    setters {
+      bottom_box.spacing: 6;
+      bottom_box.margin-top: 6;
+      bottom_box.margin-bottom: 6;
+    }
+  }
+
+  // only one breakpoint applies at a time
   Adw.Breakpoint {
     condition ("max-width: 420sp and max-height: 300sp")
 
