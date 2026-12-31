@@ -117,6 +117,7 @@ STEPS = [
     window.preferences,
     window.closed_dialogs_freed,
     window.closed_window_freed,
+    window.sidebar_menu,
     window.used_sidebars_freed,
     window.removed_pages_freed,
     window.printer_freed,

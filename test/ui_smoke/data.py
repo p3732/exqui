@@ -255,7 +255,7 @@ def pivot_tables(ctx):
     )
     check(
         sidebar.editing is pivot_sheet.pivots[0]
-        and sidebar.title == _("Edit Pivot Table")
+        and sidebar.data_group.get_title() == _("Edit Pivot Table")
         and sidebar.delete_button.get_visible()
         and not sidebar.apply_button.get_sensitive(),
         "the sidebar then shows its settings",

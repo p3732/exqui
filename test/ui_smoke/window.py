@@ -203,6 +203,87 @@ def closed_window_freed(ctx):
     check(not alive, f"closed window freed {alive or ''}")
 
 
+def sidebar_menu(ctx):
+    """Heading of the sidebar: menu to switch between its contents."""
+    win, grid = ctx.win, ctx.grid
+    sidebar = win.sidebar
+    contents = {
+        "names": win.names_sidebar,
+        "conditional": win.conditional_sidebar,
+        "pivot-table": win.pivot_sidebar,
+        "scenarios": win.scenario_sidebar,
+    }
+
+    def items():
+        """(target, label) of the menu."""
+        model, out = sidebar.page_button.get_menu_model(), []
+        for k in range(model.get_n_items()):
+            section = model.get_item_link(k, "section")
+            for i in range(section.get_n_items()):
+                target, label = (
+                    section.get_item_attribute_value(i, name, None).get_string()
+                    for name in ("target", "label")
+                )
+                out.append((target, label))
+        return out
+
+    grid.select_range(Range.parse("A1:B2"))
+    grid.grab_focus()
+    win.activate_action("win.names", None)
+    yield from frames(2)
+    check_eq([target for target, _label in items()], [*contents], "an item for each content")
+    state = win.lookup_action("sidebar-page").get_state
+    left, wrong = None, []
+    for target, label in reversed(items()):
+        sidebar.page_button.popup()
+        yield from frames(3)
+        win.activate_action("win.sidebar-page", GLib.Variant.new_string(target))
+        sidebar.page_button.popdown()
+        yield from frames(3)
+        x = sidebar.page_button.compute_bounds(sidebar)[1].get_x()
+        left = x if left is None else left
+        if (
+            sidebar.props.content is not contents[target]
+            or sidebar.page_button.get_label() != label
+            or state().get_string() != target
+            or not win.lookup_action(target).get_state().get_boolean()
+            or win.get_focus() is not grid
+            or x != left
+        ):
+            wrong.append((target, sidebar.page_button.get_label(), x, win.get_focus()))
+    check(
+        not wrong, f"switches to it, the heading stays in place, the grid has the focus ({wrong})"
+    )
+    win.activate_action("win.sidebar-page", GLib.Variant.new_string("names"))
+    check(
+        sidebar.props.content is win.names_sidebar and win.sidebar_split.get_show_sidebar(),
+        "the shown one stays when chosen again",
+    )
+    sidebar.page_button.popup()
+    yield from frames(20)
+    yield from shot(sidebar.page_button.get_popover(), "38-sidebar-menu")
+    sidebar.page_button.popdown()
+    yield from frames(3)
+    win.activate_action("win.insert-chart", None)
+    yield
+    chart = items()[-1]
+    check(
+        chart == ("chart", _("Chart")) and state().get_string() == "chart",
+        f"with a chart it has an item too ({chart})",
+    )
+    win.activate_action("win.sidebar-page", GLib.Variant.new_string("scenarios"))
+    others = sidebar.props.content is win.scenario_sidebar
+    win.activate_action("win.sidebar-page", GLib.Variant.new_string("chart"))
+    check(others and sidebar.props.content is win.chart_sidebar, "switching from and to the chart")
+    grid.select_drawing(None)
+    check(
+        len(items()) == len(contents) and sidebar.props.content is win.scenario_sidebar,
+        "without a selected chart its item is gone",
+    )
+    win.activate_action("win.sidebar", None)
+    check_eq(state().get_string(), "", "closed: none is chosen")
+
+
 def used_sidebars_freed(ctx):
     """Own window: rows built in code for pivot tables, scenarios and charts, and a chart sheet's page."""
     from exqui.core.editing.commands import SetCells

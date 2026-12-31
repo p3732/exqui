@@ -545,6 +545,12 @@ class ExquiWindow(
             GLib.Variant.new_string("thin"),
         )
         add("sidebar", lambda *_: self._toggle_sidebar(), state=GLib.Variant.new_boolean(False))
+        add(
+            "sidebar-page",
+            lambda _a, p: self._switch_page(p.get_string()),
+            GLib.VariantType.new("s"),
+            GLib.Variant.new_string(""),
+        )
         for name in SIDEBAR_PAGES:
             add(
                 name,
@@ -1322,7 +1328,7 @@ class ExquiWindow(
 
     @Gtk.Template.Callback()
     def on_focus_widget(self, *_):
-        """The grid gets the focus when a toolbar, main or selection menu or a dialog opened from
+        """The grid gets the focus when a toolbar, main, selection or sidebar menu or a dialog opened from
         them closes. GTK would focus the menu's button, where the grid's shortcuts do not work."""
         focus, last = self.get_focus(), self._last_focus_ref and self._last_focus_ref()
         if focus is None:
@@ -1342,7 +1348,7 @@ class ExquiWindow(
         focus = self.get_focus()
         button = focus.get_ancestor(Gtk.MenuButton) if focus is not None else None
         if button is None or not (
-            button in (self.main_menu_button, self.selection_button)
+            button in (self.main_menu_button, self.selection_button, self.sidebar.page_button)
             or button.is_ancestor(self.toolbar)
         ):
             return None
