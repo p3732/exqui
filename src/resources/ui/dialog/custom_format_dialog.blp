@@ -105,6 +105,7 @@ template $ExquiCustomFormatDialog: Adw.Dialog {
             Adw.ComboRow position_row {
               title: _("Symbol _Position");
               use-underline: true;
+              use-subtitle: true;
               notify::selected => $on_changed();
 
               model: StringList {
@@ -113,6 +114,10 @@ template $ExquiCustomFormatDialog: Adw.Dialog {
                   _("After"),
                 ]
               };
+
+              styles [
+                "property",
+              ]
             }
 
             Adw.SpinRow decimals_row {
