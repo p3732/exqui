@@ -72,9 +72,14 @@ def _expand_fill(make_layout: LayoutFactory, text: str, style: Style, width: flo
     index = text.index(FILL)
     char = text[index + 1 : index + 2] or " "
     rest = (text[:index] + text[index + 2 :]).replace(FILL, "")
-    rest_width = build_layout(make_layout, rest or " ", style).get_pixel_size()[0] if rest else 0
-    char_width = max(1, build_layout(make_layout, char, style).get_pixel_size()[0])
-    count = max(1, int((width - rest_width) // char_width))
+
+    def exact_width(part: str) -> float:
+        return build_layout(make_layout, part, style).get_size()[0] / Pango.SCALE
+
+    # rounded widths would add up with every repetition
+    char_width = max(1, exact_width(char * 50) / 50)
+    rest_width = exact_width(rest) if rest else 0
+    count = max(1, int((int(width) - rest_width) / char_width))
     return text[:index] + char * count + text[index + 2 :].replace(FILL, "")
 
 

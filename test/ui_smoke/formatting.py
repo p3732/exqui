@@ -88,6 +88,18 @@ def number_formats(ctx):
         "date": loc.date_sep.join(date[part] for part in loc.date_order),
     }
     check_eq({kind: examples[kind] for kind in expected}, expected, "examples in the locale")
+    from exqui.core.model.sheet import Cell
+    from exqui.ui.paint.cells import PAD, place_cell_text
+
+    code, wrong = cell_type_format("accounting", loc), []
+    cell = Cell(value=-1234.5, style=_Plain.with_(number_format=code))
+    for width in range(90, 400):
+        text = place_cell_text(
+            grid.create_pango_layout, sheet, 0, 0, cell, 0, 0, width, 26, 0, loc, overflow=False
+        )
+        if "#" in text.layout.get_text() or not PAD - 1 <= text.x <= PAD + 5:
+            wrong.append((width, text.x))
+    check(not wrong, f"accounting fills cells of any width ({wrong})")
     signs = {r.kind: sign(r.type_icon) for r in button.rows()}
     texts = {kind: text for kind, text in signs.items() if not text.endswith("-symbolic")}
     check_eq(
