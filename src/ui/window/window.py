@@ -355,6 +355,7 @@ class ExquiWindow(
         self._close_confirmed = False
         self._closed = False  # released by _release(); background results go elsewhere
         self._last_toast: Adw.Toast | None = None
+        self._undo_toast_state: int | None = None  # of the history, None: nothing to undo
         self._last_border = "all"  # last-used border preset
         self.locale = system_locale()
         self._names_open = self._chart_open = False
@@ -1046,7 +1047,7 @@ class ExquiWindow(
             self.toast(_("Select several cells to merge them"))
             return
         if grid.toggle_merge():
-            self.toast(_("Merged cells keep only the top-left value (Ctrl+Z to undo)"))
+            self.toast(_("Merged cells keep only the top-left value (Ctrl+Z to undo)"), undo=True)
 
     def _insert_or_delete_lines(self, insert: bool):
         grid = self.grid()
@@ -1086,6 +1087,7 @@ class ExquiWindow(
     ):
         """Show the document saved in file. etag: of file, else origin, as read; origin:
         imported from; csv_format: file is a CSV of the first sheet."""
+        self._dismiss_undo_toast()
         self.document = document
         self.workbook = workbook = document.workbook
         self.file = file
@@ -1447,7 +1449,7 @@ class ExquiWindow(
             return
         if not self._run(lambda: book_ops.delete_sheet(self.workbook, sheet)):
             return
-        self.toast(_("Deleted sheet “{name}” (Ctrl+Z to undo)").format(name=sheet.name))
+        self.toast(_("Deleted sheet “{name}” (Ctrl+Z to undo)").format(name=sheet.name), undo=True)
 
     def _hide_sheet(self):
         sheet = self._menu_sheet()
@@ -1528,8 +1530,10 @@ class ExquiWindow(
             grid.filter_popover.popdown()  # it still shows the dropped filter
         self.toast(_("Change dropped because of another user's edit"))
 
-    def _on_history_changed(self, _history) -> None:
+    def _on_history_changed(self, history) -> None:
         self._update_title()
+        if history.previewing or history.state != self._undo_toast_state:
+            self._dismiss_undo_toast()  # undo is about something else now
 
     def _on_grid_selection(self, _grid):
         self._update_cell_ui()
@@ -1867,8 +1871,11 @@ class ExquiWindow(
             grid.grab_focus()
         self._update_cell_ui()
 
-    def toast(self, message: str):
+    def toast(self, message: str, undo: bool = False):
+        """undo: about undoing the last change, the next one dismisses the toast."""
         self.show_toast(Adw.Toast(title=GLib.markup_escape_text(message), timeout=4))
+        if undo:
+            self._undo_toast_state = self.document.history.state
 
     def show_toast(self, toast: Adw.Toast):
         """Show a toast, dismiss potential previous toast."""
@@ -1880,4 +1887,8 @@ class ExquiWindow(
 
     def _on_toast_dismissed(self, toast: Adw.Toast):
         if self._last_toast is toast:
-            self._last_toast = None
+            self._last_toast = self._undo_toast_state = None
+
+    def _dismiss_undo_toast(self) -> None:
+        if self._undo_toast_state is not None:
+            self._last_toast.dismiss()

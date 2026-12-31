@@ -181,7 +181,8 @@ class ScenarioDialog(DocumentDialog):
         remaining = [s for s in self.sheet.scenarios if s is not scenario]
         self.document.execute(SetScenarios(self.sheet, remaining, "Delete Scenario"))
         self.window.toast(
-            _("Deleted scenario “{name}” (Ctrl+Z to undo)").format(name=scenario.name)
+            _("Deleted scenario “{name}” (Ctrl+Z to undo)").format(name=scenario.name),
+            undo=True,
         )
 
     # ---------------------------------------------------- new / edited one

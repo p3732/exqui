@@ -498,6 +498,38 @@ def toasts_replace(ctx):
     check(win._last_toast is None, "dismissed toast is forgotten")
 
 
+def outdated_toasts(ctx):
+    """Toasts about undoing go away as soon as that would undo another change."""
+    from exqui.core.editing.document import Document
+
+    win, grid, sheet = ctx.win, ctx.grid, ctx.sheet
+    win.toast("plain")
+    grid.set_cell_text(9, 9, "1")
+    check(win._last_toast is not None, "a plain toast stays after a change")
+
+    def merge():
+        grid.select_range(Range.parse("A1:B2"))
+        win.activate_action("win.merge", None)
+        return win._last_toast is not None and bool(sheet.merges)
+
+    merged = merge()
+    grid.set_cell_text(9, 9, "2")
+    check(merged and win._last_toast is None, "another change dismisses a toast about undoing")
+    undo(win, 2)
+    merged = merge()
+    undo(win)
+    check(merged and win._last_toast is None and not sheet.merges, "and so does undoing it")
+    merged = merge()
+    grid.select_range(Range.parse("D2"))
+    win.activate_action("win.more-decimals", None)
+    check(merged and win._last_toast is None, "and a change that is not an undo step yet")
+    undo(win, 2)
+    merged = merge()
+    win.set_document(Document(), None)
+    check(merged and win._last_toast is None, "and another workbook")
+    yield
+
+
 def preview_dropped(ctx):
     """Another user edits a cell while its font size is being changed."""
     from exqui.core.base.address import Axis

@@ -185,7 +185,7 @@ class ValidationDialog(Adw.Dialog):
         command = sheet_ops.set_validation(self.sheet, self.range, None)
         if command is not None:
             self.document.execute(command)
-            self.window.toast(_("Removed data validation (Ctrl+Z to undo)"))
+            self.window.toast(_("Removed data validation (Ctrl+Z to undo)"), undo=True)
         self.close()
 
     @Gtk.Template.Callback()

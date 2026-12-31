@@ -37,7 +37,7 @@ class SidebarHost(Protocol):
     grid: Callable[[], GridView | None]
     current_sheet: Callable
     goto_name: Callable
-    toast: Callable[[str], None]
+    toast: Callable[..., None]
     _finish_edit: Callable[[], bool]  # FilesMixin
     _focus_grid: Callable[[], None]
     _blocked_reason: Callable[[str], str | None]
@@ -116,7 +116,7 @@ class SidebarMixin:
             return
         scope, defined = item.value
         self.document.execute(SetName(defined.name, None, "Delete Name", scope))
-        self.toast(_("Deleted name “{name}” (Ctrl+Z to undo)").format(name=defined.name))
+        self.toast(_("Deleted name “{name}” (Ctrl+Z to undo)").format(name=defined.name), undo=True)
 
     # ------------------------------------------------------------- chart
 

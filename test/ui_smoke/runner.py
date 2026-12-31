@@ -133,6 +133,7 @@ STEPS = [
     grid.fill_counts_up,
     window.pane_focus,
     window.toasts_replace,
+    window.outdated_toasts,
     window.preview_dropped,
     window.zoom,
     window.dark_mode,
