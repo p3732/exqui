@@ -704,6 +704,10 @@ class UndoStack(GObject.Object):
     def can_redo(self) -> bool:
         return bool(self._redo) and not self._previewing
 
+    @property
+    def previewing(self) -> bool:
+        return self._previewing
+
     def set_previewing(self, previewing: bool) -> None:
         if previewing != self._previewing:
             self._previewing = previewing
