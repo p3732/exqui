@@ -279,18 +279,7 @@ template $ExquiWindow: Adw.ApplicationWindow {
           max-sidebar-width: 360;
           notify::show-sidebar => $on_sidebar_shown();
 
-          sidebar: Stack sidebar_stack {
-            $ExquiNamesSidebar names_sidebar {
-              go-to => $on_name_go_to();
-              edit => $on_name_edit();
-              delete => $on_name_delete();
-            }
-
-            $ExquiChartSidebar chart_sidebar {
-              covers-sheet: bind sidebar_split.collapsed;
-              changed => $on_chart_changed();
-            }
-          };
+          sidebar: $ExquiSidebar sidebar {};
 
           content: Adw.TabView tab_view {
             shortcuts: control_page_up | control_page_down | alt_digits | alt_zero;
@@ -365,6 +354,18 @@ template $ExquiWindow: Adw.ApplicationWindow {
       };
     };
   };
+}
+
+// contents of the sidebar, one at a time
+$ExquiNamesSidebar names_sidebar {
+  go-to => $on_name_go_to();
+  edit => $on_name_edit();
+  delete => $on_name_delete();
+}
+
+$ExquiChartSidebar chart_sidebar {
+  covers-sheet: bind sidebar_split.collapsed;
+  changed => $on_chart_changed();
 }
 
 FileFilter exqui_filter {

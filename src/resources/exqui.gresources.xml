@@ -45,6 +45,7 @@
     <file>ui/selection_indicator.ui</file>
     <file>ui/sheet_switcher.ui</file>
     <file>ui/sheet_view.ui</file>
+    <file>ui/sidebar.ui</file>
     <file>ui/sort_column_row.ui</file>
     <file>ui/sort_dialog.ui</file>
     <file>ui/sort_level_row.ui</file>

@@ -309,7 +309,7 @@ def charts(ctx):
     pane, split = win.chart_sidebar, win.sidebar_split
 
     def pane_shown():
-        return split.get_show_sidebar() and win.sidebar_stack.get_visible_child() is pane
+        return split.get_show_sidebar() and win.sidebar.props.content is pane
 
     def model():
         return sheet.drawings[-1].chart
@@ -529,7 +529,7 @@ def charts(ctx):
     # the names come back once the settings close, the chart's follow the selected one
     win.activate_action("win.names", None)
     check(
-        win.sidebar_stack.get_visible_child() is win.names_sidebar,
+        win.sidebar.props.content is win.names_sidebar,
         "the names replace the chart settings",
     )
     win.activate_action("win.edit-chart", None)
@@ -539,7 +539,7 @@ def charts(ctx):
     )
     grid.select_drawing(None)
     check(
-        win.sidebar_stack.get_visible_child() is win.names_sidebar
+        win.sidebar.props.content is win.names_sidebar
         and split.get_show_sidebar()
         and win.lookup_action("names").get_state().get_boolean(),
         "no chart selected: back to the names",
@@ -556,8 +556,19 @@ def charts(ctx):
     win.activate_action("win.names", None)
     win._update_cell_ui()
     check(
-        win.sidebar_stack.get_visible_child() is win.names_sidebar,
+        win.sidebar.props.content is win.names_sidebar,
         "the names stay when chosen while the chart is selected",
+    )
+    win.activate_action("win.edit-chart", None)
+    yield
+    scroll = win.sidebar.scroller.get_vadjustment()
+    scroll.set_value(100)
+    pane.title_row.grab_focus()
+    in_sidebar = scroll.get_value() > 0 and win.get_focus().is_ancestor(win.sidebar)
+    grid.select_drawing(None)
+    check(
+        in_sidebar and win.get_focus() is grid and scroll.get_value() == 0,
+        "another content starts at the top, the grid gets the focus of the old one",
     )
     grid.select_drawing(None)
     win.activate_action("win.names", None)
@@ -577,7 +588,7 @@ def charts(ctx):
     win.set_default_size(360, 500)
     win.activate_action("win.edit-chart", None)
     yield from frames(4)
-    top = pane.preview.compute_bounds(pane)[1].get_y()
+    top = pane.preview.compute_bounds(win.sidebar)[1].get_y()
     check(
         pane_shown() and pane.preview.get_mapped() and top > 0,
         f"narrow: the settings start with a preview ({top})",
@@ -730,25 +741,25 @@ def chart_sheets(ctx):
     check(not split.get_show_sidebar(), "they stay closed on a protected sheet")
     win.activate_action("win.sidebar", None)
     check(
-        win.sidebar_stack.get_visible_child() is win.names_sidebar and split.get_show_sidebar(),
+        win.sidebar.props.content is win.names_sidebar and split.get_show_sidebar(),
         "sidebar button: the names if the chart is protected",
     )
     win.grid().select_drawing(None)
     win.grid().select_drawing(len(sheet.drawings) - 1)
     check(
-        win.sidebar_stack.get_visible_child() is win.names_sidebar and split.get_show_sidebar(),
+        win.sidebar.props.content is win.names_sidebar and split.get_show_sidebar(),
         "the names stay if the selected chart is protected",
     )
     win.select_sheet(chart_sheet)
     yield
     check(
-        win.sidebar_stack.get_visible_child() is pane and split.get_show_sidebar(),
+        win.sidebar.props.content is pane and split.get_show_sidebar(),
         "an open sidebar shows the settings on a chart sheet",
     )
     win.select_sheet(sheet)
     yield
     check(
-        win.sidebar_stack.get_visible_child() is win.names_sidebar and split.get_show_sidebar(),
+        win.sidebar.props.content is win.names_sidebar and split.get_show_sidebar(),
         "and the names again on another sheet",
     )
     win.activate_action("win.sidebar", None)

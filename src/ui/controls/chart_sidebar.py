@@ -29,6 +29,7 @@ from ..paint import chart_drawing
 from ..util import color_conversion
 from ..util.feedback import mark_error
 from ..util.lifetime import connect_weak, weak_callback
+from .sidebar import SidebarContent
 
 
 def _reference_text(tree) -> str:
@@ -299,7 +300,7 @@ class ChartSeriesRow(Adw.ExpanderRow):
 
 
 @Gtk.Template(resource_path="/io/github/p3732/exqui/ui/chart_sidebar.ui")
-class ChartSidebar(Adw.Bin):
+class ChartSidebar(SidebarContent):
     """Emits "changed" with the edited chart while all inputs are valid."""
 
     __gtype_name__ = "ExquiChartSidebar"
@@ -307,7 +308,6 @@ class ChartSidebar(Adw.Bin):
 
     covers_sheet = GObject.Property(type=bool, default=False)  # shows a preview of the chart
 
-    page: Adw.PreferencesPage = Gtk.Template.Child()
     preview: Gtk.DrawingArea = Gtk.Template.Child()
     type_row: Adw.ComboRow = Gtk.Template.Child()
     grouping_row: Adw.ComboRow = Gtk.Template.Child()

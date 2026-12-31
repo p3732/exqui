@@ -3,58 +3,36 @@
 using Gtk 4.0;
 using Adw 1;
 using Gio 2.0;
-// pane beside the sheet: names of the workbook and its sheets
-template $ExquiNamesSidebar: Adw.Bin {
+// sidebar content: names of the workbook and its sheets
+template $ExquiNamesSidebar: $ExquiSidebarContent {
+  title: bind $heading(name_entries.n-items) as <string>;
+  heading-margin: 26; // as the rows
+
+  heading-suffix: Button add_button {
+    focus-on-click: false;
+    icon-name: "list-add-symbolic";
+    tooltip-text: _("Add Name");
+    action-name: "win.add-name";
+
+    styles [
+      "flat",
+    ]
+  };
+
   child: Stack {
     visible-child-name: bind $page(name_entries.n-items) as <string>;
 
     StackPage {
       name: "names";
 
-      child: ScrolledWindow {
-        hscrollbar-policy: never;
+      child: ListBox names_list {
+        selection-mode: none;
+        valign: start;
+        row-activated => $on_row_activated();
 
-        child: Box {
-          orientation: vertical;
-
-          CenterBox {
-            margin-top: 6;
-            margin-bottom: 6;
-            // aligned with the rows
-            margin-start: 26;
-            margin-end: 26;
-
-            [start]
-            Label {
-              label: _("Names");
-
-              styles [
-                "heading",
-              ]
-            }
-
-            [end]
-            Button add_button {
-              focus-on-click: false;
-              icon-name: "list-add-symbolic";
-              tooltip-text: _("Add Name");
-              action-name: "win.add-name";
-
-              styles [
-                "flat",
-              ]
-            }
-          }
-
-          ListBox names_list {
-            selection-mode: none;
-            row-activated => $on_row_activated();
-
-            styles [
-              "navigation-sidebar",
-            ]
-          }
-        };
+        styles [
+          "navigation-sidebar",
+        ]
       };
     }
 

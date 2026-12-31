@@ -2,9 +2,17 @@
 // SPDX-FileCopyrightText: 2026 The Exqui Contributors
 using Gtk 4.0;
 using Adw 1;
-// pane beside the sheet: settings of the selected chart or shown chart sheet, applied at once
-template $ExquiChartSidebar: Adw.Bin {
-  child: Adw.PreferencesPage page {
+// sidebar content: settings of the selected chart or shown chart sheet, applied at once
+template $ExquiChartSidebar: $ExquiSidebarContent {
+  title: _("Chart");
+
+  child: Box {
+    orientation: vertical;
+    spacing: 24;
+    margin-start: 12;
+    margin-end: 12;
+    margin-bottom: 24;
+
     Adw.PreferencesGroup {
       visible: bind template.covers-sheet;
 
@@ -18,8 +26,6 @@ template $ExquiChartSidebar: Adw.Bin {
     }
 
     Adw.PreferencesGroup {
-      title: _("Chart");
-
       Adw.ComboRow type_row {
         title: _("_Type");
         use-underline: true;

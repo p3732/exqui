@@ -17,6 +17,7 @@ ui_blueprint_groups = {
         'names_sidebar',
         'selection_indicator',
         'sheet_switcher',
+        'sidebar',
     ],
     'dialog': [
         'alt_text_dialog',
