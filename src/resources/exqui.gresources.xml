@@ -40,8 +40,8 @@
     <file>ui/reload_dialog.ui</file>
     <file>ui/rename_dialog.ui</file>
     <file>ui/save_changes_dialog.ui</file>
-    <file>ui/scenario_dialog.ui</file>
     <file>ui/scenario_row.ui</file>
+    <file>ui/scenario_sidebar.ui</file>
     <file>ui/selection_indicator.ui</file>
     <file>ui/sheet_switcher.ui</file>
     <file>ui/sheet_view.ui</file>

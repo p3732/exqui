@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 The Exqui Contributors
 
-"""Window mixin: pane beside the sheet with the defined names, the conditional formatting or the
-settings of a pivot table or chart."""
+"""Window mixin: pane beside the sheet with the defined names, the conditional formatting, the
+scenarios or the settings of a pivot table or chart."""
 
 from collections.abc import Callable
 from typing import Protocol
@@ -10,16 +10,19 @@ from typing import Protocol
 from gi.repository import Adw, GLib
 
 from ...core.base.address import Range
-from ...core.editing import book_ops, navigation
-from ...core.editing.commands import SetConditional, SetName, SetSheetAttr
+from ...core.editing import book_ops, guards, navigation
+from ...core.editing.commands import SetConditional, SetName, SetScenarios, SetSheetAttr
 from ...core.editing.document import Document
 from ...core.editing.preview import PREVIEW_TIMEOUT
 from ...core.features import chart_series
+from ...core.model.operations import Operation
+from ...core.model.scenario import Scenario
 from ...core.model.workbook import Workbook
 from ..controls.chart_sidebar import ChartSidebar
 from ..controls.conditional_sidebar import ConditionalSidebar
 from ..controls.names_sidebar import NamesSidebar
 from ..controls.pivot_sidebar import PivotSidebar
+from ..controls.scenario_sidebar import ScenarioSidebar
 from ..controls.sidebar import Sidebar, SidebarContent
 from ..dialog.name_dialog import NameDialog
 from ..grid.view import GridView
@@ -34,6 +37,7 @@ class SidebarHost(Protocol):
     chart_sidebar: ChartSidebar
     conditional_sidebar: ConditionalSidebar
     pivot_sidebar: PivotSidebar
+    scenario_sidebar: ScenarioSidebar
     document: Document
     workbook: Workbook
     locale: object
@@ -53,7 +57,7 @@ class SidebarHost(Protocol):
     _blocked_reason: Callable[[str], str | None]
 
 
-PAGES = ("names", "conditional", "pivot-table")  # window actions of the same names
+PAGES = ("names", "conditional", "pivot-table", "scenarios")  # window actions of the same names
 
 
 class SidebarMixin:
@@ -70,14 +74,18 @@ class SidebarMixin:
         if self._chart_open:
             self.chart_sidebar.show_chart(self.workbook, *chart, self.locale)
             self._show_in_sidebar(self.chart_sidebar)
-        elif self._page_open and self._sidebar_page == "conditional":
-            self._show_conditional()
-        elif self._page_open and self._sidebar_page == "pivot-table":
-            self._show_pivot()
         elif self._page_open:
-            self._show_names()
-        if not self._page_open or self._sidebar_page != "pivot-table":
+            {
+                "names": self._show_names,
+                "conditional": self._show_conditional,
+                "pivot-table": self._show_pivot,
+                "scenarios": self._show_scenarios,
+            }[self._sidebar_page]()
+        page = self._sidebar_page if self._page_open else None
+        if page != "pivot-table":
             self.pivot_sidebar.reset()
+        if page != "scenarios":
+            self.scenario_sidebar.reset()
         for name in PAGES:
             state = GLib.Variant.new_boolean(self._is_page_shown(name))
             self.lookup_action(name).set_state(state)
@@ -195,6 +203,65 @@ class SidebarMixin:
         if self._finish_edit() and self._run(lambda: book_ops.delete_pivot(sheet, pivot)):
             self.pivot_sidebar.reset()
             self._update_sidebar()
+
+    # ------------------------------------------------------------- scenarios
+
+    def _show_scenarios(self) -> None:
+        grid = self.grid()
+        ranges = tuple(grid.selection.ranges) if grid is not None else ()
+        self.scenario_sidebar.show_scenarios(self.current_sheet(), ranges, self.locale)
+        self.scenario_sidebar.set_sensitive(grid is not None)
+        self._show_in_sidebar(self.scenario_sidebar)
+
+    def _on_scenario_show(self, scenario: Scenario) -> None:
+        """Put the scenario's values into its cells (one undo step)."""
+        if not self._finish_edit():
+            return
+        sheet = self.current_sheet()
+        for pos in scenario.positions:
+            message = guards.blocked(sheet, Operation.EDIT, Range.cell(*pos))
+            if message is not None:
+                self.toast(message)
+                return
+        self.document.execute(book_ops.show_scenario(sheet, scenario))
+        self.toast(_("Showing scenario “{name}”").format(name=scenario.name))
+
+    def _on_scenario_save(self, old: Scenario | None, new: Scenario) -> None:
+        if not self._finish_edit():
+            return
+        sheet = self.current_sheet()
+        if old is None:
+            command = SetScenarios(sheet, [*sheet.scenarios, new], "Add Scenario")
+        else:
+            changed = [new if s is old else s for s in sheet.scenarios]
+            command = SetScenarios(sheet, changed, "Edit Scenario")
+        self.document.execute(command)
+
+    def _on_scenario_delete(self, scenario: Scenario) -> None:
+        if not self._finish_edit():
+            return
+        sheet = self.current_sheet()
+        remaining = [s for s in sheet.scenarios if s is not scenario]
+        self.document.execute(SetScenarios(sheet, remaining, "Delete Scenario"))
+        self.toast(
+            _("Deleted scenario “{name}” (Ctrl+Z to undo)").format(name=scenario.name), undo=True
+        )
+
+    def _on_scenario_summary(self, shown: list, positions: list) -> None:
+        if not self._finish_edit():
+            return
+        sheet, report = self.current_sheet(), None
+
+        def build():
+            nonlocal report
+            results = [(sheet, *pos) for pos in positions]
+            command, report = book_ops.scenario_summary(self.document, sheet, shown, results)
+            return command
+
+        if self._run(build):
+            self.select_sheet(report)
+            if self.sidebar_split.get_collapsed():
+                self.sidebar_split.set_show_sidebar(False)  # it covers the summary
 
     # ------------------------------------------------------------- chart
 

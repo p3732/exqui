@@ -203,13 +203,11 @@ def closed_window_freed(ctx):
     check(not alive, f"closed window freed {alive or ''}")
 
 
-def closed_data_dialogs_freed(ctx):
-    """Own window: scenario dialog (code-built rows connect to it), and a chart sheet's page once the
-    window goes, also with fields of a pivot table."""
+def used_sidebars_freed(ctx):
+    """Own window: rows built in code for pivot tables, scenarios and charts, and a chart sheet's page."""
     from exqui.core.editing.commands import SetCells
     from exqui.core.model.sheet import DEFAULT_STYLE
     from exqui.ui.controls.pivot_sidebar import ROLES
-    from exqui.ui.dialog.scenario_dialog import ScenarioDialog
 
     app = ctx.app
     win = app.new_window()
@@ -228,22 +226,20 @@ def closed_data_dialogs_freed(ctx):
     check(win.pivot_sidebar._filter_rows, "a filter field gets its switches")
     win.activate_action("win.scenarios", None)
     yield
-    dialog = win.get_visible_dialog()
-    check(isinstance(dialog, ScenarioDialog), "win.scenarios opens its dialog")
-    check(dialog._value_rows, "the scenario's cells get value rows")
-    refs["ScenarioDialog"] = weakref.ref(dialog)
-    dialog.close()
-    del dialog
+    rows = win.scenario_sidebar._value_rows
+    check(len(rows) == 8, "the selected cells get value rows")
+    refs["value row"] = weakref.ref(rows[(0, 0)])
+    win.grid().select_range(Range.parse("A1"))
+    win.activate_action("win.names", None)
+    del rows
     yield
 
     def freed(names):
         gc.collect()
         return all(refs[n]() is None for n in names)
 
-    dialogs = list(refs)
-    yield from until(lambda: freed(dialogs), 30)
-    alive = [n for n in dialogs if refs[n]() is not None]
-    check(not alive, f"closed scenario dialog freed {alive or ''}")
+    yield from until(lambda: freed(["value row"]), 30)
+    check(refs["value row"]() is None, "rows of other cells freed")
 
     win.activate_action("win.insert-chart", None)
     yield

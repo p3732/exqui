@@ -372,6 +372,13 @@ $ExquiPivotSidebar pivot_sidebar {
   delete => $on_pivot_delete();
 }
 
+$ExquiScenarioSidebar scenario_sidebar {
+  show-scenario => $on_scenario_show();
+  save => $on_scenario_save();
+  delete => $on_scenario_delete();
+  summary => $on_scenario_summary();
+}
+
 $ExquiChartSidebar chart_sidebar {
   covers-sheet: bind sidebar_split.collapsed;
   changed => $on_chart_changed();
